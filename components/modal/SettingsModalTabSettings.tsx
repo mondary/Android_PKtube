@@ -39,6 +39,7 @@ import {
 } from '@/lib/user-styles'
 import { userStyles$ } from '@/states/user-styles'
 import { useTwColor } from '@/lib/theme'
+import { PkBadge } from './PkBadge'
 import { setFeedNotificationsEnabled } from '@/lib/feed-notifications'
 import { feederLoop } from '@/lib/feeder'
 import { ToolbarButtonOrderList } from './ToolbarButtonOrderList'
@@ -149,10 +150,19 @@ const findSupportedTranslationLanguage = (language: string | undefined, availabl
   return available.find((candidate) => candidate.toLowerCase() === base)
 }
 
-const SettingsSection: React.FC<React.PropsWithChildren<{ label?: string }>> = ({ label, children }) => {
+const SettingsSection: React.FC<React.PropsWithChildren<{ label?: string; badge?: React.ReactNode }>> = ({
+  label,
+  badge,
+  children,
+}) => {
   return (
     <View>
-      {label ? <NouText className={sectionLabelCls}>{label}</NouText> : null}
+      {label ? (
+        <View className="flex-row items-center gap-2">
+          <NouText className={sectionLabelCls}>{label}</NouText>
+          {badge}
+        </View>
+      ) : null}
       {children}
     </View>
   )
@@ -385,7 +395,7 @@ export const SettingsPreferencesContent = () => {
             />,
           )}
           <SettingsToggleRow
-            label={t('settings.watchHistory')}
+            label={t('menus.localHistory')}
             icon="history"
             value={settings.keepHistory}
             onPress={() => settings$.keepHistory.set(!settings.keepHistory)}
@@ -414,6 +424,28 @@ export const SettingsPreferencesContent = () => {
           )}
         </View>
       </SettingsSection>
+
+      <View className="mt-8">
+        <SettingsSection label={t('settings.protectionSection', 'Ad and sponsor blocking')}>
+          <View className={surfaceCls}>
+            <SettingsToggleRow
+              label="SponsorBlock"
+              description={t('settings.sponsorBlockHint', 'Skip sponsored segments inside videos.')}
+              icon="block"
+              value={settings.sponsorBlock}
+              onPress={() => settings$.sponsorBlock.set(!settings.sponsorBlock)}
+            />
+            <SettingsToggleRow
+              label={t('settings.blockAds.label')}
+              description={t('settings.blockAds.hint')}
+              icon="ad-units"
+              value={settings.blockAds}
+              onPress={() => settings$.blockAds.set(!settings.blockAds)}
+              isLast
+            />
+          </View>
+        </SettingsSection>
+      </View>
 
       <View className="mt-8">
         <SettingsSection label={t('settings.proxy.label')}>
@@ -503,6 +535,78 @@ export const SettingsPreferencesContent = () => {
 }
 
 // Everything that changes what the YouTube page itself shows.
+export const SettingsPkContent = () => {
+  const settings = useValue(settings$)
+  return (
+    <View className="gap-6 pb-4">
+      <View className="rounded-2xl bg-indigo-500/10 px-4 py-3">
+        <NouText className="text-sm text-indigo-500">{t('settings.pkOptionsHint')}</NouText>
+      </View>
+      <SettingsSection label={t('settings.pkOptions')} badge={<PkBadge />}>
+        <View className={surfaceCls}>
+          <SettingsToggleRow
+            label={t('settings.watchLaterTab.label')}
+            description={t('settings.watchLaterTab.hint')}
+            icon="schedule"
+            value={settings.watchLaterTab}
+            onPress={() => settings$.watchLaterTab.set(!settings.watchLaterTab)}
+          />
+          <SettingsToggleRow
+            label={t('settings.showWatchLaterButtonInHeader')}
+            description={t('settings.watchLaterButtonHint')}
+            icon="watch-later"
+            value={settings.showWatchLaterButtonInHeader}
+            onPress={() => settings$.showWatchLaterButtonInHeader.set(!settings.showWatchLaterButtonInHeader)}
+          />
+          <SettingsToggleRow
+            label={t('settings.showHistoryButtonInHeader')}
+            description={t('settings.historyButtonHint')}
+            icon="history"
+            value={settings.showHistoryButtonInHeader}
+            onPress={() => settings$.showHistoryButtonInHeader.set(!settings.showHistoryButtonInHeader)}
+          />
+          <SettingsToggleRow
+            label={t('settings.watchLaterSwipe.label')}
+            description={t('settings.watchLaterSwipe.hint')}
+            icon="swipe"
+            value={settings.watchLaterSwipe}
+            onPress={() => settings$.watchLaterSwipe.set(!settings.watchLaterSwipe)}
+          />
+          <SettingsToggleRow
+            label={t('settings.gesturesV9.label')}
+            description={t('settings.gesturesV9.hint')}
+            icon="gesture"
+            value={settings.gesturesV9}
+            onPress={() => settings$.gesturesV9.set(!settings.gesturesV9)}
+          />
+          <SettingsToggleRow
+            label={t('settings.fullscreenToolbarV9.label')}
+            description={t('settings.fullscreenToolbarV9.hint')}
+            icon="tune"
+            value={settings.fullscreenToolbarV9}
+            onPress={() => settings$.fullscreenToolbarV9.set(!settings.fullscreenToolbarV9)}
+          />
+          <SettingsToggleRow
+            label={t('settings.cadrageV2.label')}
+            description={t('settings.cadrageV2.hint')}
+            icon="crop"
+            value={settings.cadrageV2}
+            onPress={() => settings$.cadrageV2.set(!settings.cadrageV2)}
+          />
+          <SettingsToggleRow
+            label={t('settings.showScriptsButtonInHeader')}
+            description={t('settings.showScriptsButtonHint')}
+            icon="code"
+            value={settings.showScriptsButtonInHeader}
+            onPress={() => settings$.showScriptsButtonInHeader.set(!settings.showScriptsButtonInHeader)}
+            isLast
+          />
+        </View>
+      </SettingsSection>
+    </View>
+  )
+}
+
 export const SettingsYouTubeContent = () => {
   const tw = useTwColor()
   const settings = useValue(settings$)
@@ -574,19 +678,6 @@ export const SettingsYouTubeContent = () => {
       <View className="mt-8">
         <SettingsSection label={t('settings.preferencesContent')}>
           <View className={surfaceCls}>
-            <SettingsToggleRow
-              label="Sponsor block"
-              icon="block"
-              value={settings.sponsorBlock}
-              onPress={() => settings$.sponsorBlock.set(!settings.sponsorBlock)}
-            />
-            <SettingsToggleRow
-              label={t('settings.blockAds.label')}
-              description={t('settings.blockAds.hint')}
-              icon="ad-units"
-              value={settings.blockAds}
-              onPress={() => settings$.blockAds.set(!settings.blockAds)}
-            />
             <View className="flex-row items-center gap-3 px-4 py-4">
               <View className={iconWrapCls}>
                 <MaterialIcons name="image" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
@@ -854,15 +945,6 @@ export const SettingsAppearanceContent = () => {
             </View>,
           )}
           <View className={surfaceCls}>
-            {nIf(
-              !isAndroid,
-              <SettingsToggleRow
-                label={t('settings.showLibraryButtonInHeader')}
-                icon="video-library"
-                value={settings.showLibraryButtonInHeader}
-                onPress={() => settings$.showLibraryButtonInHeader.set(!settings.showLibraryButtonInHeader)}
-              />,
-            )}
             <SettingsToggleRow
               label={t('settings.showStarButtonInHeader')}
               icon="star-outline"
@@ -926,12 +1008,6 @@ export const SettingsAppearanceContent = () => {
                   icon="refresh"
                   value={settings.showReloadButtonInHeader}
                   onPress={() => settings$.showReloadButtonInHeader.set(!settings.showReloadButtonInHeader)}
-                />
-                <SettingsToggleRow
-                  label={t('settings.showHistoryButtonInHeader')}
-                  icon="history"
-                  value={settings.showHistoryButtonInHeader}
-                  onPress={() => settings$.showHistoryButtonInHeader.set(!settings.showHistoryButtonInHeader)}
                 />
               </>,
             )}

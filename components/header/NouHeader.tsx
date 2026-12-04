@@ -26,6 +26,7 @@ import { selectPlaybackRate } from '../modal/PlaybackSpeedModal'
 import { selectPlaybackQuality } from '../modal/PlaybackQualityModal'
 import MaterialIcons, { type MaterialIconsIconName } from '@react-native-vector-icons/material-icons'
 import { Image } from 'expo-image'
+import { version } from '../../package.json'
 
 import { downloads$ } from '@/states/downloads'
 import { tabs$, type Tab } from '@/states/tabs'
@@ -41,6 +42,7 @@ import {
   getToolbarButtonLabel,
   isPlaybackToolbarButton,
   playbackToolbarButtons,
+  switchHomeToolbarButton,
   type PlaybackToolbarButtonId,
   type ToolbarButtonId,
 } from '@/lib/toolbar-buttons'
@@ -97,12 +99,13 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   const showBackButtonInHeader = useValue(settings$.showBackButtonInHeader)
   const showForwardButtonInHeader = useValue(settings$.showForwardButtonInHeader)
   const showHomeButtonInHeader = useValue(settings$.showHomeButtonInHeader)
+  const showSwitchHomeButtonInHeader = useValue(settings$.showSwitchHomeButtonInHeader)
   const showHistoryButtonInHeader = useValue(settings$.showHistoryButtonInHeader)
   const showReloadButtonInHeader = useValue(settings$.showReloadButtonInHeader)
   const showPlaybackSpeedControl = useValue(settings$.showPlaybackSpeedControl)
   const showPlaybackQualityControl = useValue(settings$.showPlaybackQualityControl)
   const showSleepTimerButtonInHeader = useValue(settings$.showSleepTimerButtonInHeader)
-  const showLibraryButtonInHeader = useValue(settings$.showLibraryButtonInHeader)
+  const showWatchLaterButtonInHeader = useValue(settings$.showWatchLaterButtonInHeader)
   const showStarButtonInHeader = useValue(settings$.showStarButtonInHeader)
   const showQueueButtonInHeader = useValue(settings$.showQueueButtonInHeader)
   const showScriptsButtonInHeader = useValue(settings$.showScriptsButtonInHeader)
@@ -125,7 +128,6 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   const queueSize = useValue(queue$.size)
   const downloads = useValue(downloads$)
   const customScripts = useValue(userStyles$.customScripts)
-  const hasDownloads = Object.keys(downloads).length > 0
   const isDownloading = Object.values(downloads).some((d) => d.phase === 'downloading')
   const sleepTimerSupported = hasSleepTimerNativeSupport()
   const { active: sleepTimerActive } = useSleepTimerStatus(sleepTimerSupported)
@@ -140,7 +142,17 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   const isSidebarLayout = isWeb && isHorizontal
   const colorScheme = useColorScheme()
   const isDark = colorScheme !== 'light'
-  const headerControlColor = isDark ? tw(colors.icon) : tw(colors.iconLight)
+  const pageTheme = useValue(ui$.pageTheme)
+  const pageIsDark = pageTheme === 'dark' || (pageTheme === 'system' && isDark)
+  const switchAccent = isYTMusic ? '#ec4899' : '#ff0033'
+  const switchTextColor = pageIsDark
+    ? isYTMusic
+      ? '#f9a8d4'
+      : '#fca5a5'
+    : isYTMusic
+      ? '#be185d'
+      : '#b91c1c'
+  const headerControlColor = pageIsDark ? tw(colors.icon) : tw(colors.iconLight)
 
   useEffect(() => {
     const webview = getNoutube()
@@ -156,7 +168,8 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   }, [activeTab?.canGoBack, activePageUrl, activeTabIndex, getNoutube])
 
   const pageType = getPageType(activePageUrl)
-  const showPictureInPictureButton = isIos && (pageType?.type === 'watch' || pageType?.type === 'shorts')
+  const showShareButton =
+    pageType?.type === 'watch' || pageType?.type === 'shorts' || pageType?.type === 'podcast'
 
   const onToggleHome = () => {
     let newUrl = 'https://music.youtube.com'
@@ -230,7 +243,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   const showDownloadButton =
     !showMenuButton('tools') &&
     (!isIos || 'downloadVideo' in NouTubeViewModule) &&
-    (pageType?.type === 'watch' || hasDownloads)
+    pageType?.type === 'watch'
   const openDownload = () => {
     if (pageType?.type === 'watch') {
       ui$.toolsModalUrl.set(activePageUrl)
@@ -242,16 +255,24 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
     Exclude<ToolbarButtonId, PlaybackToolbarButtonId>,
     { icon: MaterialIconsIconName; color?: string; onPress: () => void } | null
   > = {
-    library: showLibraryButtonInHeader
-      ? { icon: isYTMusic ? 'library-music' : 'video-library', onPress: () => ui$.libraryModalOpen.set(true) }
+    'watch-later': !isYTMusic && showWatchLaterButtonInHeader
+      ? {
+          icon: 'schedule',
+          onPress: () => updateUrl('https://m.youtube.com/playlist?list=WL'),
+        }
       : null,
-    feed: !isYTMusic && feedsEnabled ? { icon: 'rss-feed', onPress: () => ui$.feedModalOpen.set(true) } : null,
     back: !isWeb && showBackButtonInHeader ? { icon: 'arrow-back', onPress: goBack } : null,
     forward: !isWeb && showForwardButtonInHeader ? { icon: 'arrow-forward', onPress: goForward } : null,
     reload: !isWeb && showReloadButtonInHeader ? { icon: 'refresh', onPress: reloadPage } : null,
     home: showHomeButtonInHeader ? { icon: 'home', onPress: onOpenHome } : null,
-    history: showHistoryButtonInHeader ? { icon: 'history', onPress: () => ui$.historyModalOpen.set(true) } : null,
-    'switch-home': showMenuButton('switch-home')
+    history: showHistoryButtonInHeader
+      ? {
+          icon: 'history',
+          onPress: () =>
+            updateUrl(isYTMusic ? 'https://music.youtube.com/history' : 'https://m.youtube.com/feed/history'),
+        }
+      : null,
+    'switch-home': showSwitchHomeButtonInHeader
       ? { icon: isYTMusic ? 'video-library' : 'library-music', onPress: onToggleHome }
       : null,
     'desktop-mode': showMenuButton('desktop-mode')
@@ -262,7 +283,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
         }
       : null,
     'open-url': showMenuButton('open-url') ? { icon: 'link', onPress: () => ui$.urlModalOpen.set(true) } : null,
-    share: showMenuButton('share') ? { icon: 'share', onPress: () => void onShare() } : null,
+    share: showMenuButton('share') && !showShareButton ? { icon: 'share', onPress: () => void onShare() } : null,
     tools: showMenuButton('tools')
       ? { icon: 'download', color: isDownloading ? tw('blue-400') : undefined, onPress: openDownload }
       : null,
@@ -287,8 +308,8 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
     1 +
     Number(isWeb) +
     trailingPlaybackButtonIds.length +
+    Number(showShareButton) +
     Number(showDownloadButton) +
-    Number(showPictureInPictureButton) +
     Number(showStarButton)
   const compactToolbar = leadingToolbarItemCount + trailingToolbarItemCount > 6
   const hideableHeader = autoHideHeader || hideToolbarWhenScrolled || (isAndroid && doubleTapToToggleHeader)
@@ -309,8 +330,16 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   // Radix trigger stays the only focus target and keyboard activation works.
   const renderPill = (label: string, onPress?: () => void) => {
     const pill = (
-      <View className={toolbarPillLabelClass()}>
-        <NouText className="text-xs font-medium">{label}</NouText>
+      <View
+        className={toolbarPillLabelClass()}
+        style={{
+          borderColor: pageIsDark ? '#3f3f46' : '#d4d4d8',
+          backgroundColor: pageIsDark ? 'rgba(63,63,70,0.8)' : 'rgba(228,228,231,0.8)',
+        }}
+      >
+        <NouText className="text-xs font-medium" style={{ color: pageIsDark ? '#f4f4f5' : '#18181b' }}>
+          {label}
+        </NouText>
       </View>
     )
     return onPress ? (
@@ -329,7 +358,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
     setLeadingOverflow((prev) => (prev.start === start && prev.end === end ? prev : { start, end }))
   }
   const leadingHorizontal = !isWeb || !isHorizontal
-  const headerBackground = tw(isDark ? 'zinc-800' : 'zinc-100')
+  const headerBackground = pageIsDark ? '#0f0f0f' : '#f9f9f9'
 
   const menuCheck = (checked: boolean) =>
     checked ? <MaterialIcons name="check" size={16} color={headerControlColor} /> : undefined
@@ -403,10 +432,10 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
 
   return (
     <Root
-      style={animatedStyle}
+      style={[animatedStyle, { backgroundColor: headerBackground }]}
       onLayout={(e) => ui$.headerHeight.set(e.nativeEvent.layout.height)}
       className={clsx(
-        'bg-zinc-100 dark:bg-zinc-800 flex-row justify-between px-2 py-1',
+        'flex-row justify-between px-2 py-1',
         isWeb && 'lg:w-14 lg:flex-none lg:flex-col lg:px-1 lg:py-2',
         isWeb &&
           autoHideSidebar &&
@@ -439,6 +468,31 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
             if (isPlaybackToolbarButton(id)) {
               return <Fragment key={id}>{playbackButtons[id]()}</Fragment>
             }
+            if (id === switchHomeToolbarButton) {
+              return (
+                <Pressable
+                  key={id}
+                  onPress={onToggleHome}
+                  accessibilityRole="button"
+                  accessibilityLabel={isYTMusic ? 'Passer à YouTube' : 'Passer à YouTube Music'}
+                  style={{
+                    width: 92,
+                    backgroundColor: pageIsDark ? 'rgba(9,9,11,0.92)' : 'rgba(255,255,255,0.94)',
+                    borderColor: pageIsDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.10)',
+                  }}
+                  className="mr-1 flex-row items-center justify-center gap-1 rounded-full border px-2 py-1.5 active:opacity-80"
+                >
+                  <MaterialIcons
+                    name={isYTMusic ? 'video-library' : 'library-music'}
+                    size={15}
+                    color={switchAccent}
+                  />
+                  <NouText style={{ color: switchTextColor }} className="text-[11px] font-semibold">
+                    {isYTMusic ? 'YT Music' : 'YouTube'}
+                  </NouText>
+                </Pressable>
+              )
+            }
             const button = leadingButtons[id]!
             return (
               <MaterialButton
@@ -447,9 +501,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
                 name={button.icon}
                 onPress={button.onPress}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  id === 'switch-home' ? (isYTMusic ? 'YouTube' : 'YouTube Music') : getToolbarButtonLabel(id)
-                }
+                accessibilityLabel={getToolbarButtonLabel(id)}
               />
             )
           })}
@@ -458,13 +510,13 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
             <>
               <View className="h-2 w-2" />
               <MaterialButton
-                color={canGoBack ? headerControlColor : isDark ? tw(colors.underlay) : tw('slate-400')}
+                color={canGoBack ? headerControlColor : pageIsDark ? tw(colors.underlay) : tw('slate-400')}
                 name="arrow-back"
                 disabled={!canGoBack}
                 onPress={goBack}
               />
               <MaterialButton
-                color={canGoForward ? headerControlColor : isDark ? tw(colors.underlay) : tw('slate-400')}
+                color={canGoForward ? headerControlColor : pageIsDark ? tw(colors.underlay) : tw('slate-400')}
                 name="arrow-forward"
                 disabled={!canGoForward}
                 onPress={goForward}
@@ -507,7 +559,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
                           {
                             label: t('menus.close', 'Close'),
                             color: 'red' as const,
-                            icon: <MaterialIcons name="close" size={16} color={isDark ? '#f87171' : '#dc2626'} />,
+                            icon: <MaterialIcons name="close" size={16} color={pageIsDark ? '#f87171' : '#dc2626'} />,
                             handler: () => tabs$.closeTab(index),
                           },
                         ]
@@ -563,22 +615,22 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
             <Fragment key={id}>{playbackButtons[id]()}</Fragment>
           ))}
         {nIf(
+          showShareButton,
+          <MaterialButton
+            name="share"
+            color={headerControlColor}
+            accessibilityRole="button"
+            accessibilityLabel={t('menus.share')}
+            testID="header-share"
+            onPress={() => void onShare()}
+          />,
+        )}
+        {nIf(
           showDownloadButton,
           <MaterialButton
             name="download"
             color={isDownloading ? tw('blue-400') : headerControlColor}
             onPress={openDownload}
-          />,
-        )}
-        {nIf(
-          showPictureInPictureButton,
-          <MaterialButton
-            name="picture-in-picture-alt"
-            color={headerControlColor}
-            accessibilityRole="button"
-            accessibilityLabel={t('menus.pip')}
-            testID="header-pip"
-            onPress={() => void togglePictureInPicture(getNoutube())}
           />,
         )}
         {nIf(
@@ -591,6 +643,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
         )}
         {nIf(trailingPlaybackButtonIds.includes('scripts'), playbackButtons.scripts())}
         <NouMenu
+          pageThemed
           trigger={
             isWeb ? <MaterialButton color={headerControlColor} name="more-vert" /> : isIos ? 'ellipsis' : 'filled.MoreVert'
           }
@@ -601,8 +654,34 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
               systemImage: isYTMusic ? 'play.rectangle.stack' : 'music.note.house',
               handler: onToggleHome,
             },
+            ...(feedsEnabled && !isYTMusic
+              ? [
+                  {
+                    label: t('settings.channelsFeed'),
+                    icon: <MaterialIcons name="rss-feed" size={18} color={headerControlColor} />,
+                    systemImage: 'dot.radiowaves.left.and.right',
+                    handler: () => ui$.feedModalOpen.set(true),
+                  },
+                ]
+              : []),
+            ...(pageType?.canStar
+              ? [
+                  {
+                    label: starred ? t('menus.unstar') : t('menus.star'),
+                    icon: (
+                      <MaterialIcons
+                        name={starred ? 'star' : 'star-outline'}
+                        size={18}
+                        color={starred ? 'gold' : headerControlColor}
+                      />
+                    ),
+                    systemImage: starred ? 'star.fill' : 'star',
+                    handler: onToggleStar,
+                  },
+                ]
+              : []),
             {
-              label: t('modals.history'),
+              label: t('menus.localHistory', 'Local history'),
               icon: <MaterialIcons name="history" size={18} color={headerControlColor} />,
               systemImage: 'clock.arrow.circlepath',
               handler: () => ui$.historyModalOpen.set(true),
@@ -624,6 +703,14 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
               systemImage: 'arrow.clockwise',
               handler: reloadPage,
             },
+            ...(!isWeb && (pageType?.type === 'watch' || pageType?.type === 'shorts')
+              ? [{
+                  label: t('menus.pip'),
+                  icon: <MaterialIcons name="picture-in-picture-alt" size={18} color={headerControlColor} />,
+                  systemImage: 'pip',
+                  handler: () => void togglePictureInPicture(getNoutube()),
+                }]
+              : []),
             ...(isWeb && (pageType?.type === 'watch' || pageType?.type === 'shorts')
               ? [
                   {
@@ -707,6 +794,15 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
               icon: <MaterialIcons name="settings" size={18} color={headerControlColor} />,
               systemImage: 'gearshape',
               handler: () => ui$.settingsModalOpen.set(true),
+            },
+            { kind: 'separator', label: '', handler: () => {} },
+            { kind: 'label', label: `PKTube v${version}`, handler: () => {} },
+            {
+              label: t('update.check'),
+              description: t('update.checkHint'),
+              icon: <MaterialIcons name="system-update" size={18} color={headerControlColor} />,
+              systemImage: 'arrow.down.circle',
+              handler: () => ui$.updateModalOpen.set(true),
             },
           ]}
         />

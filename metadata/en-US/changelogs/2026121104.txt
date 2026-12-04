@@ -1,0 +1,5 @@
+- Remove the side drawer: the header keeps only History and Watch Later on the left
+- Remove the Videos / Channels / Playlists shortcut from the header
+- On a video, the right side shows Share and Download
+- Picture-in-Picture is on by default and has a visible button on the video page
+- Leaving the app with a video playing still pins it in a floating window

@@ -57,25 +57,29 @@ function RootLayoutContent() {
   const insets = useSafeAreaInsets()
   const colorScheme = useColorScheme()
   const isDark = colorScheme !== 'light'
+  const pageTheme = useValue(ui$.pageTheme)
+  const pageIsDark = pageTheme === 'dark' || (pageTheme === 'system' && isDark)
+  const pageBackground = pageIsDark ? '#0f0f0f' : '#f9f9f9'
   const pictureInPicture = useValue(ui$.pictureInPicture)
 
   return (
     <View
-      className={isDark ? 'flex-1 bg-zinc-800' : 'flex-1 bg-zinc-100'}
       style={{
+        flex: 1,
+        backgroundColor: pageBackground,
         paddingLeft: pictureInPicture ? 0 : insets.left,
         paddingRight: pictureInPicture ? 0 : insets.right,
       }}
     >
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style={pageIsDark ? 'light' : 'dark'} />
       {nIf(
         !pictureInPicture,
-        <View className={isDark ? 'bg-zinc-800' : 'bg-zinc-100'} style={{ height: insets.top, zIndex: 10 }} />,
+        <View style={{ backgroundColor: pageBackground, height: insets.top, zIndex: 10 }} />,
       )}
       <Slot />
       {nIf(
         !pictureInPicture,
-        <View className={isDark ? 'bg-zinc-800' : 'bg-zinc-100'} style={{ height: insets.bottom }} />,
+        <View style={{ backgroundColor: pageBackground, height: insets.bottom }} />,
       )}
     </View>
   )

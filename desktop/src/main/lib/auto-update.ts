@@ -9,7 +9,7 @@ export const isUpdateSupported = import.meta.env.VITE_BUILD_TARGET != 'portable'
 
 export type UpdateCheckResult =
   | { status: 'not-available' }
-  | { status: 'available'; version: string }
+  | { status: 'available'; version: string; notes?: string; size?: number; url?: string }
   | { status: 'error'; message: string }
 
 function getAutoUpdater(): AppUpdater {

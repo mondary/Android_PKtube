@@ -27,8 +27,25 @@ type PictureInPictureView = {
  * iOS enters Picture-in-Picture through WebKit's own presentation API, driven
  * from the header button: the request only comes back with a picture while the
  * app is still frontmost, so the app cannot wait for the user to leave.
+ * Android asks the native side to pin the window, the same way it does when
+ * the user leaves the app with a video playing.
  */
 export async function togglePictureInPicture(webview: PictureInPictureView | undefined | null) {
+  if (isAndroid) {
+    try {
+      const enter = (NouTubeViewModule as { enterPictureInPicture?: () => Promise<unknown> })
+        .enterPictureInPicture
+      if (typeof enter !== 'function') {
+        showToast('Picture-in-Picture is not available for this video')
+        return
+      }
+      await enter()
+    } catch (error) {
+      console.error(error)
+      showToast('Picture-in-Picture is not available for this video')
+    }
+    return
+  }
   if (!isIos) return
   try {
     const status = await webview?.togglePictureInPicture?.()

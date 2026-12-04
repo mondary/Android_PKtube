@@ -35,10 +35,14 @@ export const LibraryModal = () => {
   const folders = useValue(folders$.folders)
   const bookmarks = useValue(bookmarks$.bookmarks)
   
-  const [tabIndex, setTabIndex] = useState(0)
   const [currentFolder, setCurrentFolder] = useState<Folder>()
-  
+
   const tabs = isYTMusic ? tabsYTMusic : tabsYT
+  const [tabIndex, setTabIndex] = useState(() => {
+    const wanted = ui$.libraryModalTab.peek()
+    const index = tabs.findIndex((tab) => tab.value === wanted)
+    return index >= 0 ? index : 0
+  })
   const currentTab = tabs[tabIndex]
   const selectedFolder = currentFolder?.json.tab === currentTab.value ? currentFolder : undefined
 
@@ -55,6 +59,15 @@ export const LibraryModal = () => {
     const pageType = getPageType(x.url)
     return pageType?.home === home && types.includes(pageType?.type)
   })
+
+  useEffect(() => {
+    if (!libraryModalOpen) return
+    const wanted = ui$.libraryModalTab.peek()
+    const index = (isYTMusic ? tabsYTMusic : tabsYT).findIndex((tab) => tab.value === wanted)
+    if (index >= 0) {
+      setTabIndex(index)
+    }
+  }, [libraryModalOpen, isYTMusic])
 
   useEffect(() => {
     ui$.libraryModalTab.set(currentTab.value)

@@ -17,15 +17,15 @@ const intentFilters = [
 
 module.exports = ({ config }: { config: ExpoConfig }) => {
   return {
-    name: 'NouTube',
-    slug: 'noutube',
+    name: 'PKTube',
+    slug: 'pktube',
     version,
     icon: './assets/images/icon.png',
-    scheme: 'noutube',
+    scheme: 'pktube',
     userInterfaceStyle: 'automatic',
     ios: {
       supportsTablet: true,
-      bundleIdentifier: 'jp.nonbili.noutube',
+      bundleIdentifier: 'com.mondary.pktube',
       appleTeamId: 'NXW8RMPV8L',
       // Pinned so new builds stay on the same TestFlight version; review may still be required.
       version: iosVersion,
@@ -40,14 +40,14 @@ module.exports = ({ config }: { config: ExpoConfig }) => {
     },
     android: {
       versionCode,
-      permissions: ['RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'POST_NOTIFICATIONS', 'WAKE_LOCK'],
+      permissions: ['RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'POST_NOTIFICATIONS', 'WAKE_LOCK', 'REQUEST_INSTALL_PACKAGES'],
       adaptiveIcon: {
         foregroundImage: './assets/images/adaptive-icon.png',
         monochromeImage: './assets/images/monochrome-icon.png',
-        backgroundColor: '#ffffff',
+        backgroundColor: '#0f0f13',
       },
       predictiveBackGestureEnabled: false,
-      package: 'jp.nonbili.noutube',
+      package: 'com.mondary.pktube',
       intentFilters,
     },
     web: {
@@ -58,6 +58,7 @@ module.exports = ({ config }: { config: ExpoConfig }) => {
     plugins: [
       './plugins/withAndroidPlugin.ts',
       './plugins/withIosPlugin.ts',
+      './plugins/withAndroidUpdater.ts',
       'expo-router',
       'expo-background-task',
       'expo-notifications',

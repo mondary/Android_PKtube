@@ -17,14 +17,13 @@ const AUTO_SCROLL_STEP = 10
 const TOUCH_SLOP = 8
 
 const buttonIcon: Record<ToolbarButtonId, MaterialIconsIconName> = {
-  library: 'video-library',
-  feed: 'rss-feed',
+  'switch-home': 'library-music',
+  history: 'history',
+  'watch-later': 'schedule',
   back: 'arrow-back',
   forward: 'arrow-forward',
   reload: 'refresh',
   home: 'home',
-  history: 'history',
-  'switch-home': 'library-music',
   'desktop-mode': 'desktop-windows',
   'open-url': 'link',
   share: 'share',
@@ -37,10 +36,10 @@ const buttonIcon: Record<ToolbarButtonId, MaterialIconsIconName> = {
   scripts: 'extension',
 }
 
-// Built-in and playback buttons keep their own settings; the feed button follows the feed feature.
+// Built-in and playback buttons keep their own settings.
 const builtinSettingKey = {
-  library: 'showLibraryButtonInHeader',
-  feed: 'feedsEnabled',
+  'switch-home': 'showSwitchHomeButtonInHeader',
+  'watch-later': 'showWatchLaterButtonInHeader',
   back: 'showBackButtonInHeader',
   forward: 'showForwardButtonInHeader',
   reload: 'showReloadButtonInHeader',
@@ -52,6 +51,10 @@ const builtinSettingKey = {
   queue: 'showQueueButtonInHeader',
   scripts: 'showScriptsButtonInHeader',
 } as const
+
+// These switches live in Options PK; keeping a second copy here is confusing.
+const visibleToolbarOrder = (order: ToolbarButtonId[]) =>
+  order.filter((id) => id !== 'watch-later' && id !== 'history' && id !== 'scripts')
 
 const toggleButton = (id: ToolbarButtonId) => {
   if (isMenuToolbarButton(id)) {
@@ -66,8 +69,10 @@ const toggleButton = (id: ToolbarButtonId) => {
 const moveButton = (id: ToolbarButtonId, to: number) => {
   const order = settings$.toolbarButtonOrder.peek()
   const from = order.indexOf(id)
-  if (from >= 0 && from !== to && to >= 0 && to < order.length) {
-    settings$.toolbarButtonOrder.set(moveItem(order, from, to))
+  const target = visibleToolbarOrder(order)[to]
+  const targetIndex = order.indexOf(target)
+  if (from >= 0 && targetIndex >= 0 && from !== targetIndex) {
+    settings$.toolbarButtonOrder.set(moveItem(order, from, targetIndex))
   }
 }
 
@@ -94,7 +99,7 @@ const createRowDrag = (
   let moved = false
 
   const update = () => {
-    const count = settings$.toolbarButtonOrder.peek().length
+    const count = visibleToolbarOrder(settings$.toolbarButtonOrder.peek()).length
     // Kept within the list: the card clips anything dragged past its ends.
     const offset = Math.min(Math.max(fingerDy + scrolled, -from * ROW_HEIGHT), (count - 1 - from) * ROW_HEIGHT)
     dragY.setValue(offset)
@@ -113,7 +118,7 @@ const createRowDrag = (
     const edge = Math.min(AUTO_SCROLL_EDGE, (edges.bottom - edges.top) / 2)
     const step = fingerY < edges.top + edge ? -AUTO_SCROLL_STEP : fingerY > edges.bottom - edge ? AUTO_SCROLL_STEP : 0
     // Once the row reaches an end of the list, scrolling on would only carry the list away.
-    const last = settings$.toolbarButtonOrder.peek().length - 1
+    const last = visibleToolbarOrder(settings$.toolbarButtonOrder.peek()).length - 1
     if ((step < 0 && to > 0) || (step > 0 && to < last)) {
       scrolled += scroller.scrollBy(step)
       update()
@@ -140,7 +145,7 @@ const createRowDrag = (
       clearInterval(timer)
       setPreview(null)
       // Synced while dragging: the order is not the one the drag started on.
-      if (commit && settings$.toolbarButtonOrder.peek()[from] === id) {
+      if (commit && visibleToolbarOrder(settings$.toolbarButtonOrder.peek())[from] === id) {
         moveButton(id, to)
       }
     },
@@ -149,7 +154,7 @@ const createRowDrag = (
 
 /** Leading toolbar buttons (Android): a switch to show each, a handle to drag it into place. */
 export const ToolbarButtonOrderList: React.FC = () => {
-  const order = useValue(settings$.toolbarButtonOrder)
+  const order = visibleToolbarOrder(useValue(settings$.toolbarButtonOrder))
   const menuButtons = useValue(settings$.toolbarMenuButtons)
   const settings = useValue(settings$)
   const scroller = useSettingsScroller()

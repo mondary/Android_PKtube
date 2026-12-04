@@ -1,0 +1,4 @@
+- Keep the video playing in a mini player when returning to browsing on Android.
+- Restore the YouTube / YouTube Music switch, Watch Later and YouTube History shortcuts.
+- Keep Share and Download on video pages.
+- Move the framing bar higher on short landscape screens.

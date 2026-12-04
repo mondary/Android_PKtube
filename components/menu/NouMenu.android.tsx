@@ -3,6 +3,8 @@ import type { Item } from './NouMenu'
 import { cloneElement, isValidElement, ReactNode, useRef, useState } from 'react'
 import { Modal, Pressable, ScrollView, useColorScheme, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useValue } from '@legendapp/state/react'
+import { ui$ } from '@/states/ui'
 import { NouText } from '../NouText'
 import { MaterialButton } from '../button/IconButtons'
 import { useTwColor } from '@/lib/theme'
@@ -14,12 +16,16 @@ type Anchor = {
   height: number
 }
 
-export const NouMenu: React.FC<{ trigger?: ReactNode; items: Item[]; triggerColor?: string; side?: 'top' | 'right' | 'bottom' | 'left' }> = ({ items, trigger, triggerColor }) => {
+export const NouMenu: React.FC<{ trigger?: ReactNode; items: Item[]; triggerColor?: string; side?: 'top' | 'right' | 'bottom' | 'left'; pageThemed?: boolean }> = ({ items, trigger, triggerColor, pageThemed = false }) => {
   const tw = useTwColor()
   const [open, setOpen] = useState(false)
   const [anchor, setAnchor] = useState<Anchor | null>(null)
   const colorScheme = useColorScheme()
   const isDark = colorScheme !== 'light'
+  const pageTheme = useValue(ui$.pageTheme)
+  const pageIsDark = pageThemed
+    ? pageTheme === 'dark' || (pageTheme === 'system' && isDark)
+    : isDark
   const resolvedTriggerColor = triggerColor ?? (isDark ? tw(colors.icon) : tw(colors.iconLight))
   const { width: screenWidth, height: screenHeight } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -89,12 +95,13 @@ export const NouMenu: React.FC<{ trigger?: ReactNode; items: Item[]; triggerColo
               left,
               width: menuWidth,
               maxHeight: maxMenuHeight,
-              backgroundColor: isDark ? tw(colors.bg) : tw('slate-50'),
+              backgroundColor: pageIsDark ? tw(colors.bg) : tw('slate-50'),
+              borderColor: pageIsDark ? '#3f3f46' : '#d4d4d8',
               shadowColor: '#000',
-              shadowOpacity: isDark ? 0.42 : 0.18,
-              shadowRadius: isDark ? 18 : 14,
-              shadowOffset: { width: 0, height: isDark ? 12 : 8 },
-              elevation: isDark ? 20 : 12,
+              shadowOpacity: pageIsDark ? 0.42 : 0.18,
+              shadowRadius: pageIsDark ? 18 : 14,
+              shadowOffset: { width: 0, height: pageIsDark ? 12 : 8 },
+              elevation: pageIsDark ? 20 : 12,
             }}
           >
             <ScrollView showsVerticalScrollIndicator={false}>
@@ -106,7 +113,10 @@ export const NouMenu: React.FC<{ trigger?: ReactNode; items: Item[]; triggerColo
                 if (item.kind === 'label') {
                   return (
                     <View key={index} className="px-4 pt-2 pb-1">
-                      <NouText className="text-[11px] uppercase tracking-[1px] text-zinc-600 dark:text-zinc-500">
+                      <NouText
+                        className="text-[11px] uppercase tracking-[1px] text-zinc-600 dark:text-zinc-500"
+                        style={{ color: pageIsDark ? '#a1a1aa' : '#52525b' }}
+                      >
                         {item.label}
                       </NouText>
                     </View>
@@ -118,7 +128,7 @@ export const NouMenu: React.FC<{ trigger?: ReactNode; items: Item[]; triggerColo
                     key={index}
                     className="px-4 flex-row items-center gap-3"
                     style={{ minHeight: getRowHeight(item) }}
-                    android_ripple={{ color: isDark ? tw(colors.underlay) : tw('gray-200') }}
+                    android_ripple={{ color: pageIsDark ? tw(colors.underlay) : tw('gray-200') }}
                     disabled={item.disabled}
                     onPress={() => {
                       closeMenu()
@@ -131,11 +141,19 @@ export const NouMenu: React.FC<{ trigger?: ReactNode; items: Item[]; triggerColo
                       <View className="w-[18px] shrink-0" />
                     ) : null}
                     <View className="flex-1 min-w-0 py-2">
-                      <NouText className="text-sm text-zinc-900 dark:text-zinc-100" numberOfLines={1}>
+                      <NouText
+                        className="text-sm text-zinc-900 dark:text-zinc-100"
+                        style={{ color: pageIsDark ? '#f4f4f5' : '#18181b' }}
+                        numberOfLines={1}
+                      >
                         {item.label}
                       </NouText>
                       {item.description ? (
-                        <NouText className="text-xs text-zinc-500" numberOfLines={1}>
+                        <NouText
+                          className="text-xs text-zinc-500"
+                          style={{ color: pageIsDark ? '#a1a1aa' : '#71717a' }}
+                          numberOfLines={1}
+                        >
                           {item.description}
                         </NouText>
                       ) : null}
@@ -143,7 +161,12 @@ export const NouMenu: React.FC<{ trigger?: ReactNode; items: Item[]; triggerColo
                     {item.meta ? (
                       <View className="shrink-0">{item.meta}</View>
                     ) : item.metaLabel ? (
-                      <NouText className="shrink-0 text-xs text-zinc-600 dark:text-zinc-500">{item.metaLabel}</NouText>
+                      <NouText
+                        className="shrink-0 text-xs text-zinc-600 dark:text-zinc-500"
+                        style={{ color: pageIsDark ? '#a1a1aa' : '#52525b' }}
+                      >
+                        {item.metaLabel}
+                      </NouText>
                     ) : null}
                   </Pressable>
                 )

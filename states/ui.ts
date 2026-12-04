@@ -26,6 +26,9 @@ interface Store {
   // header
   headerHeight: number
   headerShown: boolean
+  // Theme reported by the YouTube page currently in the browsing webview.
+  // 'system' until the content script has reported one.
+  pageTheme: 'light' | 'dark' | 'system'
 
   // Android Picture-in-Picture: the app chrome steps aside while the system
   // pins the window to the video (see lib/picture-in-picture.ts).
@@ -62,6 +65,7 @@ interface Store {
   userAgentModalOpen: boolean
   toolsModalOpen: boolean
   toolsModalUrl: string
+  updateModalOpen: boolean
   shareModalUrls: { pageUrl: string; videoUrl: string } | null
 
   translation: {
@@ -88,6 +92,7 @@ export const ui$ = observable<Store>({
   // header
   headerHeight: 0,
   headerShown: true,
+  pageTheme: 'system',
 
   pictureInPicture: false,
 
@@ -117,6 +122,7 @@ export const ui$ = observable<Store>({
   userAgentModalOpen: false,
   toolsModalOpen: false,
   toolsModalUrl: '',
+  updateModalOpen: false,
   shareModalUrls: null,
 
   translation: null,

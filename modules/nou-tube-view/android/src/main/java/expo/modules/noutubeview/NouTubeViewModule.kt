@@ -17,6 +17,8 @@ import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.jni.JavaScriptObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -123,7 +125,7 @@ class NouTubeViewModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("NouTubeView")
 
-    Events("log", "sleepTimer", "downloadProgress", "captionStyle", "desktopMode", "pictureInPicture", "feedNotificationOpened")
+    Events("log", "sleepTimer", "downloadProgress", "captionStyle", "desktopMode", "pictureInPicture", "feedNotificationOpened", "updateProgress")
 
     OnNewIntent { intent ->
       if (NouNotifications.takeFeedTap(intent)) {
@@ -330,6 +332,57 @@ class NouTubeViewModule : Module() {
 
     AsyncFunction("updateYtDlp") {
       ytDlp().update()
+    }
+
+    // Checks only: no download, no installer. The update dialog shows the
+    // changelog and lets the user start the download explicitly.
+    AsyncFunction("checkForUpdate") Coroutine { ->
+      val context = appContext.reactContext ?: throw Exception("Application context is unavailable")
+      val release = NouUpdater.latestRelease()
+        ?: return@Coroutine mapOf("status" to "not-available")
+      if (!NouUpdater.isNewer(release.version, NouUpdater.currentVersion(context))) {
+        return@Coroutine mapOf("status" to "not-available", "version" to release.version)
+      }
+      mapOf(
+        "status" to "available",
+        "version" to release.version,
+        "notes" to release.notes,
+        "size" to release.size,
+        "url" to release.apkUrl,
+      )
+    }
+
+    AsyncFunction("downloadUpdate") Coroutine { ->
+      val context = appContext.reactContext ?: throw Exception("Application context is unavailable")
+      val release = NouUpdater.latestRelease()
+        ?: return@Coroutine mapOf("status" to "not-available")
+      if (!NouUpdater.isNewer(release.version, NouUpdater.currentVersion(context))) {
+        return@Coroutine mapOf("status" to "not-available", "version" to release.version)
+      }
+      val file = NouUpdater.download(context, release.apkUrl) { percent ->
+        sendEvent("updateProgress", mapOf("progress" to percent, "version" to release.version))
+      }
+      mapOf("status" to "downloaded", "version" to release.version, "size" to file.length())
+    }
+
+    AsyncFunction("installUpdate") Coroutine { ->
+      val context = appContext.reactContext ?: throw Exception("Application context is unavailable")
+      val file = java.io.File(context.cacheDir, "pktube-update.apk")
+      if (!file.exists()) throw Exception("Aucune mise à jour téléchargée")
+      withContext(Dispatchers.Main) {
+        NouUpdater.install(context, file)
+      }
+      mapOf("status" to "installing")
+    }
+
+    // The header button on Android: the same entry the home gesture uses, but
+    // asked for while the activity is still resumed.
+    AsyncFunction("enterPictureInPicture") Coroutine { ->
+      withContext(Dispatchers.Main) {
+        val activity = appContext.currentActivity ?: throw Exception("Activity is unavailable")
+        NouPictureInPicture.enter(activity)
+      }
+      mapOf("status" to "entering")
     }
 
     AsyncFunction("translateText") Coroutine { text: String, targetLanguage: String ->

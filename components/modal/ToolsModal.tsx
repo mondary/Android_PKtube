@@ -6,7 +6,6 @@ import { settings$ } from '@/states/settings'
 import { BaseModal } from './BaseModal'
 import { NouText } from '../NouText'
 import { NouButton } from '../button/NouButton'
-import { NouSwitch } from '../switch/NouSwitch'
 import { mainClient } from '@/lib/main-client'
 import { downloads$, failDownload } from '@/states/downloads'
 import { t } from 'i18next'
@@ -27,7 +26,6 @@ export const ToolsModal = () => {
   const toolsModalUrl = useValue(ui$.toolsModalUrl)
   const isOpen = toolsModalOpen || !!toolsModalUrl
   const downloadPath = useValue(settings$.downloadPath)
-  const useCookies = useValue(settings$.downloadUseCookies)
   const downloadPresets = useValue(settings$.downloadPresets)
   const [url, setUrl] = useState('')
   const [resolvedDownloadsPath, setResolvedDownloadsPath] = useState('')
@@ -68,7 +66,7 @@ export const ToolsModal = () => {
     setParsedTitle('')
     setLoadedUrl('')
     setErrorMsg('')
-    listFormats(targetUrl, settings$.downloadUseCookies.peek())
+    listFormats(targetUrl, false)
       .then((result) => {
         if (loadingUrlRef.current !== targetUrl) return
         setFormats(result.formats)
@@ -149,7 +147,7 @@ export const ToolsModal = () => {
       scrollToDownloadsRef.current = true
     }
 
-    mainClient.downloadVideo(targetUrl, formatId, effectiveDownloadPath, !isIos && useCookies).catch((err) => {
+    mainClient.downloadVideo(targetUrl, formatId, effectiveDownloadPath, false).catch((err) => {
       // Setup and bridge failures can reject before any progress event arrives.
       // Keep a more detailed error already reported by the downloader.
       failDownload(targetUrl, err instanceof Error ? err.message : t('modals.downloadFailed'))
@@ -258,16 +256,9 @@ export const ToolsModal = () => {
 
         {nIf(
           !isIos && (phase === 'idle' || phase === 'choosing' || phase === 'error'),
-          <View className="gap-1">
-            <NouSwitch
-              label={t('modals.downloadUseCookies')}
-              value={useCookies}
-              onPress={() => settings$.downloadUseCookies.set(!settings$.downloadUseCookies.peek())}
-            />
-            <NouText className="text-xs text-zinc-500 dark:text-zinc-400">
-              {t('modals.downloadUseCookiesHint')}
-            </NouText>
-          </View>,
+          <NouText className="text-xs text-zinc-500 dark:text-zinc-400">
+            {t('modals.downloadNoCookies')}
+          </NouText>,
         )}
 
         {nIf(

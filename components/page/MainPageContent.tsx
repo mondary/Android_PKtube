@@ -156,6 +156,11 @@ const getContentSettingsSnapshot = () => {
     translationTargetLanguage,
     replaceWatchNavigation,
     useSystemCaptionStyle,
+    watchLaterTab,
+    watchLaterSwipe,
+    gesturesV9,
+    fullscreenToolbarV9,
+    cadrageV2,
   } = settings$.get()
   return {
     sponsorBlock,
@@ -170,6 +175,11 @@ const getContentSettingsSnapshot = () => {
     doubleTapToToggleHeader,
     translateComments: !isWeb && translateComments && Boolean(translationTargetLanguage),
     replaceWatchNavigation,
+    watchLaterTab,
+    watchLaterSwipe,
+    gesturesV9,
+    fullscreenToolbarV9,
+    cadrageV2,
     captionStyle: useSystemCaptionStyle ? getSystemCaptionStyle() : null,
   }
 }
@@ -715,6 +725,11 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
         case 'scroll':
           if (!isForeground) break
           onScroll({ dy: data.dy, y: data.y, autoHideHeader, hideToolbarWhenScrolled })
+          break
+        case 'page-theme':
+          if (data?.theme === 'dark' || data?.theme === 'light') {
+            ui$.pageTheme.set(data.theme)
+          }
           break
         case 'header-double-tap':
           if (!isForeground) break

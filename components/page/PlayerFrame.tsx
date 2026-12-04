@@ -118,7 +118,7 @@ export const PlayerFrame: React.FC<{
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 8 },
       }
-    : [StyleSheet.absoluteFill, { opacity: isFull ? 1 : 0, zIndex: isFull ? 1 : 0 }]
+    : [StyleSheet.absoluteFill, { opacity: isFull ? 1 : 0, zIndex: isFull ? 1 : -1 }]
 
   return (
     // box-none in the mini player: only the small box takes touches, the

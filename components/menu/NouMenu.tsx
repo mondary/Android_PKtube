@@ -22,6 +22,7 @@ export const NouMenu: React.FC<{
   items: Item[]
   triggerColor?: string
   side?: 'top' | 'right' | 'bottom' | 'left'
+  pageThemed?: boolean
 }> = ({ trigger, items, triggerColor, side }) => {
   const tw = useTwColor()
   const colorScheme = useColorScheme()

@@ -110,4 +110,30 @@ describe('settings', () => {
     const settings = normalizeSettings<Partial<SettingsSnapshot>>({ miniPlayerPosition: { x: 2, y: -1 } })
     expect(settings?.miniPlayerPosition).toEqual({ x: 1, y: 0 })
   })
+
+  it('preserves the mini player preference after its migration', () => {
+    const data = normalizeSettings<Partial<SettingsSnapshot>>({ pkMiniPlayerV1: true, miniPlayer: false })
+    expect(data?.miniPlayer).toBe(false)
+  })
+
+  it('reduces the header to History and Watch Later once', () => {
+    const legacy = normalizeSettings<Partial<SettingsSnapshot>>({
+      showStarButtonInHeader: true,
+      showWatchLaterButtonInHeader: false,
+      showQueueButtonInHeader: true,
+      pictureInPicture: false,
+    })
+    expect(legacy?.pkToolbarV1).toBe(true)
+    expect(legacy?.showHistoryButtonInHeader).toBe(true)
+    expect(legacy?.showWatchLaterButtonInHeader).toBe(true)
+    expect(legacy?.showStarButtonInHeader).toBe(false)
+    expect(legacy?.showQueueButtonInHeader).toBe(false)
+    expect(legacy?.pictureInPicture).toBe(true)
+
+    const custom = normalizeSettings<Partial<SettingsSnapshot>>({
+      pkToolbarV1: true,
+      showStarButtonInHeader: true,
+    })
+    expect(custom?.showStarButtonInHeader).toBe(true)
+  })
 })

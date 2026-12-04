@@ -1,7 +1,7 @@
 import { observable } from '@legendapp/state'
 import { syncObservable } from '@legendapp/state/sync'
 import { ObservablePersistMMKV } from '@legendapp/state/persist-plugins/mmkv'
-import { isWeb } from '@/lib/utils'
+import { isAndroid, isWeb } from '@/lib/utils'
 import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
 import {
@@ -29,6 +29,21 @@ export interface SettingsSnapshot {
   feedPosts: boolean
   hideShorts: boolean
   hideShortsInNavbar: boolean
+  watchLaterTab: boolean
+  watchLaterSwipe: boolean
+  gesturesV9: boolean
+  fullscreenToolbarV9: boolean
+  cadrageV2: boolean
+  // One-time migration flag: 2026.12.7 turns every PK option on once, then the
+  // user's own toggles win on the next launch.
+  pkOptionsV2: boolean
+  // 2026.12.9 hides the pinned-script puzzle button once; the native Watch
+  // Later button replaces the old user script.
+  pkOptionsV3: boolean
+  // 2026.12.11 reduces the header to History and Watch Later once, turns
+  // Picture-in-Picture on, then the user's own toolbar toggles win again.
+  pkToolbarV1: boolean
+  pkMiniPlayerV1: boolean
   hideMixPlaylist: boolean
   keepHistory: boolean
   replaceWatchNavigation: boolean
@@ -54,12 +69,13 @@ export interface SettingsSnapshot {
   showBackButtonInHeader: boolean
   showForwardButtonInHeader: boolean
   showHomeButtonInHeader: boolean
+  showSwitchHomeButtonInHeader: boolean
   showHistoryButtonInHeader: boolean
   showReloadButtonInHeader: boolean
   showPlaybackSpeedControl: boolean
   showPlaybackQualityControl: boolean
   showSleepTimerButtonInHeader: boolean
-  showLibraryButtonInHeader: boolean
+  showWatchLaterButtonInHeader: boolean
   showStarButtonInHeader: boolean
   showQueueButtonInHeader: boolean
   showScriptsButtonInHeader: boolean
@@ -128,7 +144,10 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     data.showHomeButtonInHeader = false
   }
   if (typeof data.showHistoryButtonInHeader !== 'boolean') {
-    data.showHistoryButtonInHeader = false
+    data.showHistoryButtonInHeader = true
+  }
+  if (typeof data.showSwitchHomeButtonInHeader !== 'boolean') {
+    data.showSwitchHomeButtonInHeader = true
   }
   if (typeof data.showBackButtonInHeader !== 'boolean') {
     data.showBackButtonInHeader = false
@@ -151,20 +170,31 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   if (typeof data.showSleepTimerButtonInHeader !== 'boolean') {
     data.showSleepTimerButtonInHeader = false
   }
-  if (typeof data.showLibraryButtonInHeader !== 'boolean') {
-    data.showLibraryButtonInHeader = true
-  }
   if (typeof data.showStarButtonInHeader !== 'boolean') {
-    data.showStarButtonInHeader = true
+    data.showStarButtonInHeader = false
   }
   if (typeof data.showQueueButtonInHeader !== 'boolean') {
-    data.showQueueButtonInHeader = true
+    data.showQueueButtonInHeader = false
+  }
+  if (typeof data.showWatchLaterButtonInHeader !== 'boolean') {
+    data.showWatchLaterButtonInHeader = true
   }
   if (typeof data.showScriptsButtonInHeader !== 'boolean') {
     data.showScriptsButtonInHeader = true
   }
   data.toolbarButtonOrder = sanitizeToolbarButtonOrder(data.toolbarButtonOrder)
   data.toolbarMenuButtons = sanitizeToolbarMenuButtons(data.toolbarMenuButtons)
+  // 2026.12.11: the header keeps only History and Watch Later, and
+  // Picture-in-Picture is on by default. Once the flag is stored, the user's
+  // own toolbar toggles win on every later launch.
+  if (!data.pkToolbarV1) {
+    data.pkToolbarV1 = true
+    data.showHistoryButtonInHeader = true
+    data.showWatchLaterButtonInHeader = true
+    data.showStarButtonInHeader = false
+    data.showQueueButtonInHeader = false
+    data.pictureInPicture = true
+  }
   if (typeof data.showMediaNotificationPrevButton !== 'boolean') {
     data.showMediaNotificationPrevButton = true
   }
@@ -219,12 +249,17 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   if (typeof data.miniPlayer !== 'boolean') {
     data.miniPlayer = false
   }
+  // Enable the in-app mini player once on Android; later user choices win.
+  if (!data.pkMiniPlayerV1) {
+    if (isAndroid) data.miniPlayer = true
+    data.pkMiniPlayerV1 = true
+  }
   // PlayerFrame reads this one straight out of the store and does arithmetic
   // on it, so anything unexpected has to be replaced, not defaulted.
   data.miniPlayerPosition = getMiniPlayerPosition(data)
   delete (data as { miniPlayerCorner?: unknown }).miniPlayerCorner
   if (typeof data.pictureInPicture !== 'boolean') {
-    data.pictureInPicture = false
+    data.pictureInPicture = true
   }
   if (typeof data.proxyEnabled !== 'boolean') {
     data.proxyEnabled = false
@@ -263,13 +298,24 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   feedPosts: Boolean(value?.feedPosts),
   hideShorts: typeof value?.hideShorts === 'boolean' ? value.hideShorts : true,
   hideShortsInNavbar: Boolean(value?.hideShortsInNavbar),
+  watchLaterTab: typeof value?.watchLaterTab === 'boolean' ? value.watchLaterTab : true,
+  watchLaterSwipe: value?.pkOptionsV2 ? (typeof value.watchLaterSwipe === 'boolean' ? value.watchLaterSwipe : true) : true,
+  gesturesV9: value?.pkOptionsV2 ? (typeof value.gesturesV9 === 'boolean' ? value.gesturesV9 : true) : true,
+  fullscreenToolbarV9: value?.pkOptionsV2
+    ? typeof value.fullscreenToolbarV9 === 'boolean'
+      ? value.fullscreenToolbarV9
+      : true
+    : true,
+  cadrageV2: value?.pkOptionsV2 ? (typeof value.cadrageV2 === 'boolean' ? value.cadrageV2 : true) : true,
+  pkOptionsV2: true,
   hideMixPlaylist: Boolean(value?.hideMixPlaylist),
   keepHistory: typeof value?.keepHistory === 'boolean' ? value.keepHistory : true,
   replaceWatchNavigation: Boolean(value?.replaceWatchNavigation),
   forceLandscape: value?.forceLandscape === true,
-  miniPlayer: typeof value?.miniPlayer === 'boolean' ? value.miniPlayer : false,
+  miniPlayer: typeof value?.miniPlayer === 'boolean' ? value.miniPlayer : isAndroid,
+  pkMiniPlayerV1: true,
   miniPlayerPosition: getMiniPlayerPosition(value),
-  pictureInPicture: Boolean(value?.pictureInPicture),
+  pictureInPicture: typeof value?.pictureInPicture === 'boolean' ? value.pictureInPicture : true,
   preferH264: Boolean(value?.preferH264),
   clickbaitThumbnail: ['hq1', 'hq2', 'hq3'].includes(value?.clickbaitThumbnail || '')
     ? (value?.clickbaitThumbnail as SettingsSnapshot['clickbaitThumbnail'])
@@ -288,17 +334,28 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   showBackButtonInHeader: Boolean(value?.showBackButtonInHeader),
   showForwardButtonInHeader: Boolean(value?.showForwardButtonInHeader),
   showHomeButtonInHeader: Boolean(value?.showHomeButtonInHeader),
-  showHistoryButtonInHeader: Boolean(value?.showHistoryButtonInHeader),
+  showSwitchHomeButtonInHeader:
+    typeof value?.showSwitchHomeButtonInHeader === 'boolean' ? value.showSwitchHomeButtonInHeader : true,
+  showHistoryButtonInHeader:
+    typeof value?.showHistoryButtonInHeader === 'boolean' ? value.showHistoryButtonInHeader : true,
   showReloadButtonInHeader: Boolean(value?.showReloadButtonInHeader),
   showPlaybackSpeedControl: Boolean(value?.showPlaybackSpeedControl),
   showPlaybackQualityControl: Boolean(value?.showPlaybackQualityControl),
   showSleepTimerButtonInHeader: Boolean(value?.showSleepTimerButtonInHeader),
-  showLibraryButtonInHeader:
-    typeof value?.showLibraryButtonInHeader === 'boolean' ? value.showLibraryButtonInHeader : true,
-  showStarButtonInHeader: typeof value?.showStarButtonInHeader === 'boolean' ? value.showStarButtonInHeader : true,
-  showQueueButtonInHeader: typeof value?.showQueueButtonInHeader === 'boolean' ? value.showQueueButtonInHeader : true,
+  showWatchLaterButtonInHeader:
+    typeof value?.showWatchLaterButtonInHeader === 'boolean' ? value.showWatchLaterButtonInHeader : true,
+  showStarButtonInHeader:
+    typeof value?.showStarButtonInHeader === 'boolean' ? value.showStarButtonInHeader : false,
+  showQueueButtonInHeader:
+    typeof value?.showQueueButtonInHeader === 'boolean' ? value.showQueueButtonInHeader : false,
   showScriptsButtonInHeader:
-    typeof value?.showScriptsButtonInHeader === 'boolean' ? value.showScriptsButtonInHeader : true,
+    value?.pkOptionsV3
+      ? typeof value.showScriptsButtonInHeader === 'boolean'
+        ? value.showScriptsButtonInHeader
+        : false
+      : false,
+  pkOptionsV3: true,
+  pkToolbarV1: true,
   toolbarButtonOrder: sanitizeToolbarButtonOrder(value?.toolbarButtonOrder),
   toolbarMenuButtons: sanitizeToolbarMenuButtons(value?.toolbarMenuButtons),
   showMediaNotificationPrevButton:
@@ -343,13 +400,22 @@ export const settings$ = observable<Store>({
   feedPosts: false,
   hideShorts: true,
   hideShortsInNavbar: false,
+  watchLaterTab: true,
+  watchLaterSwipe: true,
+  gesturesV9: true,
+  fullscreenToolbarV9: true,
+  cadrageV2: true,
+  pkOptionsV2: true,
+  pkOptionsV3: true,
+  pkToolbarV1: true,
+  pkMiniPlayerV1: true,
   hideMixPlaylist: false,
   keepHistory: true,
   replaceWatchNavigation: false,
   forceLandscape: false,
-  miniPlayer: false,
+  miniPlayer: isAndroid,
   miniPlayerPosition: { x: 1, y: 1 },
-  pictureInPicture: false,
+  pictureInPicture: true,
   preferH264: false,
   clickbaitThumbnail: 'default',
   playbackRate: 1,
@@ -366,15 +432,16 @@ export const settings$ = observable<Store>({
   showBackButtonInHeader: false,
   showForwardButtonInHeader: false,
   showHomeButtonInHeader: false,
-  showHistoryButtonInHeader: false,
+  showSwitchHomeButtonInHeader: true,
+  showHistoryButtonInHeader: true,
   showReloadButtonInHeader: false,
   showPlaybackSpeedControl: false,
   showPlaybackQualityControl: false,
   showSleepTimerButtonInHeader: false,
-  showLibraryButtonInHeader: true,
-  showStarButtonInHeader: true,
-  showQueueButtonInHeader: true,
-  showScriptsButtonInHeader: true,
+  showWatchLaterButtonInHeader: true,
+  showStarButtonInHeader: false,
+  showQueueButtonInHeader: false,
+  showScriptsButtonInHeader: false,
   toolbarButtonOrder: defaultToolbarButtonOrder,
   toolbarMenuButtons: [],
   showMediaNotificationPrevButton: true,

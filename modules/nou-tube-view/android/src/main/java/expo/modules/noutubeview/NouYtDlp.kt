@@ -7,7 +7,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.DocumentsContract
 import android.util.Log
-import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -33,8 +32,18 @@ internal class NouYtDlp(private val context: Context) {
   )
 
   fun ensureInitialized() {
+    cleanupStaleCookieFiles()
     ensureYoutubeDLInitialized()
     ensureFFmpegInitialized()
+  }
+
+  // PKTube never exports WebView cookies to yt-dlp. Remove any file a previous
+  // build left in the cache, even though the app-private cache is not readable
+  // by other apps.
+  private fun cleanupStaleCookieFiles() {
+    runCatching {
+      context.cacheDir.listFiles { file -> file.name.startsWith("yt-dlp-cookies-") }?.forEach { it.delete() }
+    }
   }
 
   fun ensureYoutubeDLInitialized() {
@@ -67,48 +76,17 @@ internal class NouYtDlp(private val context: Context) {
     }
   }
 
-  // Exports the webview's YouTube cookies to a temporary Netscape cookie file for
-  // `yt-dlp --cookies`. yt-dlp cannot read the webview cookie store, and passing
-  // them as a Cookie header does not work for YouTube.
-  private fun writeCookiesFile(): File? {
-    val cookieHeader = runCatching {
-      CookieManager.getInstance().getCookie("https://www.youtube.com")
-    }.getOrNull()
-    if (cookieHeader.isNullOrBlank()) return null
-
-    val expiry = (System.currentTimeMillis() / 1000) + 31536000
-    val lines = cookieHeader.split(";").mapNotNull { pair ->
-      val index = pair.indexOf('=')
-      if (index <= 0) return@mapNotNull null
-      val name = pair.substring(0, index).trim()
-      val value = pair.substring(index + 1).trim()
-      if (name.isBlank()) null else ".youtube.com\tTRUE\t/\tTRUE\t$expiry\t$name\t$value"
-    }
-    if (lines.isEmpty()) return null
-
-    return runCatching {
-      File(context.cacheDir, "yt-dlp-cookies-${System.currentTimeMillis()}.txt").apply {
-        writeText("# Netscape HTTP Cookie File\n${lines.joinToString("\n")}\n")
-      }
-    }.getOrNull()
-  }
-
+  @Suppress("UNUSED_PARAMETER")
   fun listFormats(url: String, useCookies: Boolean): Map<String, Any> {
     ensureYoutubeDLInitialized()
 
-    val cookiesFile = if (useCookies) writeCookiesFile() else null
     val request = YoutubeDLRequest(url)
     request.addOption("--dump-json")
     request.addOption("--no-playlist")
     request.addOption("-R", "1")
     request.addOption("--socket-timeout", "5")
-    cookiesFile?.let { request.addOption("--cookies", it.absolutePath) }
     NouProxy.ytDlpUrl()?.let { request.addOption("--proxy", it) }
-    val response = try {
-      YoutubeDL.getInstance().execute(request)
-    } finally {
-      cookiesFile?.delete()
-    }
+    val response = YoutubeDL.getInstance().execute(request)
     val json = JSONObject(response.out ?: throw Exception("yt-dlp returned empty format output"))
     val formats = (0 until json.optJSONArray("formats")?.length().orZero())
       .mapNotNull { index -> json.optJSONArray("formats")?.optJSONObject(index) }
@@ -292,6 +270,7 @@ internal class NouYtDlp(private val context: Context) {
     return options
   }
 
+  @Suppress("UNUSED_PARAMETER")
   fun downloadVideo(
     url: String,
     formatId: String,
@@ -310,7 +289,6 @@ internal class NouYtDlp(private val context: Context) {
     ensureInitialized()
 
     val tempDir = File(context.cacheDir, "yt-dlp-download-${System.currentTimeMillis()}").apply { mkdirs() }
-    val cookiesFile = if (useCookies) writeCookiesFile() else null
     val request = YoutubeDLRequest(url)
     val isMp3 = formatId == "bestaudio-mp3"
     val isOpus = formatId.startsWith("opus:")
@@ -319,7 +297,6 @@ internal class NouYtDlp(private val context: Context) {
     // tellable apart instead of landing as "title", "title (1)", "title (2)" in Downloads.
     request.addOption("-o", "${tempDir.absolutePath}/%(title)s [%(format_id)s].%(ext)s")
     request.addOption("--no-playlist")
-    cookiesFile?.let { request.addOption("--cookies", it.absolutePath) }
     NouProxy.ytDlpUrl()?.let { request.addOption("--proxy", it) }
     // Exact-format-id picks can be VP9/AV1, which do not always
     // fit in mp4 — let yt-dlp choose the container for those.
@@ -356,7 +333,6 @@ internal class NouYtDlp(private val context: Context) {
         savedPath = savedUri.toString(),
       )
     } finally {
-      cookiesFile?.delete()
       tempDir.deleteRecursively()
     }
   }

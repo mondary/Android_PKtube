@@ -9,6 +9,14 @@ import {
 } from './toolbar-buttons'
 
 describe('sanitizeToolbarButtonOrder', () => {
+  it('migrates the previous default to switch, watch later, and history', () => {
+    const previous = ['history', 'watch-later', 'back', 'forward', 'reload', 'home',
+      'desktop-mode', 'open-url', 'share', 'tools', 'settings',
+      'speed', 'quality', 'sleep-timer', 'queue', 'scripts']
+    expect(sanitizeToolbarButtonOrder(previous).slice(0, 3)).toEqual([
+      'switch-home', 'watch-later', 'history',
+    ])
+  })
   it('falls back to the default order', () => {
     expect(sanitizeToolbarButtonOrder(undefined)).toEqual(defaultToolbarButtonOrder)
     expect(sanitizeToolbarButtonOrder('share')).toEqual(defaultToolbarButtonOrder)

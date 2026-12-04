@@ -44,6 +44,7 @@
     "edit": "Modifier",
     "remove": "Supprimer",
     "reload": "Recharger",
+    "localHistory": "Historique local",
     "share": "Partager",
     "unsubscribe": "Se désabonner",
     "tools": "Outils",
@@ -82,9 +83,10 @@
     "shareIncludePosition": "Indiquer le poste actuel",
     "downloadUseCookies": "Utiliser mes cookies",
     "downloadUseCookiesHint": "Nécessaire pour les vidéos soumises à une restriction d'âge, réservées aux membres ou privées. Cela peut entraîner votre déconnexion de YouTube, et l'utilisation d'un compte de cette manière comporte un risque de signalement.",
+    "downloadNoCookies": "PKTube n'exporte jamais tes cookies YouTube. Les téléchargements publics fonctionnent sans être connecté.",
     "noFolder": "Aucun dossier",
     "downloadErrorBlocked": "YouTube a refusé ce téléchargement. Il nécessite un jeton que yt-dlp n'est pas encore en mesure de générer ; cette vidéo ne peut donc pas être téléchargée pour le moment — la plupart des autres vidéos fonctionnent toujours.",
-    "downloadErrorSignIn": "YouTube exige que vous soyez connecté pour visionner cette vidéo. Activez l'option « Utiliser mes cookies » et réessayez.",
+    "downloadErrorSignIn": "YouTube exige une session connectée pour cette vidéo. PKTube n'exporte pas les cookies du WebView, ce téléchargement n'est donc pas disponible.",
     "downloadErrorFormat": "Ce format n'est plus disponible. Veuillez recharger la liste des formats et en choisir un autre.",
     "downloadErrorUnavailable": "Cette vidéo n'est pas disponible.",
     "downloadErrorNetwork": "Impossible d'accéder à YouTube. Vérifiez votre connexion et réessayez.",
@@ -99,6 +101,31 @@
     "general": "Général",
     "restoreOnStart": "Restaurer la dernière session au démarrage",
     "hideShorts": "Masquer les shorts dans la chronologie",
+    "watchLaterTab": {
+      "label": "Onglet « À voir »",
+      "hint": "Ajoute un raccourci « À voir » dans la barre du bas de YouTube."
+    },
+    "watchLaterSwipe": {
+      "label": "Glisser pour retirer de Watch Later",
+      "hint": "Glisse une ligne vers la gauche pour révéler Retirer. Utilise l'action du menu YouTube."
+    },
+    "pkOptions": "Options PK",
+    "pkOptionsHint": "Options ajoutées par PKTube — absentes de NouTube.",
+    "watchLaterButtonHint": "Affiche le bouton Watch Later natif dans la barre d'outils.",
+    "showScriptsButtonInHeader": "Boutons de scripts épinglés",
+    "showScriptsButtonHint": "Affiche un bouton par script utilisateur épinglé. À laisser désactivé si tu n'utilises pas de scripts.",
+    "gesturesV9": {
+      "label": "Gestes plein écran",
+      "hint": "Glisse à gauche pour la luminosité, à droite pour le volume. Double-tap pour ±10 s."
+    },
+    "fullscreenToolbarV9": {
+      "label": "Barre vitesse/qualité plein écran",
+      "hint": "Ajoute une barre discrète en haut du lecteur plein écran."
+    },
+    "cadrageV2": {
+      "label": "Cadrage vidéo",
+      "hint": "Curseur Cadrer/Remplir pour ajuster l'image sans la déformer."
+    },
     "channelsFeed": "Flux des chaînes",
     "watchHistory": "Historique des visionnages",
     "theme": {
@@ -281,7 +308,15 @@
     },
     "toolbar": "Barre d'outils",
     "toolbarButtons": "Boutons de la barre d'outils",
+    "toolbarButton": {
+      "watchLater": "À voir",
+      "switchHome": "YouTube / YouTube Music",
+      "scripts": "Boutons de scripts"
+    },
     "showHistoryButtonInHeader": "Bouton « Afficher l'historique » dans la barre d'outils",
+    "historyButtonHint": "Ouvre l'historique YouTube, pas l'historique local.",
+    "protectionSection": "Publicités et sponsors",
+    "sponsorBlockHint": "Passe les séquences sponsorisées dans les vidéos.",
     "doubleTapToToggleHeader": "Appuyez deux fois sur la page pour masquer ou afficher la barre d'outils",
     "translation": {
       "enable": "Traduire les commentaires",
@@ -320,7 +355,7 @@
       "openSystemSettings": "Paramètres de légendes du système"
     },
     "showSleepTimerButtonInHeader": "Afficher le bouton « Minuterie » dans la barre d'outils",
-    "showLibraryButtonInHeader": "Afficher le bouton « Bibliothèque » dans la barre d'outils",
+    "showWatchLaterButtonInHeader": "Afficher le bouton « À voir » dans la barre d'outils",
     "showStarButtonInHeader": "Afficher le bouton « Star » dans la barre d'outils",
     "mediaNotificationButtons": "Boutons de notification multimédia",
     "showMediaNotificationPrevButton": "Afficher le bouton « Précédent »",
@@ -489,7 +524,19 @@
     "downloading": "Téléchargement de la mise à jour v{{version}}…",
     "error": "Échec de la vérification des mises à jour",
     "downloadedTitle": "Prêt pour la mise à jour",
-    "downloadedHint": "La version {{version}} a été téléchargée. Voulez-vous redémarrer maintenant pour l'installer ?"
+    "downloadedHint": "La version {{version}} a été téléchargée. Voulez-vous redémarrer maintenant pour l'installer ?",
+    "title": "Mise à jour",
+    "current": "Version actuelle",
+    "checking": "Vérification des mises à jour…",
+    "available": "La version {{version}} est disponible",
+    "size": "Taille : {{size}}",
+    "notes": "Nouveautés",
+    "download": "Télécharger la mise à jour",
+    "install": "Installer la mise à jour",
+    "later": "Plus tard",
+    "retry": "Réessayer",
+    "downloadingVersion": "Téléchargement de la version {{version}}…",
+    "ready": "Mise à jour téléchargée. L'installer maintenant ?"
   },
   "bookmarks": {
     "removed": "Signet supprimé",

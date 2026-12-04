@@ -21,6 +21,13 @@ import { installEncodedAuthorNameFix } from './author-names'
 import { guardMediaSessionHandlers, installBackgroundGuard } from './background-guard'
 import { installSplitView, navigateWatch, setMuted, setNativeMini } from './split-view'
 import { installPlayerGestures } from './player-gestures'
+import { installPageTheme } from './page-theme'
+import { installWatchLaterTab } from './watch-later-tab'
+import { installWatchLaterSwipe } from './watch-later-swipe'
+import { installGesturesV9 } from './gestures-v9'
+import { installFullscreenToolbarV9 } from './fullscreen-toolbar-v9'
+import { installCadrageV2 } from './cadrage-v2'
+import { installAdSkipFallback } from './ad-skip-fallback'
 
 try {
   if ((window as any).NouTubePreferH264) {
@@ -40,6 +47,12 @@ try {
   }
 
   window.NouTube = initNouTube()
+  installPageTheme()
+  installWatchLaterTab()
+  installWatchLaterSwipe()
+  installGesturesV9()
+  installFullscreenToolbarV9()
+  installCadrageV2()
   installIOSFullscreen()
   if ((window as any).NouTubeNoAdRequests) installNoAdWatchLinks()
   ;(window.NouTube as any).setMuted = setMuted
@@ -76,6 +89,7 @@ try {
 }
 
 async function initObserver() {
+  installAdSkipFallback()
   const player = document.querySelector('#movie_player')
   if (player) {
     handleVideoPlayer(player)

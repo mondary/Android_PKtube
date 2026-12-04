@@ -155,6 +155,26 @@ object NouPictureInPicture {
     }
   }
 
+  /**
+   * Manual entry from the header button. The page has usually reported the
+   * video size already; a 16:9 fallback keeps the button working when it has
+   * not (the page still shrinks itself once the mode changes).
+   */
+  fun enter(activity: Activity) {
+    if (!isSupported(activity) || activity.isInPictureInPictureMode) {
+      return
+    }
+    val size = videoSize ?: (16 to 9)
+    setChromeHidden(true)
+    view?.webView?.evaluateJavascript("window.NouTube?.preparePictureInPicture?.()", null)
+    try {
+      activity.enterPictureInPictureMode(paramsFor(size, false))
+    } catch (error: Exception) {
+      Log.w(TAG, "Unable to enter picture-in-picture", error)
+      setChromeHidden(false)
+    }
+  }
+
   // Leaving the app does not always end in PiP -- it can be turned off for the
   // app in system settings, or playback stopped on the way out -- so the chrome
   // comes back for whatever the user returns to (NouTubeView drives this off

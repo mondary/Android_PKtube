@@ -1,0 +1,4 @@
+- Move the library shortcuts into a single side drawer
+- Keep the Share button visible on the video page
+- Reach History, Playlists, Watch Later, saved videos and channels from the drawer
+- Keep the star, queue and Watch Later shortcuts in the drawer and the ⋮ menu

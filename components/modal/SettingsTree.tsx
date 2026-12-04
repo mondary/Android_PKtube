@@ -1,9 +1,10 @@
 import { Pressable, ScrollView, View, useColorScheme } from 'react-native'
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useState, type ReactNode } from 'react'
 import { clsx, isWeb, nIf } from '@/lib/utils'
 import { useValue } from '@legendapp/state/react'
 import { auth$ } from '@/states/auth'
 import { settings$ } from '@/states/settings'
+import { ui$ } from '@/states/ui'
 import { t } from 'i18next'
 import { capitalize } from 'es-toolkit'
 import MaterialIcons, { type MaterialIconsIconName } from '@react-native-vector-icons/material-icons'
@@ -23,13 +24,15 @@ import {
   SettingsYouTubeContent,
 } from './SettingsModalTabSettings'
 import { SettingsChangelogContent } from './SettingsModalTabChangelog'
+import { SettingsPkContent } from './SettingsModalTabSettings'
 import { SettingsUserStylesContent } from './SettingsUserStylesContent'
 import { SettingsBlocklistContent } from './SettingsBlocklistContent'
 import { useTwColor } from '@/lib/theme'
 import { FAQ_URL } from '@/lib/help'
 import { SettingsScrollContext, useSettingsScrollView } from './settings-scroll'
+import { PkBadge } from './PkBadge'
 
-const repo = 'https://github.com/nonbili/NouTube'
+const repo = 'https://github.com/mondary/Android_PKtube'
 const donateLinks = [
   { label: 'GitHub Sponsors', detail: 'github.com/sponsors/rnons', url: 'https://github.com/sponsors/rnons' },
   { label: 'Liberapay', detail: 'liberapay.com/rnons', url: 'https://liberapay.com/rnons' },
@@ -54,11 +57,17 @@ export type SettingsPage =
   | 'sync'
   | 'about'
   | 'changelog'
+  | 'pk'
 
-export const SettingsSection: React.FC<React.PropsWithChildren<{ label?: string }>> = ({ label, children }) => {
+export const SettingsSection: React.FC<React.PropsWithChildren<{ label?: string; badge?: ReactNode }>> = ({ label, badge, children }) => {
   return (
     <View>
-      {label ? <NouText className={sectionLabelCls}>{label}</NouText> : null}
+      {label ? (
+        <View className="flex-row items-center gap-2">
+          <NouText className={sectionLabelCls}>{label}</NouText>
+          {badge}
+        </View>
+      ) : null}
       {children}
     </View>
   )
@@ -69,9 +78,10 @@ export const SettingsNavRow: React.FC<{
   description: string
   icon: MaterialIconsIconName
   meta?: string
+  badge?: ReactNode
   onPress: () => void
   isLast?: boolean
-}> = ({ title, description, icon, meta, onPress, isLast = false }) => {
+}> = ({ title, description, icon, meta, badge, onPress, isLast = false }) => {
   const tw = useTwColor()
   const colorScheme = useColorScheme()
   const isDark = colorScheme !== 'light'
@@ -89,6 +99,7 @@ export const SettingsNavRow: React.FC<{
       <View className="flex-1">
         <View className="flex-row items-center gap-2">
           <NouText className="flex-1 font-medium">{title}</NouText>
+          {badge ? <View className="shrink-0">{badge}</View> : null}
           {meta ? (
             <NouText className="text-xs uppercase tracking-[0.16em] text-zinc-600 dark:text-zinc-500">{meta}</NouText>
           ) : null}
@@ -171,7 +182,6 @@ export const SettingsTree = forwardRef<
   const [importingList, setImportingList] = useState(false)
   const [importingTakeout, setImportingTakeout] = useState(false)
   const [updateSupported, setUpdateSupported] = useState(false)
-  const [checkingUpdate, setCheckingUpdate] = useState(false)
 
   const currentPage = pageStack[pageStack.length - 1]
   const canGoBack = pageStack.length > 1
@@ -223,25 +233,6 @@ export const SettingsTree = forwardRef<
     [pageStack.length, popPage],
   )
 
-  const handleCheckForUpdate = useCallback(async () => {
-    setCheckingUpdate(true)
-    try {
-      const result = await mainClient.checkForUpdate()
-      if (result.status === 'available') {
-        showToast(t('update.downloading', { version: result.version }))
-      } else if (result.status === 'error') {
-        showToast(result.message || t('update.error'))
-      } else {
-        showToast(t('update.upToDate'))
-      }
-    } catch (e: any) {
-      console.error('checkForUpdate failed', e)
-      showToast(e.message || t('update.error'))
-    } finally {
-      setCheckingUpdate(false)
-    }
-  }, [])
-
   const pageMeta = {
     home: { title: t('settings.label') },
     content: { title: t('settings.preferences') },
@@ -254,6 +245,7 @@ export const SettingsTree = forwardRef<
     sync: { title: t('sync.label') },
     about: { title: t('about.label') },
     changelog: { title: t('changelog.label') },
+    pk: { title: t('settings.pkOptions') },
   } satisfies Record<SettingsPage, { title: string }>
 
   const renderPage = () => {
@@ -261,6 +253,26 @@ export const SettingsTree = forwardRef<
       case 'home':
         return (
           <View className="gap-8">
+            <SettingsSection label="PKTube" badge={<PkBadge />}>
+              <View className={surfaceCls}>
+                <SettingsNavRow
+                  title={t('settings.pkOptions')}
+                  description={t('settings.pkOptionsHint')}
+                  icon="auto-awesome"
+                  badge={<PkBadge />}
+                  onPress={() => pushPage('pk')}
+                />
+                <SettingsNavRow
+                  title={t('update.check')}
+                  description={`v${version} · ${t('update.checkHint')}`}
+                  icon="system-update"
+                  badge={<PkBadge />}
+                  onPress={() => ui$.updateModalOpen.set(true)}
+                  isLast
+                />
+              </View>
+            </SettingsSection>
+
             <SettingsSection label={t('settings.groupYouTube')}>
               <View className={surfaceCls}>
                 <SettingsNavRow
@@ -342,6 +354,16 @@ export const SettingsTree = forwardRef<
                   meta={`v${version}`}
                   onPress={() => pushPage('about')}
                 />
+                {nIf(
+                  updateSupported && !isWeb,
+                  <SettingsActionRow
+                    label={t('update.check')}
+                    description={`v${version} · ${t('update.checkHint')}`}
+                    icon="system-update"
+                    onPress={() => ui$.updateModalOpen.set(true)}
+                    isLast={false}
+                  />,
+                )}
                 <SettingsNavRow
                   title={t('changelog.label')}
                   description={t('changelog.hint')}
@@ -388,12 +410,15 @@ export const SettingsTree = forwardRef<
       case 'changelog':
         return <SettingsChangelogContent />
 
+      case 'pk':
+        return <SettingsPkContent />
+
       case 'about':
         return (
           <View className="gap-6">
             <View className="rounded-[28px] bg-white dark:bg-zinc-900 px-5 py-5">
               <NouText className="text-[11px] uppercase tracking-[0.18em] text-zinc-600 dark:text-zinc-500">
-                NouTube
+                PKTube
               </NouText>
               <NouText className="mt-2 text-xl font-semibold tracking-tight">v{version}</NouText>
             </View>
@@ -405,8 +430,7 @@ export const SettingsTree = forwardRef<
                     label={t('update.check')}
                     description={t('update.checkHint')}
                     icon="system-update"
-                    onPress={handleCheckForUpdate}
-                    loading={checkingUpdate}
+                    onPress={() => ui$.updateModalOpen.set(true)}
                     isLast
                   />
                 </View>
@@ -427,7 +451,7 @@ export const SettingsTree = forwardRef<
 
             <SettingsSection label={t('about.code')}>
               <View className={surfaceCls}>
-                <SettingsExternalRow title="GitHub" detail="github.com/nonbili/NouTube" href={repo} icon="code" isLast />
+                <SettingsExternalRow title="GitHub" detail="github.com/mondary/Android_PKtube" href={repo} icon="code" isLast />
               </View>
             </SettingsSection>
 

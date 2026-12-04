@@ -4,8 +4,10 @@ import { t } from 'i18next'
 // shown by their own settings; menu ones mirror ⋮ menu entries and are shown
 // when listed in settings.toolbarMenuButtons. Android lets the user reorder
 // all of them in Settings; other platforms keep the default order.
-export const builtinToolbarButtons = ['library', 'feed', 'back', 'forward', 'reload', 'home', 'history'] as const
-export const menuToolbarButtons = ['switch-home', 'desktop-mode', 'open-url', 'share', 'tools', 'settings'] as const
+export const builtinToolbarButtons = ['watch-later', 'history', 'back', 'forward', 'reload', 'home'] as const
+export const menuToolbarButtons = ['desktop-mode', 'open-url', 'share', 'tools', 'settings'] as const
+// The YouTube / YouTube Music switch is a pill of its own, not a menu entry.
+export const switchHomeToolbarButton = 'switch-home' as const
 // Playback controls come and go with what is playing, so they default to the
 // end where they don't shift the other buttons. Only Android puts them on the
 // leading side; other platforms keep them next to the ⋮ menu.
@@ -14,12 +16,15 @@ export const playbackToolbarButtons = ['speed', 'quality', 'sleep-timer', 'queue
 export type BuiltinToolbarButtonId = (typeof builtinToolbarButtons)[number]
 export type MenuToolbarButtonId = (typeof menuToolbarButtons)[number]
 export type PlaybackToolbarButtonId = (typeof playbackToolbarButtons)[number]
-export type ToolbarButtonId = BuiltinToolbarButtonId | MenuToolbarButtonId | PlaybackToolbarButtonId
+export type ToolbarButtonId =
+  | BuiltinToolbarButtonId
+  | MenuToolbarButtonId
+  | PlaybackToolbarButtonId
+  | typeof switchHomeToolbarButton
 
 export const getToolbarButtonLabel = (id: ToolbarButtonId): string =>
   ({
-    library: () => t('settings.toolbarButton.library'),
-    feed: () => t('settings.channelsFeed'),
+    'watch-later': () => t('settings.toolbarButton.watchLater'),
     back: () => t('settings.toolbarButton.back'),
     forward: () => t('settings.toolbarButton.forward'),
     reload: () => t('menus.reload'),
@@ -39,9 +44,86 @@ export const getToolbarButtonLabel = (id: ToolbarButtonId): string =>
   })[id]()
 
 export const defaultToolbarButtonOrder: ToolbarButtonId[] = [
+  // The YouTube / YouTube Music switch leads, then the two library shortcuts.
+  switchHomeToolbarButton,
   ...builtinToolbarButtons,
   ...menuToolbarButtons,
   ...playbackToolbarButtons,
+]
+
+// The orders shipped before 2026.12.11. Kept only to recognise users who never
+// customised the order, so the new default can replace the old one.
+const builtinBeforeWatchLater = ['library', 'feed', 'back', 'forward', 'reload', 'home', 'history'] as const
+const legacyMenuToolbarButtons = [
+  'switch-home',
+  'desktop-mode',
+  'open-url',
+  'share',
+  'tools',
+  'settings',
+] as const
+const legacyDefaultOrders: string[][] = [
+  [...builtinBeforeWatchLater, ...legacyMenuToolbarButtons, ...playbackToolbarButtons],
+  [
+    'switch-home',
+    ...builtinBeforeWatchLater,
+    ...legacyMenuToolbarButtons.filter((id) => id !== 'switch-home'),
+    ...playbackToolbarButtons,
+  ],
+  // 2026.12.6: the Watch Later button came after the feed.
+  [
+    'switch-home',
+    'library',
+    'feed',
+    'watch-later',
+    'back',
+    'forward',
+    'reload',
+    'home',
+    'history',
+    ...legacyMenuToolbarButtons.filter((id) => id !== 'switch-home'),
+    ...playbackToolbarButtons,
+  ],
+  // 2026.12.7: Watch Later came before the feed, the playlist was still first.
+  [
+    'switch-home',
+    'library',
+    'watch-later',
+    'feed',
+    'back',
+    'forward',
+    'reload',
+    'home',
+    'history',
+    ...legacyMenuToolbarButtons.filter((id) => id !== 'switch-home'),
+    ...playbackToolbarButtons,
+  ],
+  // 2026.12.9: the drawer era, before the header was reduced to History and
+  // Watch Later.
+  [
+    'switch-home',
+    'watch-later',
+    'feed',
+    'back',
+    'forward',
+    'reload',
+    'home',
+    'history',
+    'library',
+    ...legacyMenuToolbarButtons.filter((id) => id !== 'switch-home'),
+    ...playbackToolbarButtons,
+  ],
+  // 2026.12.11: the switch was briefly removed; put it back in front.
+  [
+    'history',
+    'watch-later',
+    'back',
+    'forward',
+    'reload',
+    'home',
+    ...legacyMenuToolbarButtons.filter((id) => id !== 'switch-home'),
+    ...playbackToolbarButtons,
+  ],
 ]
 
 const includes = <T extends string>(list: readonly T[], value: unknown): value is T =>
@@ -49,6 +131,14 @@ const includes = <T extends string>(list: readonly T[], value: unknown): value i
 
 /** Known ids once each, in the stored order, with any missing ones appended in default order. */
 export const sanitizeToolbarButtonOrder = (value: unknown): ToolbarButtonId[] => {
+  if (
+    Array.isArray(value) &&
+    legacyDefaultOrders.some(
+      (order) => order.length === value.length && order.every((id, index) => id === value[index]),
+    )
+  ) {
+    return [...defaultToolbarButtonOrder]
+  }
   const known = Array.isArray(value) ? value.filter((id) => includes(defaultToolbarButtonOrder, id)) : []
   return [...new Set([...known, ...defaultToolbarButtonOrder])]
 }
