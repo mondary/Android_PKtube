@@ -882,6 +882,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
         case 'load-error-cleared':
           setLoadError(source, null)
           break
+        case 'home-refresh-error':
+          if (isForeground) showToast(t('pageLoadError.refreshHome'))
+          break
         case 'yt-music-desktop':
           if (settings$.desktopMode.get()) break
           settings$.desktopMode.set(true)
@@ -1345,6 +1348,10 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
                     const url = (loadError?.canReload && loadError.url) || fallback
                     setLoadError(errored, null)
                     const view = playerFull ? playerRef.current : nativeRef.current
+                    if (loadError?.blankHome && view?.reload) {
+                      void view.reload()
+                      return
+                    }
                     view?.loadUrl(watchLoadUrl(url))
                   }}
                 />

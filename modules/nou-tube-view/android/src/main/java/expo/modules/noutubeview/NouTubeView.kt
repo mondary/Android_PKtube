@@ -137,8 +137,15 @@ private val BLANK_HOME_JS = """
         location.pathname !== '/') return null;
     const body = document.body;
     if (!body) return true;
-    if (body.getClientRects().length && body.innerText.trim()) return false;
-    return !Array.from(body.querySelectorAll('img, video, canvas, iframe, svg, button, input, a[href]')).some(element => {
+    if (window.NouTube?.getUserStyles?.()?.builtins?.['hide-home-feed']?.enabled) return false;
+    // The bottom tabs and toolbar can still render when the browse feed did not.
+    // A rendered sign-in prompt or empty-state message inside the feed is valid.
+    const content = location.hostname === 'm.youtube.com' && body.querySelector('ytm-pivot-bar-renderer')
+      ? body.querySelector('ytm-browse:not([hidden]), [role="dialog"]')
+      : body;
+    if (!content) return true;
+    if (content.getClientRects().length && content.innerText.trim()) return false;
+    return !Array.from(content.querySelectorAll('img, video, canvas, iframe, svg, button, input, a[href]')).some(element => {
       const { width, height } = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       return width > 1 && height > 1 && style.visibility === 'visible' && style.opacity !== '0';
@@ -384,10 +391,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   private val swipeRefreshLayout = SwipeRefreshLayout(context).apply {
     layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
     isEnabled = true
-    setOnRefreshListener {
-      homeReloadAttempted = false
-      webView.reload()
-    }
+    setOnRefreshListener { reloadPage() }
   }
 
   private val gestureListener =
@@ -416,6 +420,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     private val LOAD_RETRY_DELAYS_MS = longArrayOf(1_000L, 2_000L, 4_000L)
     private const val HOME_CHECK_DELAY_MS = 10_000L
     private const val HOME_CHECK_TIMEOUT_MS = 3_000L
+    private const val HOME_REFRESH_TIMEOUT_MS = 8_000L
 
     private val RETRYABLE_LOAD_ERRORS = setOf(
       WebViewClient.ERROR_CONNECT,
@@ -578,9 +583,44 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     homeCheckHandler.removeCallbacksAndMessages(null)
   }
 
+  fun reloadPage() {
+    val url = webView.url.orEmpty()
+    val uri = Uri.parse(url)
+    homeReloadAttempted = false
+    if (recoverBlankHome && isYouTubeHome(uri) && uri.host == "m.youtube.com") {
+      refreshMobileHome(url, recoverBlank = hasLoadError)
+    } else {
+      webView.reload()
+    }
+  }
+
+  private fun refreshMobileHome(url: String, recoverBlank: Boolean) {
+    cancelHomeCheck()
+    val generation = homeCheckGeneration
+    CoroutineScope(Dispatchers.Main.immediate).launch {
+      val refreshed = try {
+        withTimeoutOrNull(HOME_REFRESH_TIMEOUT_MS) { evalAwait("window.NouTube?.refreshMobileHome?.()") } == "true"
+      } catch (_: Exception) {
+        false
+      }
+      if (generation != homeCheckGeneration || !isAttachedToWindow || isWindowInBackground) return@launch
+      swipeRefreshLayout.isRefreshing = false
+      if (refreshed) {
+        hasLoadError = false
+      } else if (recoverBlank) {
+        // A document that never started may not have a router to recover it.
+        webView.loadUrl(url, mapOf("Cache-Control" to "no-cache"))
+      } else {
+        emit("home-refresh-error", mapOf<String, Any>())
+      }
+      checkHomeAfterNavigation(url)
+    }
+  }
+
   private fun checkHomeAfterNavigation(url: String) {
     cancelHomeCheck()
-    if (!recoverBlankHome || !isYouTubeHome(Uri.parse(url))) {
+    val uri = Uri.parse(url)
+    if (!recoverBlankHome || !isYouTubeHome(uri)) {
       homeReloadAttempted = false
       return
     }
@@ -593,9 +633,13 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
         cancelHomeCheck()
         if (!homeReloadAttempted) {
           homeReloadAttempted = true
-          // A stalled renderer may never even send onPageStarted for the retry.
-          checkHomeAfterNavigation(url)
-          if (webView.url == url) webView.reload() else webView.loadUrl(url)
+          if (uri.host == "m.youtube.com" && webView.url?.let { Uri.parse(it).host } == uri.host) {
+            refreshMobileHome(url, recoverBlank = true)
+          } else {
+            // A stalled renderer may never even send onPageStarted for the retry.
+            checkHomeAfterNavigation(url)
+            if (webView.url == url) webView.reload() else webView.loadUrl(url)
+          }
         } else {
           swipeRefreshLayout.isRefreshing = false
           hasLoadError = true
@@ -633,6 +677,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
           override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
             if (pageUrl != url) {
               pageUrl = url
+              swipeRefreshLayout.isRefreshing = false
               if (!hasLoadError) checkHomeAfterNavigation(url)
               updateSwipeRefreshEnabled()
               onLoad(
@@ -912,6 +957,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
       if (!hasLoadError && !loadErrorShown) webView.url?.let { checkHomeAfterNavigation(it) }
     } else {
       cancelHomeCheck()
+      swipeRefreshLayout.isRefreshing = false
     }
   }
 

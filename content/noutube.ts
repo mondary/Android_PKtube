@@ -6,6 +6,7 @@ import {
 import { playDefaultAudio, restoreLastPlaying } from './player'
 import { getPlayerFormats } from './player-formats'
 import { navigateWatch } from './split-view'
+import { refreshMobileHome } from './home-refresh'
 import { getVideoLinkTitle } from './link-title'
 import { emit, isYTMusic } from './utils'
 import { createDefaultUserStylesSnapshot, type UserStylesSnapshot } from '../lib/user-styles'
@@ -231,6 +232,7 @@ export function initNouTube() {
     getSettings,
     setSettings,
     getUserStyles,
+    refreshMobileHome,
     setUserStyles,
     getBlocklist,
     setBlocklist,

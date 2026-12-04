@@ -556,7 +556,8 @@
   "pageLoadError": {
     "title": "Can't load this page",
     "description": "Check your connection, then try again.",
-    "blankHome": "YouTube Home didn't appear. You can reload it here."
+    "blankHome": "YouTube Home didn't appear. You can reload it here.",
+    "refreshHome": "Couldn't refresh YouTube Home. Try again in a moment."
   },
   "extension": {
     "openOptions": "Blocklist & user styles",

@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.18]
+
+- Actualise l’accueil mobile dans la page YouTube existante, pour éviter l’écran blanc après un glissement vers le bas ou un appui sur Actualiser.
+- Étend le fond bleu de l’icône jusqu’aux bords et retire le contour façon sticker.
+
 ## [2026.12.17]
 
 - Corrige le chargement initial de YouTube sur Android. Si l’accueil reste blanc, PKTube le recharge une fois, puis propose de réessayer si nécessaire.

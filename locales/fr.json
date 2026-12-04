@@ -549,7 +549,8 @@
   "pageLoadError": {
     "title": "Impossible de charger cette page",
     "description": "Vérifiez votre connexion, puis réessayez.",
-    "blankHome": "L’accueil YouTube ne s’est pas affiché. Vous pouvez relancer le chargement ici."
+    "blankHome": "L’accueil YouTube ne s’est pas affiché. Vous pouvez relancer le chargement ici.",
+    "refreshHome": "Impossible d’actualiser l’accueil YouTube. Réessayez dans un instant."
   },
   "extension": {
     "openOptions": "Liste noire et styles personnalisés",

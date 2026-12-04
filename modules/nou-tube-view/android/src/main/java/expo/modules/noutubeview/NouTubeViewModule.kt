@@ -485,6 +485,10 @@ class NouTubeViewModule : Module() {
         view.loadInitialUrl(url)
       }
 
+      AsyncFunction("reload") { view: NouTubeView ->
+        view.reloadPage()
+      }
+
       AsyncFunction("claimMediaSession") { view: NouTubeView ->
         view.claimMediaSession()
       }

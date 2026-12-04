@@ -1,0 +1,2 @@
+- Refresh mobile YouTube Home in place to avoid the blank page after pulling to refresh.
+- Give the PKTube icon an edge-to-edge blue background with no sticker border.

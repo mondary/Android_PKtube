@@ -44,7 +44,7 @@ module.exports = ({ config }: { config: ExpoConfig }) => {
       adaptiveIcon: {
         foregroundImage: './assets/images/adaptive-icon.png',
         monochromeImage: './assets/images/monochrome-icon.png',
-        backgroundColor: '#0f0f13',
+        backgroundColor: '#0655ec',
       },
       predictiveBackGestureEnabled: false,
       package: 'com.mondary.pktube',
