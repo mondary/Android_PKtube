@@ -122,6 +122,29 @@ private val FULLSCREEN_MODE_JS =
 
 private val YOUTUBE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,20}$")
 private val YOUTUBE_VIDEO_PATH = Regex("^/(?:shorts|embed|live|v)/([A-Za-z0-9_-]{6,20})(?:/.*)?$")
+private val YOUTUBE_HOME_HOSTS = setOf("m.youtube.com", "www.youtube.com", "youtube.com")
+
+private fun isYouTubeHome(uri: Uri): Boolean =
+  uri.scheme == "https" && uri.host in YOUTUBE_HOME_HOSTS &&
+    (uri.path.isNullOrEmpty() || uri.path == "/")
+
+// An empty recommendation feed, sign-in prompt or consent page can be valid.
+// Only retry a blank document, or a shell with no visible text, media or controls.
+private val BLANK_HOME_JS = """
+  (() => {
+    if (location.protocol !== 'https:' ||
+        !['m.youtube.com', 'www.youtube.com', 'youtube.com'].includes(location.hostname) ||
+        location.pathname !== '/') return null;
+    const body = document.body;
+    if (!body) return true;
+    if (body.getClientRects().length && body.innerText.trim()) return false;
+    return !Array.from(body.querySelectorAll('img, video, canvas, iframe, svg, button, input, a[href]')).some(element => {
+      const { width, height } = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return width > 1 && height > 1 && style.visibility === 'visible' && style.opacity !== '0';
+    });
+  })()
+""".trimIndent()
 
 internal fun isYouTubeVideoUrl(value: String): Boolean {
   return try {
@@ -333,6 +356,11 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   private var isWindowInBackground = false
   private var pageUrl = ""
   private val retryHandler = Handler(Looper.getMainLooper())
+  private val homeCheckHandler = Handler(Looper.getMainLooper())
+  private var homeCheckGeneration = 0
+  private var homeReloadAttempted = false
+  private var hasRequestedNavigation = false
+  internal var recoverBlankHome = false
   private val windowTrackingHandler = Handler(Looper.getMainLooper())
   private var windowTrackingRetryDelay = 100L
   private var loadRetryCount = 0
@@ -357,6 +385,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
     isEnabled = true
     setOnRefreshListener {
+      homeReloadAttempted = false
       webView.reload()
     }
   }
@@ -385,6 +414,8 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     // A flaky mobile connection resets the odd request; the stock WebView error page
     // strands the user there, so retry the main frame a few times before giving up (#339).
     private val LOAD_RETRY_DELAYS_MS = longArrayOf(1_000L, 2_000L, 4_000L)
+    private const val HOME_CHECK_DELAY_MS = 10_000L
+    private const val HOME_CHECK_TIMEOUT_MS = 3_000L
 
     private val RETRYABLE_LOAD_ERRORS = setOf(
       WebViewClient.ERROR_CONNECT,
@@ -542,6 +573,55 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     }
   }
 
+  private fun cancelHomeCheck() {
+    homeCheckGeneration++
+    homeCheckHandler.removeCallbacksAndMessages(null)
+  }
+
+  private fun checkHomeAfterNavigation(url: String) {
+    cancelHomeCheck()
+    if (!recoverBlankHome || !isYouTubeHome(Uri.parse(url))) {
+      homeReloadAttempted = false
+      return
+    }
+
+    val generation = homeCheckGeneration
+    homeCheckHandler.postDelayed({
+      if (!isAttachedToWindow || isWindowInBackground) return@postDelayed
+      val recover = Runnable {
+        if (generation != homeCheckGeneration || !isAttachedToWindow || isWindowInBackground) return@Runnable
+        cancelHomeCheck()
+        if (!homeReloadAttempted) {
+          homeReloadAttempted = true
+          // A stalled renderer may never even send onPageStarted for the retry.
+          checkHomeAfterNavigation(url)
+          if (webView.url == url) webView.reload() else webView.loadUrl(url)
+        } else {
+          swipeRefreshLayout.isRefreshing = false
+          hasLoadError = true
+          loadErrorShown = true
+          emit("load-error", mapOf("url" to url, "reason" to "blank-home", "canReload" to true))
+        }
+      }
+      // Even if the renderer never answers the JS probe, the native timer can
+      // still retry the page and eventually show the app's reload control.
+      homeCheckHandler.postDelayed(recover, HOME_CHECK_TIMEOUT_MS)
+      webView.evaluateJavascript(BLANK_HOME_JS) { result ->
+        if (generation != homeCheckGeneration) return@evaluateJavascript
+        if (result == "true") {
+          recover.run()
+        } else if (result == "false") {
+          cancelHomeCheck()
+          homeReloadAttempted = false
+          if (loadErrorShown) {
+            loadErrorShown = false
+            emit("load-error-cleared", mapOf<String, Any>())
+          }
+        }
+      }
+    }, HOME_CHECK_DELAY_MS)
+  }
+
   internal val webView: NouWebView =
     NouWebView(context).apply {
       layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
@@ -553,6 +633,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
           override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
             if (pageUrl != url) {
               pageUrl = url
+              if (!hasLoadError) checkHomeAfterNavigation(url)
               updateSwipeRefreshEnabled()
               onLoad(
                 mapOf(
@@ -564,9 +645,11 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
 
           override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             clearScreenLock()
+            if (url != "about:blank") hasRequestedNavigation = true
             // A navigation of its own supersedes any retry we still have queued.
             retryHandler.removeCallbacksAndMessages(null)
             hasLoadError = false
+            checkHomeAfterNavigation(url)
             // The retry budget belongs to the url that failed: a load of anything
             // else starts over, while our own retry of that url keeps counting.
             if (url != loadRetryUrl) {
@@ -610,6 +693,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
             if (!request.isForMainFrame) {
               return
             }
+            cancelHomeCheck()
             hasLoadError = true
             val url = request.url.toString()
             // loadUrl can only re-issue a GET: replaying a form post as a bodyless GET
@@ -825,6 +909,9 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     webView.evaluateJavascript("window.NouTubeBackground = $isWindowInBackground", null)
     if (!inBackground) {
       NouPictureInPicture.onWindowVisible()
+      if (!hasLoadError && !loadErrorShown) webView.url?.let { checkHomeAfterNavigation(it) }
+    } else {
+      cancelHomeCheck()
     }
   }
 
@@ -928,11 +1015,23 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     orientationListener = NouOrientationListener(activity, this)
   }
 
+  fun loadInitialUrl(url: String) {
+    // The regular URL observer can get here first. Never replace a navigation
+    // already handed to WebView, even if it has not committed a document yet.
+    if (!hasRequestedNavigation) loadUrl(url, null)
+  }
+
   // Any load clears what an earlier one was handed, whether or not it got as far
   // as starting.
   fun loadUrl(url: String, startScript: String?) {
+    hasRequestedNavigation = true
+    homeReloadAttempted = false
+    retryHandler.removeCallbacksAndMessages(null)
+    loadRetryCount = 0
+    loadRetryUrl = null
     loadScript = startScript.orEmpty()
     loadScriptUrl = if (startScript.isNullOrEmpty()) null else url
+    checkHomeAfterNavigation(url)
     webView.loadUrl(url)
   }
 
@@ -1042,6 +1141,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
 
   override fun onDetachedFromWindow() {
     clearScreenLock()
+    cancelHomeCheck()
     super.onDetachedFromWindow()
     stopWindowTracking()
     NouPictureInPicture.onViewDetached(this)
@@ -1163,6 +1263,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     nouOrientationPolicy.exitFullscreen(this)
     if (::orientationListener.isInitialized) orientationListener.disable()
     retryHandler.removeCallbacksAndMessages(null)
+    cancelHomeCheck()
     if (mediaSessionOwner === this) {
       mediaSessionOwner = null
     }

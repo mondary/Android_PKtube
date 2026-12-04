@@ -16,6 +16,7 @@ export type NouTubeViewProps = {
   partition?: string
   allowpopups?: string
   pullToRefreshEnabled?: boolean
+  recoverBlankHome?: boolean
   textZoom?: number
   scriptOnStart?: string
   /* One entry per user script: each is injected on its own so a malformed

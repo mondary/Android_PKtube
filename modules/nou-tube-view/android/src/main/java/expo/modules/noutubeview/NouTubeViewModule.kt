@@ -444,6 +444,10 @@ class NouTubeViewModule : Module() {
         view.setPullToRefreshEnabled(enabled)
       }
 
+      Prop("recoverBlankHome") { view: NouTubeView, enabled: Boolean ->
+        view.recoverBlankHome = enabled
+      }
+
       Prop("textZoom") { view: NouTubeView, zoom: Int ->
         view.setTextZoom(zoom)
       }
@@ -475,6 +479,10 @@ class NouTubeViewModule : Module() {
 
       AsyncFunction("loadUrl") { view: NouTubeView, url: String, startScript: String? ->
         view.loadUrl(url, startScript)
+      }
+
+      AsyncFunction("loadInitialUrl") { view: NouTubeView, url: String ->
+        view.loadInitialUrl(url)
       }
 
       AsyncFunction("claimMediaSession") { view: NouTubeView ->

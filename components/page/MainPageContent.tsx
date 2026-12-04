@@ -495,7 +495,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   // Kept per webview: an error belongs to the page that raised it, and showing
   // the browsing one's over the player -- or the other way round -- would cover
   // a page that loaded perfectly well.
-  type LoadError = { url: string; description?: string; canReload: boolean }
+  type LoadError = { url: string; description?: string; canReload: boolean; blankHome?: boolean }
   const [loadErrors, setLoadErrors] = useState<{ browse: LoadError | null; player: LoadError | null }>({
     browse: null,
     player: null,
@@ -647,6 +647,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   // the video straight into the player, that first fire is the browsing page's
   // own url and would send it back to the front, hiding the restored video.
   const skipFirstUrlObserve = useRef(false)
+  const observedAndroidUrl = useRef(false)
 
   useEffect(() => {
     if (isWeb || ui$.url.get()) {
@@ -874,6 +875,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
           setLoadError(source, {
             url: data?.url || '',
             description: data?.description,
+            blankHome: data?.reason === 'blank-home',
             canReload: data?.canReload !== false,
           })
           break
@@ -932,6 +934,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
     const webview = nativeRef.current
     if (webview) {
       setBrowseWebview(webview)
+      if (isAndroid) return
       const url = ui$.url.get()
       // A link can arrive before this view mounts. The URL observer sends
       // watch links to the player, so the browsing view needs Home underneath.
@@ -953,16 +956,33 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
     if (isWeb || !value) {
       return
     }
-    if (skipFirstUrlObserve.current) {
-      skipFirstUrlObserve.current = false
-      return
-    }
+    const skipPlayerNavigation = skipFirstUrlObserve.current
+    skipFirstUrlObserve.current = false
     try {
       if (new URL(value).pathname != '/' && !restored) {
         restored = true
       }
     } catch (e) {}
-    if (isSplitWatchEnabled() && isWatchUrl(value)) {
+    const splitVideo = isSplitWatchEnabled() && isWatchUrl(value)
+    if (isAndroid && !observedAndroidUrl.current) {
+      observedAndroidUrl.current = true
+      const browseUrl = splitVideo ? 'https://m.youtube.com/' : value
+      // Starting the native load does not need a working JavaScript renderer.
+      // Expo can briefly reject view calls during mount, so retry the same URL
+      // only while this is still the navigation the app is asking for.
+      retryNativeViewCall(
+        () => {
+          const webview = nativeRef.current
+          if (!webview) throw new Error('Browsing WebView is not mounted')
+          return webview.loadInitialUrl(watchLoadUrl(browseUrl))
+        },
+        () => ui$.url.get() !== value,
+      )
+      if (splitVideo && !skipPlayerNavigation) openInPlayer(value)
+      return
+    }
+    if (skipPlayerNavigation) return
+    if (splitVideo) {
       openInPlayer(value)
       return
     }
@@ -1281,6 +1301,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
                 }}
                 useragent={userAgent}
                 pullToRefreshEnabled={pullToRefreshEnabled}
+                recoverBlankHome={isAndroid || undefined}
                 textZoom={defaultZoom}
                 scriptOnStart={`window.isAndroid = true;\n${splitRolePrelude(splitWatchView, 'browse')}\n${preludeJs}\n${contentJs}`}
                 userScriptsOnStart={userScriptsOnStart}
@@ -1310,6 +1331,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
               <View style={[StyleSheet.absoluteFill, { zIndex: 2 }]} pointerEvents="box-none">
                 <PageLoadError
                   description={loadError?.description}
+                  blankHome={loadError?.blankHome}
                   onRetry={() => {
                     // A failed post cannot be replayed through loadUrl, so fall back to the
                     // page the app last navigated to instead of re-requesting it as a GET --

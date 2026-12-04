@@ -1,67 +1,32 @@
-# <img src="desktop/icon.png" align="top" height="44"> NouTube
+# <img src="icon.png" align="top" height="44"> PKTube
 
-Android, iOS, and Desktop app for YouTube and YouTube Music.
+[Français](README.md) · [English](README_en.md)
 
-Install from F-Droid, or download APK from GitHub.
+PKTube est une application Android pour YouTube et YouTube Music, issue de [NouTube](https://github.com/nonbili/NouTube).
 
-[<img src="https://img.shields.io/badge/F--Droid-1976D2?style=for-the-badge&logo=f-droid"
-    alt="Get it on F-Droid"
-    height="80">](https://f-droid.org/packages/jp.nonbili.noutube)
-[<img src="https://img.shields.io/badge/GitHub%20Releases-100000?style=for-the-badge&logo=github"
-      alt="Get it on GitHub"
-      hspace="16"
-      height="50">](https://github.com/nonbili/NouTube/releases/latest)
-[<img src="https://img.shields.io/badge/TestFlight-0D96F6?style=for-the-badge&logo=appstore&logoColor=white"
-    alt="Join the iOS beta on TestFlight"
-    height="50">](https://testflight.apple.com/join/kkUdF2hV)
+## Installation
 
-Find Linux, macOS, Windows versions in [NouTube-Desktop](https://github.com/nonbili/NouTube-Desktop).
+Téléchargez l’APK `arm64` de la [dernière version de PKTube](https://github.com/mondary/Android_PKtube/releases/latest), puis ouvrez-le sur votre téléphone Android. Pour les mises à jour suivantes, ouvrez **À propos → Vérifier la mise à jour** dans PKTube.
 
-Or use the browser extension on Firefox and Chrome.
+Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 
-[<img src="https://img.shields.io/badge/Firefox%20Add--ons-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white"
-    alt="Get it on Firefox Add-ons"
-    height="50">](https://addons.mozilla.org/addon/noutube/)
-[<img src="https://img.shields.io/badge/Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white"
-      alt="Get it on Chrome Web Store"
-      hspace="16"
-      height="50">](https://chromewebstore.google.com/detail/noutube/cpmippodfdmialcoaegbbmhpdamodoif)
+## Fonctionnalités
 
-## Features
+- Lecture en arrière-plan et blocage des publicités.
+- Bibliothèque et historique locaux, sans connexion obligatoire.
+- Téléchargement de vidéos et lecteur des flux RSS des chaînes YouTube.
+- Chat en direct, piste audio originale, masquage des Shorts et styles CSS personnalisés.
 
-- No ads
-- Plays in the background
-- Manage video/music library without login
-- Manage watch history without login
-- Download video
-- RSS feed reader for YouTube channels
-- Hide shorts
-- Live chat
-- Play original audio
-- Customize with CSS
+## Captures de NouTube
 
-## How it works
+<img src="metadata/en-US/images/phoneScreenshots/1.jpg" width="240" alt="Lecture sans publicité"> <img src="metadata/en-US/images/phoneScreenshots/2.jpg" width="240" alt="Lecture en arrière-plan">
 
-- Wrap https://m.youtube.com and https://music.youtube.com in Android webview
-- Inject code to block ads
-- Hook playback controls and support playing in background
+## Projet d’origine
 
-## Screenshots
+NouTube est également disponible sur [F-Droid](https://f-droid.org/packages/jp.nonbili.noutube), [TestFlight](https://testflight.apple.com/join/kkUdF2hV) et [ordinateur](https://github.com/nonbili/NouTube-Desktop), ainsi qu’en extension pour [Firefox](https://addons.mozilla.org/addon/noutube/) et [Chrome](https://chromewebstore.google.com/detail/noutube/cpmippodfdmialcoaegbbmhpdamodoif).
 
-<img src="metadata/en-US/images/phoneScreenshots/1.jpg" width="240" alt="Ad-free playback"> <img src="metadata/en-US/images/phoneScreenshots/2.jpg" width="240" alt="Background playback"> <img src="metadata/en-US/images/phoneScreenshots/3.jpg" width="240" alt="Channel feeds">
+Consultez les [instructions de contribution](CONTRIBUTING.md) et les [traductions sur Weblate](https://hosted.weblate.org/projects/noutube).
 
-<img src="metadata/en-US/images/phoneScreenshots/4.jpg" width="240" alt="Distraction controls"> <img src="metadata/en-US/images/phoneScreenshots/5.jpg" width="240" alt="Content filters"> <img src="metadata/en-US/images/phoneScreenshots/6.jpg" width="240" alt="Playback controls">
+## Soutenir
 
-[Android and iOS store screenshots](metadata/en-US/screenshots/README.md)
-
-## Contributing
-
-You can find [contributing instructions here](/CONTRIBUTING.md)
-
-## Translation
-
-Translation is supported by [Weblate](https://hosted.weblate.org/projects/noutube).
-
-## Note
-
-We're not affiliated with any .org websites.
+Soutenir PKTube sur [Ko-fi](https://ko-fi.com/pouark).

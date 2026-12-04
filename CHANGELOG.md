@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.17]
+
+- Corrige le chargement initial de YouTube sur Android. Si l’accueil reste blanc, PKTube le recharge une fois, puis propose de réessayer si nécessaire.
+- Remplace l’icône de PKTube par le nouveau visuel avec le badge PK.
+
 ## [2026.12.16]
 
 - Ajoute une intégration Android Auto : PKTube apparaît comme application média, avec historique local, bibliothèque, Watch Later et recherche.

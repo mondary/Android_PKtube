@@ -1,0 +1,2 @@
+- Fix YouTube startup on Android and retry automatically if Home stays blank.
+- Update the PKTube app icon.

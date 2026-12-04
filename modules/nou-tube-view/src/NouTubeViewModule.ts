@@ -6,6 +6,7 @@ declare class NouTubeViewModule extends NativeModule {
   /* `startScript` runs as this one document starts, ahead of scriptOnStart.
    * Android only. */
   loadUrl(url: string, startScript?: string): void
+  loadInitialUrl(url: string): Promise<void>
   goBack(): Promise<void>
   /* Point the media notification and the system media controls at this view.
    * Only meaningful with more than one view alive (see lib/split-view.ts). */

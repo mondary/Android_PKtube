@@ -34,6 +34,7 @@ import { PkBadge } from './PkBadge'
 
 const repo = 'https://github.com/mondary/Android_PKtube'
 const donateLinks = [
+  { label: 'Ko-fi · PKTube', detail: 'ko-fi.com/pouark', url: 'https://ko-fi.com/pouark' },
   { label: 'GitHub Sponsors', detail: 'github.com/sponsors/rnons', url: 'https://github.com/sponsors/rnons' },
   { label: 'Liberapay', detail: 'liberapay.com/rnons', url: 'https://liberapay.com/rnons' },
   { label: 'PayPal', detail: 'paypal.me/nonbili', url: 'https://paypal.me/nonbili' },
