@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.15]
+
+- Renforce le verrouillage plein écran : état du cadenas, masquage des commandes et interception du retour Android.
+- Évite de perdre une demande de retour à YouTube si YouTube Music est encore en cours de chargement.
+- Active par défaut les boutons de scripts épinglés pour les nouvelles installations.
+
 ## [2026.12.14]
 
 - Remplace les réglages plein écran Android redondants par un bouton de verrouillage direct.

@@ -308,6 +308,14 @@ describe('openInBrowse', () => {
     expect(browse.loaded).toEqual(['https://m.youtube.com/@channel'])
     expect(ui$.playerUrl.get()).toBe('https://m.youtube.com/watch?v=abc123')
   })
+
+  it('does not drop a return to YouTube while Music is still loading', () => {
+    const browse = fakePlayer()
+    setBrowseWebview(browse)
+    openInBrowse('https://music.youtube.com/')
+    openInBrowse('https://m.youtube.com/')
+    expect(browse.loaded).toEqual(['https://music.youtube.com/', 'https://m.youtube.com/'])
+  })
 })
 
 describe('loading into a player whose native view is not up yet', () => {

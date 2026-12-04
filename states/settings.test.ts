@@ -116,6 +116,15 @@ describe('settings', () => {
     expect(data?.miniPlayer).toBe(false)
   })
 
+  it('defaults the YouTube history shortcut on without overriding an explicit choice', () => {
+    expect(getSettingsSnapshot({}).showHistoryButtonInHeader).toBe(true)
+    const saved = normalizeSettings<Partial<SettingsSnapshot>>({
+      pkToolbarV1: true,
+      showHistoryButtonInHeader: false,
+    })
+    expect(saved?.showHistoryButtonInHeader).toBe(false)
+  })
+
   it('reduces the header to History and Watch Later once', () => {
     const legacy = normalizeSettings<Partial<SettingsSnapshot>>({
       showStarButtonInHeader: true,

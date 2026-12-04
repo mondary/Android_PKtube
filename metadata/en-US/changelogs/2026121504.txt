@@ -1,0 +1,3 @@
+- Improve fullscreen lock, hide playback controls and consume Android back while locked.
+- Handle a return to YouTube while YouTube Music is still loading.
+- Enable pinned script buttons by default for new installs.

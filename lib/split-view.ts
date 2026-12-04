@@ -22,6 +22,9 @@ export { isWatchUrl } from './split-watch-url'
 
 let browseWebview: any = null
 let playerWebview: any = null
+// A requested navigation can still be in flight while browsePageUrl describes
+// the previous document. Do not mistake that old URL for the active page.
+let pendingBrowseUrl = ''
 // Set while the player webview has not attached yet, so the first video opened
 // after enabling the split is not dropped on the floor.
 let pendingPlayerUrl = ''
@@ -66,6 +69,7 @@ export function syncForegroundWebview() {
 }
 
 export function setBrowseWebview(webview: any) {
+  if (browseWebview !== webview) pendingBrowseUrl = ''
   browseWebview = webview
   syncForegroundWebview()
 }
@@ -149,9 +153,12 @@ export function hidePlayer() {
 export function openInBrowse(url: string) {
   hidePlayer()
   try {
-    if (new URL(url).href === new URL(ui$.browsePageUrl.get()).href) return
+    if (!pendingBrowseUrl && new URL(url).href === new URL(ui$.browsePageUrl.get()).href) return
   } catch {}
-  browseWebview?.loadUrl?.(url)
+  if (browseWebview?.loadUrl) {
+    pendingBrowseUrl = url
+    browseWebview.loadUrl(url)
+  }
 }
 
 /* A player load, retried while the webview it belongs to is still coming up
@@ -265,6 +272,9 @@ export function setSplitPageUrl(view: 'browse' | 'player', url: string) {
     return
   }
   if (view === 'browse') {
+    try {
+      if (pendingBrowseUrl && new URL(pendingBrowseUrl).origin === new URL(url).origin) pendingBrowseUrl = ''
+    } catch {}
     ui$.browsePageUrl.set(url)
     let ytMusic = false
     try {

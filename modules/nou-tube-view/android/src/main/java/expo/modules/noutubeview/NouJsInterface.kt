@@ -72,6 +72,11 @@ class NouJsInterface(private val context: Context, private val view: NouTubeView
     view.setPictureInPictureVideo(width, height)
   }
 
+  @JavascriptInterface
+  fun setScreenLocked(token: String?, locked: Boolean) {
+    if (view.isBridgeTokenValid(token)) view.setScreenLocked(locked)
+  }
+
   // Completes an awaited eval (see NouTubeView.evalAwait). Token-gated like the setters above:
   // without it any frame could answer — or hijack — a pending eval.
   @JavascriptInterface

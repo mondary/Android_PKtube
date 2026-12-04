@@ -352,7 +352,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
     value?.pkOptionsV3
       ? typeof value.showScriptsButtonInHeader === 'boolean'
         ? value.showScriptsButtonInHeader
-        : false
+        : true
       : false,
   pkOptionsV3: true,
   pkToolbarV1: true,
@@ -441,7 +441,7 @@ export const settings$ = observable<Store>({
   showWatchLaterButtonInHeader: true,
   showStarButtonInHeader: false,
   showQueueButtonInHeader: false,
-  showScriptsButtonInHeader: false,
+  showScriptsButtonInHeader: true,
   toolbarButtonOrder: defaultToolbarButtonOrder,
   toolbarMenuButtons: [],
   showMediaNotificationPrevButton: true,

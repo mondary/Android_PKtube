@@ -182,6 +182,19 @@ const cssContentMobile = css`
     user-select: none;
   }
 
+  /* The lock is a state indicator: the video remains visible but none of the
+     YouTube controls or PK toolbars should show through the clear overlay. */
+  :fullscreen:has(#_nou_lock_overlay) #player-control-overlay,
+  :fullscreen:has(#_nou_lock_overlay) .ytp-chrome-top,
+  :fullscreen:has(#_nou_lock_overlay) .ytp-chrome-bottom,
+  :fullscreen:has(#_nou_lock_overlay) .ytp-gradient-top,
+  :fullscreen:has(#_nou_lock_overlay) .ytp-gradient-bottom,
+  :fullscreen:has(#_nou_lock_overlay) #pk-cadrage-v2,
+  :fullscreen:has(#_nou_lock_overlay) #pk-toolbar-v9 {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
   #_nou_lock_overlay ._nou_lock_unlock {
     position: absolute;
     top: 50%;

@@ -160,6 +160,7 @@ function setEventBlocking(blocked: boolean) {
 export function unlockScreen() {
   clearTimeout(revealTimer)
   revealTimer = undefined
+  window.NouTubeI?.setScreenLocked?.(bridgeToken(), false)
   document.getElementById(overlayId)?.remove()
   if (!document.getElementById(panelId)) {
     setEventBlocking(false)
@@ -178,7 +179,7 @@ function lockScreen() {
   overlay.id = overlayId
   applySide(overlay)
   overlay.innerHTML = nouPolicy.createHTML(/* HTML */ `
-    <button type="button" class="${unlockBtnClass}" aria-label="Unlock">${iconLockOpen}</button>
+    <button type="button" class="${unlockBtnClass}" aria-label="Unlock screen">${iconLock}</button>
   `)
   const unlockBtn = overlay.querySelector<HTMLButtonElement>(`.${unlockBtnClass}`)!
   unlockBtn.addEventListener('click', () => unlockScreen())
@@ -186,6 +187,7 @@ function lockScreen() {
 
   host.append(overlay)
   setEventBlocking(true)
+  window.NouTubeI?.setScreenLocked?.(bridgeToken(), true)
   revealUnlockButton(overlay)
 }
 
@@ -588,7 +590,7 @@ function renderControlsButton() {
   // brightness and volume. Keep the existing unlock overlay but make this
   // button lock directly instead of opening a duplicate settings panel.
   btn.setAttribute('aria-label', window.isAndroid ? 'Lock screen' : 'Player controls')
-  btn.innerHTML = nouPolicy.createHTML(window.isAndroid ? iconLock : iconTune)
+  btn.innerHTML = nouPolicy.createHTML(window.isAndroid ? iconLockOpen : iconTune)
   applySide(btn)
   btn.onclick = () => window.isAndroid ? lockScreen() : openPanel()
   isolateEvents(btn)

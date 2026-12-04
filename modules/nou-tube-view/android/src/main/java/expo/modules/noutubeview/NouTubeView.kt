@@ -42,6 +42,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.app.MultiWindowModeChangedInfo
 import androidx.core.app.OnMultiWindowModeChangedProvider
 import androidx.core.util.Consumer
@@ -561,6 +563,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
           }
 
           override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            clearScreenLock()
             // A navigation of its own supersedes any retry we still have queued.
             retryHandler.removeCallbacksAndMessages(null)
             hasLoadError = false
@@ -741,6 +744,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
         }
 
         override fun onHideCustomView() {
+          clearScreenLock()
           fullscreenOrientation.exit()
           nouOrientationPolicy.exitFullscreen(this@NouTubeView)
           if (::orientationListener.isInitialized) orientationListener.disable()
@@ -1037,9 +1041,37 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   }
 
   override fun onDetachedFromWindow() {
+    clearScreenLock()
     super.onDetachedFromWindow()
     stopWindowTracking()
     NouPictureInPicture.onViewDetached(this)
+  }
+
+  // The Android back gesture does not enter the WebView's DOM, so the touch
+  // overlay alone cannot consume it. Register only for this fullscreen view
+  // and remove the callback on unlock, navigation, fullscreen exit or detach.
+  private var screenLockBackCallback: OnBackPressedCallback? = null
+
+  private fun clearScreenLock() {
+    screenLockBackCallback?.remove()
+    screenLockBackCallback = null
+  }
+
+  fun setScreenLocked(locked: Boolean) {
+    post {
+      if (!locked) {
+        clearScreenLock()
+      } else if (customView != null && screenLockBackCallback == null) {
+        val activity = currentActivity as? ComponentActivity ?: return@post
+        val callback = object : OnBackPressedCallback(true) {
+          override fun handleOnBackPressed() {
+            // Deliberately consume the back gesture while the video is locked.
+          }
+        }
+        screenLockBackCallback = callback
+        activity.onBackPressedDispatcher.addCallback(activity, callback)
+      }
+    }
   }
 
   // A pause is only auto-resumable when it cannot be an audio interruption:

@@ -13,6 +13,7 @@ interface NouTubeI {
   setVolumeIndex?: (token: string, index: number) => void
   canAutoResume?: (token: string) => boolean
   setPictureInPictureVideo?: (token: string, width: number, height: number) => void
+  setScreenLocked?: (token: string, locked: boolean) => void
 }
 
 declare global {
