@@ -417,6 +417,12 @@ class NouTubeViewModule : Module() {
       mapOf("loggedIn" to NouDiscord.isLoggedIn())
     }
 
+    // The page owns the local history and bookmarks; Android Auto reads the
+    // snapshot kept by the media browser service (see NouMediaLibrary).
+    Function("setMediaLibrary") { json: String ->
+      appContext.reactContext?.let { NouMediaLibrary.update(it, json) }
+    }
+
     View(NouTubeView::class) {
       OnViewDestroys { view: NouTubeView ->
         view.destroyService()

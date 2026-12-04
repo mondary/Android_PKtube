@@ -36,6 +36,7 @@ import { retryNativeViewCall } from '@/lib/native-view-call'
 import { openPastedUrl } from '@/lib/paste-url'
 import { usePasteUrl } from '@/lib/hooks/usePasteUrl'
 import { useWebviewFocusReturn } from '@/lib/hooks/useWebviewFocusReturn'
+import { useMediaLibrarySync } from '@/lib/media-library'
 import { history$ } from '@/states/history'
 import { buildUserScriptSources, userScriptsInvalidationSource } from '@/lib/user-styles'
 import { getUserStylesSnapshot, userStyles$ } from '@/states/user-styles'
@@ -442,6 +443,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   const embedVideoId = useValue(ui$.embedVideoId)
   usePasteUrl()
   useWebviewFocusReturn()
+  useMediaLibrarySync()
   const tabs = useValue(tabs$.tabs)
   const activeTabIndex = useValue(tabs$.activeTabIndex)
   const activeTabId = tabs[activeTabIndex]?.id

@@ -22,19 +22,26 @@ import android.os.IBinder
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.support.v4.media.MediaBrowserCompat
+import android.support.v4.media.MediaDescriptionCompat
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
 import androidx.media.session.MediaButtonReceiver
+import androidx.media.MediaBrowserServiceCompat
 import java.net.URL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 
 // The speed button is a custom action, so it cannot ride on a media button
 // intent the way play/pause and skip do; it gets its own service intent.
 const val ACTION_CYCLE_PLAYBACK_RATE = "expo.modules.noutubeview.CYCLE_PLAYBACK_RATE"
+private const val ROOT_ID = "root"
+private const val WATCH_LATER_URL = "https://m.youtube.com/playlist?list=WL"
+private const val SEARCH_URL = "https://m.youtube.com/results?search_query="
 
 // A single button can only walk one way through the rates, so keep the list
 // short: the full set lives behind the toolbar's speed control.
@@ -77,7 +84,7 @@ class NoisyAudioReceiver(private val view: NouWebView) : BroadcastReceiver() {
   }
 }
 
-class NouService : Service() {
+class NouService : MediaBrowserServiceCompat() {
   private lateinit var webView: NouWebView
   private val binder = NouBinder()
   private var mediaSession: MediaSessionCompat? = null
@@ -100,9 +107,140 @@ class NouService : Service() {
     fun getService(): NouService = this@NouService
   }
 
-  override fun onBind(intent: Intent): IBinder = binder
+  override fun onCreate() {
+    super.onCreate()
+    NouMediaLibrary.init(this)
+    ensureSession()
+    NouMediaLibrary.listener = { notifyChildrenChanged(ROOT_ID) }
+  }
 
-  // The intent is null when the service is restarted by the system.
+  private fun ensureSession(): MediaSessionCompat {
+    val existing = mediaSession
+    if (existing != null) return existing
+    val created = MediaSessionCompat(this, "NouService")
+    mediaSession = created
+    sessionToken = created.sessionToken
+    if (!::webView.isInitialized) {
+      // Android Auto can bind before the app has created its WebView. Keep a
+      // minimal callback so selecting an item still opens PKTube.
+      created.setCallback(object : MediaSessionCompat.Callback() {
+        override fun onPlay() {
+          openUrl("https://m.youtube.com/")
+        }
+
+        override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
+          playMediaId(mediaId)
+        }
+
+        override fun onPlayFromSearch(query: String?, extras: Bundle?) {
+          openUrl(SEARCH_URL + Uri.encode(query.orEmpty()) + "&pktube_autoplay=1")
+        }
+      })
+    }
+    return created
+  }
+
+  private fun playMediaId(mediaId: String?) {
+    when {
+      mediaId == "watch-later" -> openUrl(WATCH_LATER_URL)
+      mediaId == "search" -> openUrl(SEARCH_URL)
+      mediaId?.startsWith("video:") == true -> openUrl(mediaId.removePrefix("video:"))
+      else -> if (::webView.isInitialized) webView.evaluateJavascript("NouTube.play()", null)
+    }
+  }
+
+  // Android Auto binds with the media-browser action; the app's own WebView
+  // binding carries no action and expects the local binder.
+  override fun onBind(intent: Intent): IBinder? {
+    if (intent.action == MediaBrowserServiceCompat.SERVICE_INTERFACE) {
+      return super.onBind(intent)
+    }
+    return binder
+  }
+
+  override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
+    ensureSession()
+    return BrowserRoot(ROOT_ID, null)
+  }
+
+  override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) {
+    result.sendResult(mediaItems(parentId))
+  }
+
+  private fun folder(id: String, title: String, subtitle: String): MediaBrowserCompat.MediaItem =
+    MediaBrowserCompat.MediaItem(
+      MediaDescriptionCompat.Builder()
+        .setMediaId(id)
+        .setTitle(title)
+        .setSubtitle(subtitle)
+        .build(),
+      MediaBrowserCompat.MediaItem.FLAG_BROWSABLE,
+    )
+
+  private fun playable(id: String, title: String, subtitle: String, thumbnail: String?, url: String): MediaBrowserCompat.MediaItem {
+    val builder = MediaDescriptionCompat.Builder()
+      .setMediaId(id)
+      .setTitle(title)
+      .setSubtitle(subtitle)
+    if (!thumbnail.isNullOrBlank()) builder.setIconUri(Uri.parse(thumbnail))
+    return MediaBrowserCompat.MediaItem(builder.build(), MediaBrowserCompat.MediaItem.FLAG_PLAYABLE)
+  }
+
+  private fun mediaItems(parentId: String): MutableList<MediaBrowserCompat.MediaItem> {
+    val items = mutableListOf<MediaBrowserCompat.MediaItem>()
+    if (parentId == ROOT_ID) {
+      items += folder("history", "Historique", "Vidéos regardées sur ce téléphone")
+      items += folder("library", "Bibliothèque", "Vidéos enregistrées")
+      items += playable(
+        "watch-later",
+        "Watch Later",
+        "Ouvrir la playlist sur YouTube",
+        null,
+        "https://m.youtube.com/playlist?list=WL",
+      )
+      items += playable(
+        "search",
+        "Rechercher",
+        "Ouvrir la recherche YouTube",
+        null,
+        "https://m.youtube.com/results?search_query=",
+      )
+      return items
+    }
+    val source = if (parentId == "history") "history" else "library"
+    val array = try {
+      JSONArray(NouMediaLibrary.json)
+    } catch (error: Exception) {
+      JSONArray()
+    }
+    for (index in 0 until array.length()) {
+      val entry = array.optJSONObject(index) ?: continue
+      if (entry.optString("source") != source) continue
+      val url = entry.optString("url")
+      if (url.isBlank()) continue
+      items += playable(
+        "video:$url",
+        entry.optString("title").ifBlank { "Vidéo" },
+        entry.optString("subtitle"),
+        entry.optString("thumbnail").takeIf { it.isNotBlank() },
+        url,
+      )
+    }
+    return items
+  }
+
+  private fun openUrl(url: String) {
+    try {
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        setPackage(packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      }
+      startActivity(intent)
+    } catch (error: Exception) {
+      nouController.log("media browser open failed: ${error.message}")
+    }
+  }
+
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     // Only media buttons arrive through startForegroundService; the plain
     // startService from NouTubeView.initService must fall through untouched or
@@ -143,9 +281,9 @@ class NouService : Service() {
     unregisterNoisyReceiver()
     activity = _activity
     webView = view
-    mediaSession?.setActive(false)
-    mediaSession?.release()
-    mediaSession = MediaSessionCompat(this, "NouService")
+    // Keep the session Android Auto is already bound to; replacing it would
+    // invalidate the token the car holds.
+    ensureSession()
     initCallback()
 
     val filter = IntentFilter()
@@ -198,7 +336,19 @@ class NouService : Service() {
   fun initCallback() {
     val callback = object : MediaSessionCompat.Callback() {
       override fun onPlay() {
-        webView?.evaluateJavascript("NouTube.play()", null)
+        if (::webView.isInitialized) {
+          webView.evaluateJavascript("NouTube.play()", null)
+        } else {
+          openUrl("https://m.youtube.com/")
+        }
+      }
+
+      override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
+        playMediaId(mediaId)
+      }
+
+      override fun onPlayFromSearch(query: String?, extras: Bundle?) {
+        openUrl(SEARCH_URL + Uri.encode(query.orEmpty()) + "&pktube_autoplay=1")
       }
 
       override fun onPause() {

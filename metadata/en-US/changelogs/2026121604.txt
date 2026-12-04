@@ -1,0 +1,2 @@
++- Add Android Auto media browsing with local history, library, Watch Later and search.
++- Keep audio-only playback through the existing media session.

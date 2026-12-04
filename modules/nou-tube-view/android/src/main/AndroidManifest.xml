@@ -9,12 +9,20 @@
   <application>
     <service
       android:name=".NouService"
-      android:exported="false"
+      android:exported="true"
       android:foregroundServiceType="mediaPlayback">
       <intent-filter>
+        <action android:name="android.media.browse.MediaBrowserService" />
         <action android:name="android.intent.action.MEDIA_BUTTON" />
       </intent-filter>
     </service>
+
+    <meta-data
+      android:name="com.google.android.gms.car.application"
+      android:resource="@xml/automotive_app_desc" />
+    <meta-data
+      android:name="com.google.android.gms.car.notificationSmallIcon"
+      android:resource="@drawable/icon" />
 
     <activity
       android:name=".DiscordLoginActivity"

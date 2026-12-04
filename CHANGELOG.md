@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.16]
+
+- Ajoute une intégration Android Auto : PKTube apparaît comme application média, avec historique local, bibliothèque, Watch Later et recherche.
+- Les commandes lecture/pause passent par la session média existante ; la vidéo n'est pas projetée, seul le son est diffusé.
+
 ## [2026.12.15]
 
 - Renforce le verrouillage plein écran : état du cadenas, masquage des commandes et interception du retour Android.
