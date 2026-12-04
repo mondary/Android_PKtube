@@ -1,0 +1,2 @@
+- Replace the fullscreen settings button with a direct lock button on Android.
+- Lower the framing control slightly on short landscape screens.

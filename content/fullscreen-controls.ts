@@ -584,10 +584,13 @@ function renderControlsButton() {
   const btn = document.createElement('button')
   btn.id = btnId
   btn.type = 'button'
-  btn.setAttribute('aria-label', 'Player controls')
-  btn.innerHTML = nouPolicy.createHTML(iconTune)
+  // On Android the separate PK controls already provide speed, quality,
+  // brightness and volume. Keep the existing unlock overlay but make this
+  // button lock directly instead of opening a duplicate settings panel.
+  btn.setAttribute('aria-label', window.isAndroid ? 'Lock screen' : 'Player controls')
+  btn.innerHTML = nouPolicy.createHTML(window.isAndroid ? iconLock : iconTune)
   applySide(btn)
-  btn.onclick = () => openPanel()
+  btn.onclick = () => window.isAndroid ? lockScreen() : openPanel()
   isolateEvents(btn)
   if (isWebPlayer()) {
     btn.addEventListener('mouseenter', () => syncButtonVisibility())

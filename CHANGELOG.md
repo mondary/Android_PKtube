@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.14]
+
+- Remplace les réglages plein écran Android redondants par un bouton de verrouillage direct.
+- Abaisse légèrement la barre de cadrage sur les écrans peu hauts en paysage.
+
 ## [2026.12.13]
 
 - Active le mini-lecteur Android lors de la navigation hors d'une vidéo ; il reste désactivable dans les réglages.

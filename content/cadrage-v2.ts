@@ -197,7 +197,7 @@ const styleText = `
   /* A folded phone in landscape has little vertical space. Keep the framing
      bar above the player's lower controls and away from the seek bar. */
   @media (orientation: landscape) and (max-height: 500px) {
-    #${ID} { bottom: 32%!important; }
+    #${ID} { bottom: 27%!important; }
   }
   :fullscreen:has(#player-control-overlay.fadein) > #${ID},
   :-webkit-full-screen:has(#player-control-overlay.fadein) > #${ID},
