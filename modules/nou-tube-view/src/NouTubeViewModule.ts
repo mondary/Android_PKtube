@@ -8,6 +8,7 @@ declare class NouTubeViewModule extends NativeModule {
   loadUrl(url: string, startScript?: string): void
   loadInitialUrl(url: string): Promise<void>
   reload?(): Promise<void>
+  castWithWebVideoCaster?(url: string): Promise<boolean>
   goBack(): Promise<void>
   /* Point the media notification and the system media controls at this view.
    * Only meaningful with more than one view alive (see lib/split-view.ts). */

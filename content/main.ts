@@ -28,7 +28,6 @@ import { installGesturesV9 } from './gestures-v9'
 import { installFullscreenToolbarV9 } from './fullscreen-toolbar-v9'
 import { installCadrageV2 } from './cadrage-v2'
 import { installAdSkipFallback } from './ad-skip-fallback'
-import { installAutoSearch } from './auto-search'
 
 try {
   if ((window as any).NouTubePreferH264) {
@@ -55,7 +54,6 @@ try {
   installFullscreenToolbarV9()
   installCadrageV2()
   installIOSFullscreen()
-  installAutoSearch()
   if ((window as any).NouTubeNoAdRequests) installNoAdWatchLinks()
   ;(window.NouTube as any).setMuted = setMuted
   ;(window.NouTube as any).setNativeMini = setNativeMini

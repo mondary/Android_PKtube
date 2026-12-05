@@ -51,6 +51,9 @@
     "artists": "Artists"
   },
   "menus": {
+    "castWebVideoCaster": "Cast with Web Video Caster",
+    "castInstallHint": "Install Web Video Caster to send the video link to your TV.",
+    "castUnavailable": "Couldn't open Web Video Caster.",
     "openInNewTab": "Open in New Tab",
     "edit": "Edit",
     "moveTo": "Move to…",

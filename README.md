@@ -16,6 +16,8 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Bibliothèque et historique locaux, sans connexion obligatoire.
 - Téléchargement de vidéos et lecteur des flux RSS des chaînes YouTube.
 - Chat en direct, piste audio originale, masquage des Shorts et styles CSS personnalisés.
+- Android Auto : recherche YouTube et lecture audio. Connectez votre compte YouTube dans PKTube pour accéder à **À regarder plus tard**, à vos playlists et à votre historique YouTube.
+- Diffusion TV : ouvrez **⋮ → Diffuser avec Web Video Caster** sur une vidéo pour transmettre son lien à l’application Android Web Video Caster.
 
 ## Captures de NouTube
 

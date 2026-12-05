@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, ScrollView, useColorScheme, useWindowDimensions, View } from 'react-native'
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, useColorScheme, useWindowDimensions, View } from 'react-native'
 import { useValue } from '@legendapp/state/react'
 import { settings$ } from '@/states/settings'
 import { colors } from '@/lib/colors'
@@ -12,6 +12,7 @@ import { getPageType, getVideoId } from '@/lib/page'
 import { toggleStar } from '@/lib/bookmarks'
 import { queue$ } from '@/states/queue'
 import { share } from '@/lib/share'
+import { showToast } from '@/lib/toast'
 import { MaterialButton, MaterialCommunityButton } from '../button/IconButtons'
 import { library$ } from '@/states/library'
 import { getBookmarkKey, normalizeUrl } from '@/lib/url'
@@ -209,6 +210,23 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
       return
     }
     ui$.shareModalUrls.set({ pageUrl: activePageUrl, videoUrl })
+  }
+
+  const castToTv = async () => {
+    try {
+      if (await NouTubeViewModule.castWithWebVideoCaster?.(activePageUrl)) return
+      Alert.alert(t('menus.castWebVideoCaster'), t('menus.castInstallHint'), [
+        { text: t('buttons.cancel'), style: 'cancel' },
+        {
+          text: 'Google Play',
+          onPress: () => void Linking.openURL(
+            'https://play.google.com/store/apps/details?id=com.instantbits.cast.webvideo',
+          ).catch(() => showToast(t('menus.castUnavailable'))),
+        },
+      ])
+    } catch {
+      showToast(t('menus.castUnavailable'))
+    }
   }
 
   const onToggleStar = () => {
@@ -777,6 +795,14 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
               systemImage: 'square.and.arrow.up',
               handler: () => void onShare(),
             },
+            ...(isAndroid && NouTubeViewModule.castWithWebVideoCaster &&
+              (pageType?.type === 'watch' || pageType?.type === 'shorts')
+              ? [{
+                  label: t('menus.castWebVideoCaster'),
+                  icon: <MaterialIcons name="cast" size={18} color={headerControlColor} />,
+                  handler: () => void castToTv(),
+                }]
+              : []),
             ...(isIos && !('downloadVideo' in NouTubeViewModule)
               ? []
               : [

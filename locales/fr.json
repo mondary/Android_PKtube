@@ -41,6 +41,9 @@
     "artists": "Artistes"
   },
   "menus": {
+    "castWebVideoCaster": "Diffuser avec Web Video Caster",
+    "castInstallHint": "Installez Web Video Caster pour envoyer le lien de la vidéo vers votre téléviseur.",
+    "castUnavailable": "Impossible d’ouvrir Web Video Caster.",
     "edit": "Modifier",
     "remove": "Supprimer",
     "reload": "Recharger",

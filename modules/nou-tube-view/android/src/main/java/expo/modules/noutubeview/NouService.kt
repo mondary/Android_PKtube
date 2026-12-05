@@ -1,6 +1,5 @@
 package expo.modules.noutubeview
 
-import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.media.AudioManager
@@ -21,6 +21,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaDescriptionCompat
@@ -28,11 +29,16 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.media.session.MediaButtonReceiver
 import androidx.media.MediaBrowserServiceCompat
+import androidx.media.utils.MediaConstants
 import java.net.URL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 
@@ -40,8 +46,17 @@ import org.json.JSONArray
 // intent the way play/pause and skip do; it gets its own service intent.
 const val ACTION_CYCLE_PLAYBACK_RATE = "expo.modules.noutubeview.CYCLE_PLAYBACK_RATE"
 private const val ROOT_ID = "root"
-private const val WATCH_LATER_URL = "https://m.youtube.com/playlist?list=WL"
-private const val SEARCH_URL = "https://m.youtube.com/results?search_query="
+private const val WATCH_LATER_ID = "watch-later"
+private const val PLAYLISTS_ID = "playlists"
+private const val YOUTUBE_HISTORY_ID = "youtube-history"
+private const val PKTUBE_LIBRARY_ID = "pktube"
+private const val VIDEO_PREFIX = "video:"
+private const val PLAYLIST_PREFIX = "playlist:"
+private val GOOGLE_MEDIA_CLIENTS = setOf(
+  "com.google.android.projection.gearhead",
+  "com.google.android.googlequicksearchbox",
+  "com.google.android.gms",
+)
 
 // A single button can only walk one way through the rates, so keep the list
 // short: the full set lives behind the toolbar's speed control.
@@ -74,12 +89,12 @@ private fun speedIcon(rate: Double): Int {
   return PLAYBACK_RATE_ICONS.getValue(match)
 }
 
-class NoisyAudioReceiver(private val view: NouWebView) : BroadcastReceiver() {
+private class NoisyAudioReceiver(private val pause: () -> Unit) : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY ||
       intent.action == BluetoothDevice.ACTION_ACL_DISCONNECTED
     ) {
-      view.evaluateJavascript("NouTube.pause()", null)
+      pause()
     }
   }
 }
@@ -90,14 +105,20 @@ class NouService : MediaBrowserServiceCompat() {
   private var mediaSession: MediaSessionCompat? = null
   private var notificationManager: NotificationManager? = null
   private var stateBuilder: PlaybackStateCompat.Builder? = null
-  private var activity: Activity? = null
   private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
+  private val carScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  private val catalog by lazy { NouCarCatalog(this) }
+  private val carItems = android.util.LruCache<String, NouCarItem>(400)
+  private var carSearch: Job? = null
+  @Volatile private var carPlayback: NouCarPlayback? = null
+  private var carItem: NouCarItem? = null
+  private var carDuration = 0L
   private val mainHandler = Handler(Looper.getMainLooper())
   private var sleepTimerDeadlineMs: Long? = null
   private var sleepTimerRunnable: Runnable? = null
   private var lastForegroundAttemptMs = 0L
   private var hasAttemptedForeground = false
-  private var noisyReceiver: NoisyAudioReceiver? = null
+  private val noisyReceiver = NoisyAudioReceiver { pausePlayback() }
   private var notificationDismissed = false
   private val NOTIFICATION_ID = 777
   private val CHANNEL_ID = "noutube"
@@ -110,42 +131,19 @@ class NouService : MediaBrowserServiceCompat() {
   override fun onCreate() {
     super.onCreate()
     NouMediaLibrary.init(this)
-    ensureSession()
-    NouMediaLibrary.listener = { notifyChildrenChanged(ROOT_ID) }
-  }
-
-  private fun ensureSession(): MediaSessionCompat {
-    val existing = mediaSession
-    if (existing != null) return existing
-    val created = MediaSessionCompat(this, "NouService")
-    mediaSession = created
-    sessionToken = created.sessionToken
-    if (!::webView.isInitialized) {
-      // Android Auto can bind before the app has created its WebView. Keep a
-      // minimal callback so selecting an item still opens PKTube.
-      created.setCallback(object : MediaSessionCompat.Callback() {
-        override fun onPlay() {
-          openUrl("https://m.youtube.com/")
-        }
-
-        override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
-          playMediaId(mediaId)
-        }
-
-        override fun onPlayFromSearch(query: String?, extras: Bundle?) {
-          openUrl(SEARCH_URL + Uri.encode(query.orEmpty()) + "&pktube_autoplay=1")
-        }
-      })
+    mediaSession = MediaSessionCompat(this, "NouService").also { sessionToken = it.sessionToken }
+    initCallback()
+    setSessionState(PlaybackStateCompat.STATE_STOPPED, 0)
+    val noisyEvents = IntentFilter().apply {
+      addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+      addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
     }
-    return created
-  }
-
-  private fun playMediaId(mediaId: String?) {
-    when {
-      mediaId == "watch-later" -> openUrl(WATCH_LATER_URL)
-      mediaId == "search" -> openUrl(SEARCH_URL)
-      mediaId?.startsWith("video:") == true -> openUrl(mediaId.removePrefix("video:"))
-      else -> if (::webView.isInitialized) webView.evaluateJavascript("NouTube.play()", null)
+    ContextCompat.registerReceiver(this, noisyReceiver, noisyEvents, ContextCompat.RECEIVER_EXPORTED)
+    NouMediaLibrary.listener = {
+      mainHandler.post {
+        notifyChildrenChanged("history")
+        notifyChildrenChanged("library")
+      }
     }
   }
 
@@ -158,87 +156,114 @@ class NouService : MediaBrowserServiceCompat() {
     return binder
   }
 
-  override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
-    ensureSession()
-    return BrowserRoot(ROOT_ID, null)
+  private fun isAllowedClient(name: String, uid: Int): Boolean {
+    if (uid == Process.myUid() || uid == Process.SYSTEM_UID) return true
+    if (name !in (packageManager.getPackagesForUid(uid) ?: emptyArray())) return false
+    if (packageManager.checkSignatures("android", name) == PackageManager.SIGNATURE_MATCH) return true
+    if (packageManager.checkPermission(android.Manifest.permission.MEDIA_CONTENT_CONTROL, name) ==
+        PackageManager.PERMISSION_GRANTED) return true
+    return name in GOOGLE_MEDIA_CLIENTS &&
+      packageManager.checkSignatures("com.google.android.gms", name) == PackageManager.SIGNATURE_MATCH
+  }
+
+  override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? {
+    if (!isAllowedClient(clientPackageName, clientUid)) return null
+    return BrowserRoot(ROOT_ID, Bundle().apply {
+      putBoolean(MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_SEARCH_SUPPORTED, true)
+    })
   }
 
   override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) {
-    result.sendResult(mediaItems(parentId))
+    when {
+      parentId == ROOT_ID -> result.sendResult(mutableListOf(
+        folder(WATCH_LATER_ID, getString(R.string.car_watch_later), getString(R.string.car_account_hint)),
+        folder(PLAYLISTS_ID, getString(R.string.car_playlists), getString(R.string.car_account_hint)),
+        folder(YOUTUBE_HISTORY_ID, getString(R.string.car_youtube_history), getString(R.string.car_account_hint)),
+        folder(PKTUBE_LIBRARY_ID, "PKTube"),
+      ))
+      parentId == PKTUBE_LIBRARY_ID -> result.sendResult(mutableListOf(
+        folder("history", getString(R.string.car_history)),
+        folder("library", getString(R.string.car_library)),
+      ))
+      parentId == "history" || parentId == "library" -> result.sendResult(localItems(parentId))
+      parentId == WATCH_LATER_ID -> loadItems(result) { catalog.playlist("WL")?.map(::playable) }
+      parentId == PLAYLISTS_ID -> loadItems(result) {
+        catalog.playlists()?.map { folder(PLAYLIST_PREFIX + it.id, it.title, artwork = it.artwork) }
+      }
+      parentId == YOUTUBE_HISTORY_ID -> loadItems(result) { catalog.history()?.map(::playable) }
+      parentId.startsWith(PLAYLIST_PREFIX) -> loadItems(result) {
+        catalog.playlist(parentId.removePrefix(PLAYLIST_PREFIX))?.map(::playable)
+      }
+      else -> result.sendResult(mutableListOf())
+    }
   }
 
-  private fun folder(id: String, title: String, subtitle: String): MediaBrowserCompat.MediaItem =
+  override fun onSearch(query: String, extras: Bundle?, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) {
+    loadItems(result) { catalog.search(query)?.map(::playable) }
+  }
+
+  override fun onLoadItem(itemId: String, result: Result<MediaBrowserCompat.MediaItem>) {
+    result.sendResult(carItems.get(itemId)?.let(::playable))
+  }
+
+  private fun loadItems(
+    result: Result<MutableList<MediaBrowserCompat.MediaItem>>,
+    load: suspend () -> List<MediaBrowserCompat.MediaItem>?,
+  ) {
+    result.detach()
+    carScope.launch {
+      val items = try {
+        load()
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+      } catch (error: Exception) {
+        nouController.log("Android Auto catalog unavailable: ${error.javaClass.simpleName}")
+        null
+      }
+      result.sendResult(items?.toMutableList())
+    }
+  }
+
+  private fun folder(id: String, title: String, subtitle: String = "", artwork: String = ""): MediaBrowserCompat.MediaItem =
     MediaBrowserCompat.MediaItem(
       MediaDescriptionCompat.Builder()
         .setMediaId(id)
         .setTitle(title)
         .setSubtitle(subtitle)
+        .setIconUri(carArtworkUri(artwork))
         .build(),
       MediaBrowserCompat.MediaItem.FLAG_BROWSABLE,
     )
 
-  private fun playable(id: String, title: String, subtitle: String, thumbnail: String?, url: String): MediaBrowserCompat.MediaItem {
-    val builder = MediaDescriptionCompat.Builder()
+  private fun playable(item: NouCarItem): MediaBrowserCompat.MediaItem {
+    val id = VIDEO_PREFIX + item.id
+    carItems.put(id, item)
+    return MediaBrowserCompat.MediaItem(MediaDescriptionCompat.Builder()
       .setMediaId(id)
-      .setTitle(title)
-      .setSubtitle(subtitle)
-    if (!thumbnail.isNullOrBlank()) builder.setIconUri(Uri.parse(thumbnail))
-    return MediaBrowserCompat.MediaItem(builder.build(), MediaBrowserCompat.MediaItem.FLAG_PLAYABLE)
+      .setTitle(item.title)
+      .setSubtitle(item.subtitle)
+      .setIconUri(carArtworkUri(item.artwork, item.id))
+      .build(), MediaBrowserCompat.MediaItem.FLAG_PLAYABLE)
   }
 
-  private fun mediaItems(parentId: String): MutableList<MediaBrowserCompat.MediaItem> {
+  private fun localItems(source: String): MutableList<MediaBrowserCompat.MediaItem> {
     val items = mutableListOf<MediaBrowserCompat.MediaItem>()
-    if (parentId == ROOT_ID) {
-      items += folder("history", "Historique", "Vidéos regardées sur ce téléphone")
-      items += folder("library", "Bibliothèque", "Vidéos enregistrées")
-      items += playable(
-        "watch-later",
-        "Watch Later",
-        "Ouvrir la playlist sur YouTube",
-        null,
-        "https://m.youtube.com/playlist?list=WL",
-      )
-      items += playable(
-        "search",
-        "Rechercher",
-        "Ouvrir la recherche YouTube",
-        null,
-        "https://m.youtube.com/results?search_query=",
-      )
-      return items
-    }
-    val source = if (parentId == "history") "history" else "library"
-    val array = try {
-      JSONArray(NouMediaLibrary.json)
-    } catch (error: Exception) {
-      JSONArray()
-    }
+    val array = runCatching { JSONArray(NouMediaLibrary.json) }.getOrNull() ?: return items
     for (index in 0 until array.length()) {
       val entry = array.optJSONObject(index) ?: continue
       if (entry.optString("source") != source) continue
-      val url = entry.optString("url")
-      if (url.isBlank()) continue
-      items += playable(
-        "video:$url",
-        entry.optString("title").ifBlank { "Vidéo" },
-        entry.optString("subtitle"),
-        entry.optString("thumbnail").takeIf { it.isNotBlank() },
-        url,
-      )
+      val uri = Uri.parse(entry.optString("url"))
+      if (uri.scheme != "https" || uri.host !in setOf("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")) continue
+      val title = entry.optString("title").ifBlank { "YouTube" }
+      val id = youtubeVideoId(uri)
+      val list = uri.getQueryParameter("list")
+      if (id != null) {
+        items += playable(NouCarItem(id, title, entry.optString("subtitle")))
+      } else if (list != null && CAR_PLAYLIST_ID.matches(list)) {
+        items += folder(PLAYLIST_PREFIX + list, title)
+      }
     }
     return items
-  }
-
-  private fun openUrl(url: String) {
-    try {
-      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-        setPackage(packageName)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-      }
-      startActivity(intent)
-    } catch (error: Exception) {
-      nouController.log("media browser open failed: ${error.message}")
-    }
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -269,39 +294,13 @@ class NouService : MediaBrowserServiceCompat() {
     if (intent?.action == ACTION_CYCLE_PLAYBACK_RATE && mediaSession != null) {
       cyclePlaybackRate()
     }
-    // Never restart a dead process just for this service: without the activity
-    // and its WebView there is nothing to play. While the activity lives, its
-    // BIND_AUTO_CREATE binding recreates the service on demand anyway.
+    // The car or the phone binds again when it needs this service.
     return START_NOT_STICKY
   }
 
-  // Called again whenever the activity rebinds (screen remount, service
-  // recreation), so every resource taken here has to replace the previous one.
-  fun initialize(view: NouWebView, _activity: Activity) {
-    unregisterNoisyReceiver()
-    activity = _activity
+  // The phone can rebind without changing the car's media session token.
+  fun initialize(view: NouWebView) {
     webView = view
-    // Keep the session Android Auto is already bound to; replacing it would
-    // invalidate the token the car holds.
-    ensureSession()
-    initCallback()
-
-    val filter = IntentFilter()
-    filter.addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-    filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
-    val receiver = NoisyAudioReceiver(view)
-    _activity.registerReceiver(receiver, filter)
-    noisyReceiver = receiver
-  }
-
-  private fun unregisterNoisyReceiver() {
-    val receiver = noisyReceiver ?: return
-    noisyReceiver = null
-    try {
-      activity?.unregisterReceiver(receiver)
-    } catch (e: IllegalArgumentException) {
-      // Already unregistered with its activity.
-    }
   }
 
   fun setSleepTimerDeadline(deadlineMs: Long) {
@@ -311,7 +310,7 @@ class NouService : MediaBrowserServiceCompat() {
     val runnable = Runnable {
       sleepTimerRunnable = null
       sleepTimerDeadlineMs = null
-      webView.evaluateJavascript("NouTube.pause()", null)
+      pausePlayback()
       nouController.emitSleepTimerExpired()
     }
     sleepTimerRunnable = runnable
@@ -333,63 +332,155 @@ class NouService : MediaBrowserServiceCompat() {
     return maxOf(0L, deadlineMs - SystemClock.elapsedRealtime())
   }
 
-  fun initCallback() {
+  private fun phoneCommand(script: String) {
+    if (::webView.isInitialized) webView.evaluateJavascript(script, null)
+  }
+
+  private fun pausePlayback() {
+    carSearch?.cancel()
+    val player = carPlayback
+    if (player != null) player.pause() else phoneCommand("NouTube.pause()")
+  }
+
+  private fun closeCarPlayback() {
+    carSearch?.cancel()
+    carPlayback?.close()
+    carPlayback = null
+    carItem = null
+    carDuration = 0
+    stateBuilder = null
+  }
+
+  private fun seekPlayback(offset: Long) {
+    val player = carPlayback
+    if (player != null) player.seekBy(offset) else phoneCommand("NouTube.seekBy($offset)")
+  }
+
+  private fun publishCarMetadata(item: NouCarItem, seconds: Long) {
+    val artwork = carArtworkUri(item.artwork, item.id).toString()
+    mediaSession?.setMetadata(MediaMetadataCompat.Builder()
+      .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, VIDEO_PREFIX + item.id)
+      .putString(MediaMetadataCompat.METADATA_KEY_TITLE, item.title)
+      .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, item.subtitle)
+      .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, artwork)
+      .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, seconds * 1000)
+      .build())
+  }
+
+  private fun carError(message: Int) {
+    setSessionState(PlaybackStateCompat.STATE_ERROR, 0, getString(message))
+    postNotification()
+  }
+
+  private fun playCar(item: NouCarItem) {
+    phoneCommand("NouTube.pause()")
+    carItem = item
+    carDuration = 0
+    stateBuilder = null
+    notificationDismissed = false
+    mediaSession?.isActive = true
+    publishCarMetadata(item, 0)
+    setSessionState(PlaybackStateCompat.STATE_BUFFERING, 0)
+    val player = try {
+      carPlayback ?: NouCarPlayback(this,
+        progress = { playing, position, duration ->
+          if (duration != carDuration) {
+            carDuration = duration
+            carItem?.let { publishCarMetadata(it, duration) }
+          }
+          notifyMediaProgress(playing, position)
+        },
+        failed = {
+          closeCarPlayback()
+          carError(R.string.car_playback_failed)
+          stopForeground(STOP_FOREGROUND_REMOVE)
+        })
+    } catch (error: Exception) {
+      nouController.log("Android Auto playback unavailable: ${error.javaClass.simpleName}")
+      carError(R.string.car_playback_failed)
+      return
+    }
+    carPlayback = player
+    player.load(item.id)
+    ensureForeground(force = true)
+  }
+
+  private fun initCallback() {
     val callback = object : MediaSessionCompat.Callback() {
       override fun onPlay() {
-        if (::webView.isInitialized) {
-          webView.evaluateJavascript("NouTube.play()", null)
-        } else {
-          openUrl("https://m.youtube.com/")
-        }
+        val player = carPlayback
+        if (player != null) player.play() else phoneCommand("NouTube.play()")
       }
 
       override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
-        playMediaId(mediaId)
+        if (mediaId == null || !mediaId.startsWith(VIDEO_PREFIX)) return
+        val value = mediaId.removePrefix(VIDEO_PREFIX)
+        val id = value.takeIf(CAR_VIDEO_ID::matches) ?: youtubeVideoId(Uri.parse(value)) ?: return
+        carSearch?.cancel()
+        playCar(carItems.get(mediaId) ?: NouCarItem(id, "YouTube"))
       }
 
       override fun onPlayFromSearch(query: String?, extras: Bundle?) {
-        openUrl(SEARCH_URL + Uri.encode(query.orEmpty()) + "&pktube_autoplay=1")
+        if (query.isNullOrBlank()) {
+          onPlay()
+          return
+        }
+        carSearch?.cancel()
+        carSearch = carScope.launch {
+          val matches = try {
+            catalog.search(query)
+          } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+          } catch (_: Exception) {
+            null
+          }
+          val first = matches?.firstOrNull()
+          if (first != null) playCar(first)
+          else carError(if (matches == null) R.string.car_browse_failed else R.string.car_no_results)
+        }
       }
 
       override fun onPause() {
-        webView?.evaluateJavascript("NouTube.pause()", null)
+        pausePlayback()
       }
 
       override fun onSkipToPrevious() {
-        webView?.evaluateJavascript("NouTube.prev()", null)
+        if (carPlayback == null) phoneCommand("NouTube.prev()")
       }
 
       override fun onSkipToNext() {
-        webView?.evaluateJavascript("NouTube.next()", null)
+        if (carPlayback == null) phoneCommand("NouTube.next()")
       }
 
       override fun onRewind() {
-        webView?.evaluateJavascript("NouTube.seekBy(-10)", null)
+        seekPlayback(-10)
       }
 
       override fun onFastForward() {
-        webView?.evaluateJavascript("NouTube.seekBy(30)", null)
+        seekPlayback(30)
       }
 
       override fun onSeekTo(pos: Long) {
-        val seconds = maxOf(0L, pos) / 1000.0
-        webView?.evaluateJavascript("NouTube.seekTo($seconds)", null)
+        val player = carPlayback
+        if (player != null) player.seekTo(maxOf(0L, pos) / 1000)
+        else phoneCommand("NouTube.seekTo(${maxOf(0L, pos) / 1000.0})")
       }
 
       override fun onCustomAction(action: String?, extras: Bundle?) {
         when (action) {
-          "Rewind" -> webView?.evaluateJavascript("NouTube.seekBy(-10)", null)
-          "Forward" -> webView?.evaluateJavascript("NouTube.seekBy(30)", null)
+          "Rewind" -> seekPlayback(-10)
+          "Forward" -> seekPlayback(30)
           "Speed" -> cyclePlaybackRate()
           "Close" -> {
-            webView.evaluateJavascript("NouTube.pause()", null)
-            dismissNotification()
+            onStop()
           }
         }
       }
 
       override fun onStop() {
-        webView.evaluateJavascript("NouTube.pause()", null)
+        pausePlayback()
+        closeCarPlayback()
+        setSessionState(PlaybackStateCompat.STATE_STOPPED, 0)
         dismissNotification()
       }
     }
@@ -403,12 +494,14 @@ class NouService : MediaBrowserServiceCompat() {
     val current = NouMediaButtons.playbackRate
     val next = PLAYBACK_RATE_CYCLE.firstOrNull { it > current + 0.01 } ?: PLAYBACK_RATE_CYCLE.first()
     NouMediaButtons.playbackRate = next
-    webView.evaluateJavascript("NouTube.setPlaybackRate($next)", null)
+    val player = carPlayback
+    if (player != null) player.setRate(next) else phoneCommand("NouTube.setPlaybackRate($next)")
     refreshNotification()
   }
 
   fun getContentIntent(): PendingIntent {
-    val launchIntent = Intent(this, activity!!.javaClass)
+    val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+      ?: Intent(Intent.ACTION_MAIN).setPackage(packageName)
     launchIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     return PendingIntent.getActivity(
       this,
@@ -478,7 +571,7 @@ class NouService : MediaBrowserServiceCompat() {
     // of the optional buttons are on.
     val compactActions = mutableListOf<Int>()
     var actionIndex = 0
-    if (NouMediaButtons.showPrev) {
+    if (NouMediaButtons.showPrev && carItem == null) {
       builder.addAction(android.R.drawable.ic_media_previous, "Previous", prevActionIntent)
       compactActions.add(actionIndex++)
     }
@@ -488,7 +581,7 @@ class NouService : MediaBrowserServiceCompat() {
       playActionIntent
     )
     compactActions.add(actionIndex++)
-    if (NouMediaButtons.showNext) {
+    if (NouMediaButtons.showNext && carItem == null) {
       builder.addAction(android.R.drawable.ic_media_next, "Next", nextActionIntent)
       compactActions.add(actionIndex)
     }
@@ -518,6 +611,10 @@ class NouService : MediaBrowserServiceCompat() {
   }
 
   fun setPlaybackState(playing: Boolean, pos: Long = 0) {
+    setSessionState(if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED, pos)
+  }
+
+  private fun setSessionState(state: Int, pos: Long, error: String? = null) {
     if (stateBuilder == null) {
       val builder = PlaybackStateCompat.Builder()
       // Android 13+ builds the shade's controls from the session rather than
@@ -555,11 +652,14 @@ class NouService : MediaBrowserServiceCompat() {
       var actions = PlaybackStateCompat.ACTION_PLAY_PAUSE or
         PlaybackStateCompat.ACTION_PLAY or
         PlaybackStateCompat.ACTION_PAUSE or
-        PlaybackStateCompat.ACTION_SEEK_TO
-      if (NouMediaButtons.showPrev) {
+        PlaybackStateCompat.ACTION_STOP or
+        PlaybackStateCompat.ACTION_SEEK_TO or
+        PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or
+        PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH
+      if (NouMediaButtons.showPrev && carItem == null) {
         actions = actions or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
       }
-      if (NouMediaButtons.showNext) {
+      if (NouMediaButtons.showNext && carItem == null) {
         actions = actions or PlaybackStateCompat.ACTION_SKIP_TO_NEXT
       }
       if (NouMediaButtons.showRewind) {
@@ -568,18 +668,13 @@ class NouService : MediaBrowserServiceCompat() {
       if (NouMediaButtons.showForward) {
         actions = actions or PlaybackStateCompat.ACTION_FAST_FORWARD
       }
-      if (NouMediaButtons.showClose) {
-        actions = actions or PlaybackStateCompat.ACTION_STOP
-      }
       stateBuilder = builder.setActions(actions)
     }
-    val state = stateBuilder!!.setState(
-      if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
-      pos * 1000,
-      1.0f
-    )
+    val playbackState = stateBuilder!!
+      .setErrorMessage(if (error == null) 0 else PlaybackStateCompat.ERROR_CODE_APP_ERROR, error)
+      .setState(state, pos * 1000, if (state == PlaybackStateCompat.STATE_PLAYING) 1.0f else 0.0f)
       .build()
-    mediaSession?.setPlaybackState(state)
+    mediaSession?.setPlaybackState(playbackState)
   }
 
   private fun ensureNotificationManager() {
@@ -635,9 +730,10 @@ class NouService : MediaBrowserServiceCompat() {
     }
     stateBuilder = null
     val playbackState = mediaSession?.getController()?.getPlaybackState()
-    setPlaybackState(
-      playbackState?.state == PlaybackStateCompat.STATE_PLAYING,
-      (playbackState?.position ?: 0L) / 1000
+    setSessionState(
+      playbackState?.state ?: PlaybackStateCompat.STATE_STOPPED,
+      (playbackState?.position ?: 0L) / 1000,
+      playbackState?.errorMessage?.toString(),
     )
     postNotification()
   }
@@ -691,6 +787,7 @@ class NouService : MediaBrowserServiceCompat() {
   }
 
   fun notify(title: String, author: String, seconds: Long, thumbnail: String) {
+    if (carPlayback != null) return
     val metadataBuilder = MediaMetadataCompat.Builder()
       .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
       .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, author)
@@ -713,7 +810,7 @@ class NouService : MediaBrowserServiceCompat() {
           largeIcon
         )
           .build()
-        mediaSession?.setMetadata(metadata)
+        if (carPlayback == null) mediaSession?.setMetadata(metadata)
       }
     }
     mediaSession?.setMetadata(metadataBuilder.build())
@@ -728,9 +825,19 @@ class NouService : MediaBrowserServiceCompat() {
   }
 
   fun notifyProgress(playing: Boolean, pos: Long) {
+    if (carPlayback != null) {
+      if (playing) mainHandler.post {
+        if (carPlayback != null) phoneCommand("NouTube.pause()")
+      }
+      return
+    }
+    notifyMediaProgress(playing, pos)
+    mainHandler.post { NouDiscord.setProgress(playing, pos) }
+  }
+
+  private fun notifyMediaProgress(playing: Boolean, pos: Long) {
     val statePlaying = mediaSession?.getController()?.getPlaybackState()?.state == PlaybackStateCompat.STATE_PLAYING
     setPlaybackState(playing, pos)
-    mainHandler.post { NouDiscord.setProgress(playing, pos) }
     if (playing) {
       // Playing again after a Close: bring the session and the notification back.
       if (notificationDismissed) {
@@ -747,23 +854,34 @@ class NouService : MediaBrowserServiceCompat() {
   override fun onTaskRemoved(rootIntent: Intent?) {
     // The service is started (not only bound), so swiping the app away no
     // longer stops it implicitly. Mirror the old behavior: no app, no player.
-    exit()
+    if (carPlayback == null) exit()
     super.onTaskRemoved(rootIntent)
   }
 
   fun exit() {
+    closeCarPlayback()
     NouDiscord.clear()
     clearSleepTimer(false)
     notificationDismissed = false
-    unregisterNoisyReceiver()
     stopForeground(STOP_FOREGROUND_REMOVE)
     lastForegroundAttemptMs = 0L
     hasAttemptedForeground = false
     notificationManager?.cancel(NOTIFICATION_ID)
     notificationManager = null
-    mediaSession?.setActive(false)
+    setSessionState(PlaybackStateCompat.STATE_STOPPED, 0)
+    mediaSession?.setMetadata(null)
+    stopSelf()
+  }
+
+  override fun onDestroy() {
+    NouMediaLibrary.listener = null
+    closeCarPlayback()
+    carScope.cancel()
+    scope.cancel()
+    unregisterReceiver(noisyReceiver)
+    clearSleepTimer(false)
     mediaSession?.release()
     mediaSession = null
-    stopSelf()
+    super.onDestroy()
   }
 }

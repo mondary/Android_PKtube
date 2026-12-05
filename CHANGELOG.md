@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.19]
+
+- Android Auto : ouvre Watch Later, les playlists et l’historique du compte YouTube connecté à PKTube.
+- Android Auto : affiche les résultats de recherche YouTube avec leurs titres et vignettes, et lance la lecture audio à la sélection ou par commande vocale.
+- Ajoute une action **Diffuser avec Web Video Caster** dans le menu des vidéos Android.
+
 ## [2026.12.18]
 
 - Actualise l’accueil mobile dans la page YouTube existante, pour éviter l’écran blanc après un glissement vers le bas ou un appui sur Actualiser.

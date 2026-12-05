@@ -6,7 +6,18 @@
   <uses-permission android:name="android.permission.BLUETOOTH"/>
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+  <queries>
+    <package android:name="com.google.android.projection.gearhead" />
+    <package android:name="com.google.android.googlequicksearchbox" />
+    <package android:name="com.google.android.gms" />
+  </queries>
+
   <application>
+    <provider
+      android:name=".NouCarArtwork"
+      android:authorities="${applicationId}.carartwork"
+      android:exported="true" />
+
     <service
       android:name=".NouService"
       android:exported="true"

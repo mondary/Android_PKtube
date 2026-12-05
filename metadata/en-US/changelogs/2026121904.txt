@@ -1,0 +1,3 @@
+- Browse Watch Later, playlists and history from your signed-in YouTube account in Android Auto.
+- Search YouTube in Android Auto and listen to a selected video or start playback by voice.
+- Send a video link to Web Video Caster from the Android video menu.

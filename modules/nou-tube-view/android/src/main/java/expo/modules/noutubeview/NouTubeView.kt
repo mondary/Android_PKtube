@@ -464,10 +464,10 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     private fun syncMediaSession() {
       val owner = mediaSessionOwner ?: return
       val service = owner.service ?: nouController.service ?: return
-      val activity = owner.currentActivity ?: return
+      if (owner.currentActivity == null) return
       owner.service = service
       nouController.service = service
-      service.initialize(owner.webView, activity)
+      service.initialize(owner.webView)
     }
   }
 

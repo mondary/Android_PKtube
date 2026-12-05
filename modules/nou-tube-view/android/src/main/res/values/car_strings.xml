@@ -1,0 +1,11 @@
+<resources>
+    <string name="car_watch_later">Watch Later</string>
+    <string name="car_playlists">YouTube playlists</string>
+    <string name="car_youtube_history">YouTube history</string>
+    <string name="car_history">PKTube history</string>
+    <string name="car_library">PKTube library</string>
+    <string name="car_account_hint">Uses your YouTube account in PKTube</string>
+    <string name="car_no_results">No YouTube videos found.</string>
+    <string name="car_playback_failed">PKTube could not play this video.</string>
+    <string name="car_browse_failed">PKTube could not load YouTube.</string>
+</resources>
