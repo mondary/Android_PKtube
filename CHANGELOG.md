@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.22]
+
+- Corrige le plein écran des vidéos dans le navigateur : la page reste dans la vue du navigateur et la barre d’outils disparaît sans faire disparaître la vidéo.
+
 ## [2026.12.21]
 
 - Corrige la configuration de build du navigateur Firefox : le dépôt Maven de Mozilla est déclaré par la configuration Expo, y compris après une génération propre du projet Android.

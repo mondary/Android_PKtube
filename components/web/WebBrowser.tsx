@@ -90,7 +90,10 @@ function WebBrowserPage() {
   }
 
   return (
-    <View className="flex-1 bg-white dark:bg-zinc-950" style={{ paddingTop: insets.top }}>
+    <View
+      className="flex-1 bg-white dark:bg-zinc-950"
+      style={{ paddingTop: state.fullscreen ? 0 : insets.top }}
+    >
       {!state.fullscreen && (
         <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
           <MaterialButton

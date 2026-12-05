@@ -1,0 +1,1 @@
+- Fix video fullscreen in the web browser so the page stays visible while the toolbar hides.

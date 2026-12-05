@@ -12,7 +12,6 @@ import android.os.Environment
 import android.text.InputType
 import android.util.Log
 import android.webkit.MimeTypeMap
-import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -23,8 +22,6 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
@@ -55,7 +52,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
 
   private val runtime = Gecko.get(context.applicationContext)
   private val browser = Engine(context)
-  private val screen = Engine(context)
 
   private var url = ""
   private var title = ""
@@ -68,26 +64,24 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   private var closed = false
   private var requestCount = 0
 
-  private val surface: Engine get() = if (fullscreen) screen else browser
-
   private fun keyboard(): InputMethodManager? = context.getSystemService(InputMethodManager::class.java)
 
   private fun activity(): Activity? = appContext.activityProvider?.currentActivity
 
   private val textInput = object : GeckoSession.TextInputDelegate {
     override fun restartInput(session: GeckoSession, reason: Int) {
-      post { keyboard()?.restartInput(surface) }
+      post { keyboard()?.restartInput(browser) }
     }
 
     override fun showSoftInput(session: GeckoSession) {
       post {
-        surface.requestFocus()
-        keyboard()?.showSoftInput(surface, 0)
+        browser.requestFocus()
+        keyboard()?.showSoftInput(browser, 0)
       }
     }
 
     override fun hideSoftInput(session: GeckoSession) {
-      post { keyboard()?.hideSoftInputFromWindow(surface.windowToken, 0) }
+      post { keyboard()?.hideSoftInputFromWindow(browser.windowToken, 0) }
     }
   }
 
@@ -179,7 +173,10 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     }
 
     override fun onFullScreen(session: GeckoSession, value: Boolean) {
-      post { if (value) enterFullscreen() else leaveFullscreen() }
+      post {
+        fullscreen = value
+        publish()
+      }
     }
 
     override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
@@ -502,12 +499,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     addView(browser, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     browser.setSession(session)
     session.textInput.setView(browser)
-    // In fullscreen the page covers the whole window, including behind the system bars.
-    ViewCompat.setOnApplyWindowInsetsListener(screen) { view, insets ->
-      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-      view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-      insets
-    }
   }
 
   private fun publish() {
@@ -553,7 +544,8 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   fun exitFullscreen() {
     if (closed) return
     session.exitFullScreen()
-    leaveFullscreen()
+    fullscreen = false
+    publish()
   }
 
   fun setDesktopMode(value: Boolean) {
@@ -570,45 +562,18 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   fun close() {
     if (closed) return
     closed = true
-    leaveFullscreen()
     browser.releaseSession()
     session.close()
   }
 
   private fun replaceSession() {
     if (closed) return
-    leaveFullscreen()
     browser.releaseSession()
     session.close()
     session = openSession()
     browser.setSession(session)
     session.textInput.setView(browser)
     if (url.isNotBlank()) session.loadUri(url)
-  }
-
-  private fun enterFullscreen() {
-    if (fullscreen || closed) return
-    val decor = activity()?.window?.decorView as? ViewGroup ?: return
-    browser.releaseSession()
-    session.textInput.setView(screen)
-    screen.setSession(session)
-    decor.addView(
-      screen,
-      ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
-    )
-    screen.requestApplyInsets()
-    fullscreen = true
-    publish()
-  }
-
-  private fun leaveFullscreen() {
-    if (!fullscreen) return
-    fullscreen = false
-    screen.releaseSession()
-    (screen.parent as? ViewGroup)?.removeView(screen)
-    session.textInput.setView(browser)
-    browser.setSession(session)
-    publish()
   }
 
   private fun download(response: WebResponse) {
