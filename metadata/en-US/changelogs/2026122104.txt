@@ -1,0 +1,1 @@
+- Fix the Firefox browser build configuration so a clean Android project generation resolves Mozilla's engine.

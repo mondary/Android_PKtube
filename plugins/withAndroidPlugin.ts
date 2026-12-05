@@ -217,11 +217,12 @@ const withMinSdkVersion: ConfigPlugin = (config) =>
       `// GeckoView (the web browser engine) needs Android 8; Expo keeps this value.\next.minSdkVersion = ${MIN_SDK_VERSION}\n${anchor}`,
     )
     // GeckoView is published on Mozilla's Maven repository. It is added to the
-    // root project because :app resolves the engine through :expo > :pk-web.
+    // root project's dependency repositories because :app resolves the engine
+    // through :expo > :pk-web.
     if (!contents.includes('maven.mozilla.org')) {
       contents = contents.replace(
-        /\n(\s*)mavenCentral\(\)/,
-        "\n$1mavenCentral()\n$1maven { url 'https://maven.mozilla.org/maven2/' }",
+        /(allprojects\s*\{\s*repositories\s*\{[\s\S]*?mavenCentral\(\))/,
+        "$1\n    maven { url 'https://maven.mozilla.org/maven2/' }",
       )
     }
     await writeFile(buildGradle, contents)

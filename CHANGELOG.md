@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.21]
+
+- Corrige la configuration de build du navigateur Firefox : le dépôt Maven de Mozilla est déclaré par la configuration Expo, y compris après une génération propre du projet Android.
+
 ## [2026.12.20]
 
 - Ajoute un navigateur web sur le moteur de Firefox : menu **⋮ → Navigateur web**, liens partagés vers PKTube et liens non YouTube ouverts dans l’app (Android).
