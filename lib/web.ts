@@ -1,0 +1,138 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import i18next from 'i18next'
+import PKWebModule from '@/modules/pk-web'
+import { ui$ } from '@/states/ui'
+import { isAndroid } from './utils'
+import { showToast } from './toast'
+
+export const WEB_HOME = 'https://www.google.com/'
+
+/** uBlock Origin, installed on first use so the browser blocks ads from the start. */
+export const UBLOCK_ORIGIN = {
+  id: 'uBlock0@raymondhill.net',
+  url: 'https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi',
+}
+
+/** Shown with an install button in the add-on manager. */
+export const SUGGESTED_EXTENSIONS = [
+  'adguard-adblocker',
+  'adblock-plus',
+  'ghostery',
+  'i-dont-care-about-cookies',
+  'sponsorblock',
+  'violentmonkey',
+  'darkreader',
+]
+
+const DISABLED_KEY = 'pktube.web.disabledExtensions'
+const STORE = 'https://addons.mozilla.org/api/v5/addons'
+const STORE_AGENT = 'PKTube/2026.12 (https://github.com/mondary/Android_PKtube)'
+
+export type StoreExtension = {
+  slug: string
+  guid: string
+  name: string
+  summary: string
+  icon?: string
+  users: number
+  rating: number
+  version: string
+  url: string
+}
+
+export const webBrowserSupported = isAndroid
+
+export function openWebBrowser(url: string = WEB_HOME) {
+  if (!webBrowserSupported) return false
+  ui$.webUrl.set(url)
+  ui$.webOpen.set(true)
+  return true
+}
+
+export function closeWebBrowser() {
+  ui$.webOpen.set(false)
+  ui$.webExtensionsOpen.set(false)
+}
+
+/** An address, a bare domain or plain words to search for. */
+export function toWebAddress(input: string) {
+  const value = input.trim()
+  if (!value) return WEB_HOME
+  if (/^https?:\/\//i.test(value)) return value
+  if (/^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]|$)/.test(value)) return `https://${value}`
+  return `https://www.google.com/search?q=${encodeURIComponent(value)}`
+}
+
+export const readDisabledExtensions = async (): Promise<string[]> => {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(DISABLED_KEY)) || '[]')
+  } catch {
+    return []
+  }
+}
+
+export const writeDisabledExtensions = (ids: string[]) =>
+  AsyncStorage.setItem(DISABLED_KEY, JSON.stringify(ids))
+
+let adBlockerRequested = false
+
+export async function ensureAdBlocker() {
+  if (adBlockerRequested || !webBrowserSupported) return
+  adBlockerRequested = true
+  try {
+    if (await PKWebModule.ensureExtension(UBLOCK_ORIGIN.url, UBLOCK_ORIGIN.id)) {
+      showToast(i18next.t('web.adBlockerInstalled'))
+    }
+  } catch {
+    // Offline on first use: the next opening of the browser tries again.
+    adBlockerRequested = false
+  }
+}
+
+function localized(value: unknown, language: string): string {
+  if (typeof value === 'string') return value
+  const table = (value ?? {}) as Record<string, string>
+  return table[language] ?? table.en ?? Object.values(table)[0] ?? ''
+}
+
+function toStoreExtension(addon: any, language: string): StoreExtension | null {
+  const version = addon?.current_version
+  const file = version?.file ?? version?.files?.find((entry: any) => entry.platform !== 'desktop')
+  if (!addon?.slug || !file?.url) return null
+  return {
+    slug: addon.slug,
+    guid: addon.guid ?? '',
+    name: localized(addon.name, language),
+    summary: localized(addon.summary, language),
+    icon: addon.icon_url,
+    users: addon.average_daily_users ?? 0,
+    rating: addon.ratings?.average ?? 0,
+    version: version.version ?? '',
+    url: file.url,
+  }
+}
+
+async function requestStore(path: string, params: Record<string, string>) {
+  const query = new URLSearchParams({ app: 'android', type: 'extension', ...params })
+  const response = await fetch(`${STORE}/${path}?${query}`, { headers: { 'User-Agent': STORE_AGENT } })
+  if (!response.ok) throw new Error(`Add-on store answered ${response.status}`)
+  return response.json()
+}
+
+const storeLanguage = () => (i18next.language || 'en').split('-')[0].toLowerCase()
+
+/** Everything the add-on store lists for Android, most used first. */
+export async function searchExtensions(query: string) {
+  const data = await requestStore('search/', { q: query.trim(), sort: 'users', page_size: '30', lang: storeLanguage() })
+  const language = storeLanguage()
+  return (data.results ?? []).map((addon: any) => toStoreExtension(addon, language)).filter(Boolean)
+}
+
+export async function fetchSuggestedExtensions() {
+  const language = storeLanguage()
+  // The store has no lookup by several slugs at once: one small request each.
+  const addons = await Promise.all(
+    SUGGESTED_EXTENSIONS.map((slug) => requestStore(`addon/${slug}/`, { lang: language }).catch(() => null)),
+  )
+  return addons.map((addon) => addon && toStoreExtension(addon, language)).filter(Boolean)
+}

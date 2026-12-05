@@ -1,0 +1,42 @@
+export type PKWebState = {
+  url: string
+  title: string
+  loading: boolean
+  progress: number
+  canGoBack: boolean
+  canGoForward: boolean
+  fullscreen: boolean
+  desktop: boolean
+}
+
+export type PKWebViewRef = {
+  loadUrl(url: string): Promise<void>
+  goBack(): Promise<void>
+  goForward(): Promise<void>
+  reload(): Promise<void>
+  stop(): Promise<void>
+  exitFullscreen(): Promise<void>
+  setDesktopMode(enabled: boolean): Promise<void>
+}
+
+export type InstalledExtension = {
+  id: string
+  name: string
+  version: string
+  description: string
+  builtIn: boolean
+}
+
+export type ExtensionUpdate = {
+  id: string
+  name: string
+  version: string
+  error: string
+}
+
+export type PKWebViewProps = {
+  style?: any
+  ref?: React.Ref<any>
+  onNavigate?: (event: { nativeEvent: PKWebState }) => void
+  onMessage?: (event: { nativeEvent: { type: string; name?: string } }) => void
+}

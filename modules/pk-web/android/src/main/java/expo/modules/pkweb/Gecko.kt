@@ -1,0 +1,194 @@
+package expo.modules.pkweb
+
+import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.WebExtension
+import org.mozilla.geckoview.WebExtensionController
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+internal const val PKWEB_TAG = "PKWeb"
+
+/**
+ * Waits for a Gecko result. Gecko delivers to the Looper of the thread that subscribes,
+ * so the subscription is always made on the main thread.
+ */
+@Suppress("UNCHECKED_CAST")
+internal suspend fun <T> GeckoResult<T>.await(): T = withContext(Dispatchers.Main) {
+  suspendCancellableCoroutine { continuation ->
+    accept(
+      { value -> if (continuation.isActive) continuation.resume(value as T) },
+      { error -> if (continuation.isActive) continuation.resumeWithException(error ?: IllegalStateException("Gecko error")) },
+    )
+  }
+}
+
+internal data class InstalledExtension(
+  val id: String,
+  val name: String,
+  val version: String,
+  val description: String,
+  val builtIn: Boolean,
+) {
+  fun toMap(): Map<String, Any> = mapOf(
+    "id" to id,
+    "name" to name,
+    "version" to version,
+    "description" to description,
+    "builtIn" to builtIn,
+  )
+}
+
+internal fun WebExtension.describe(): InstalledExtension {
+  val data = metaData
+  return InstalledExtension(
+    id = id ?: "",
+    name = data?.name ?: id ?: "",
+    version = data?.version ?: "",
+    description = data?.description ?: "",
+    builtIn = isBuiltIn,
+  )
+}
+
+/** Extensions can only come from the add-on store, which signs them for Gecko. */
+private fun isStoreUrl(url: String): Boolean {
+  val host = android.net.Uri.parse(url).host?.lowercase() ?: return false
+  return android.net.Uri.parse(url).scheme == "https" &&
+    (host == "addons.mozilla.org" || host.endsWith(".addons.mozilla.org"))
+}
+
+/** One Gecko engine per process: the runtime can only be created once. Must be called on the main thread. */
+internal object Gecko {
+  @Volatile private var runtime: GeckoRuntime? = null
+
+  fun get(context: Context): GeckoRuntime = runtime ?: synchronized(this) {
+    runtime ?: GeckoRuntime.create(
+      context.applicationContext,
+      GeckoRuntimeSettings.Builder()
+        .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
+        .build(),
+    ).also { created ->
+      // The user chooses extensions from PKTube's own manager, so the engine's
+      // permission prompts are answered here rather than by a second dialog.
+      created.webExtensionController.promptDelegate = object : WebExtensionController.PromptDelegate {
+        override fun onInstallPromptRequest(
+          extension: WebExtension,
+          permissions: Array<out String>,
+          origins: Array<out String>,
+          callback: Array<out String>,
+        ): GeckoResult<WebExtension.PermissionPromptResponse> =
+          GeckoResult.fromValue(WebExtension.PermissionPromptResponse(true, false, false))
+
+        override fun onUpdatePrompt(
+          extension: WebExtension,
+          permissions: Array<out String>,
+          origins: Array<out String>,
+          callback: Array<out String>,
+        ): GeckoResult<AllowOrDeny> = GeckoResult.deny()
+
+        override fun onOptionalPrompt(
+          extension: WebExtension,
+          permissions: Array<out String>,
+          origins: Array<out String>,
+          callback: Array<out String>,
+        ): GeckoResult<AllowOrDeny> = GeckoResult.deny()
+      }
+      runtime = created
+      Log.i(PKWEB_TAG, "Gecko runtime ready")
+    }
+  }
+
+  suspend fun setPreferredColorScheme(context: Context, scheme: String) = withRuntime(context) {
+    it.settings.setPreferredColorScheme(
+      when (scheme) {
+        "dark" -> GeckoRuntimeSettings.COLOR_SCHEME_DARK
+        "light" -> GeckoRuntimeSettings.COLOR_SCHEME_LIGHT
+        else -> GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
+      },
+    )
+    Unit
+  }
+
+  private suspend fun <T> withRuntime(context: Context, block: suspend (GeckoRuntime) -> T): T =
+    withContext(Dispatchers.Main) { block(get(context)) }
+
+  suspend fun list(context: Context): List<InstalledExtension> = withRuntime(context) {
+    it.webExtensionController.list().await().map { ext -> ext.describe() }
+  }
+
+  /** Installs an extension the first time only, so an offline start can simply retry later. */
+  suspend fun ensure(context: Context, url: String, id: String): Boolean = withRuntime(context) { engine ->
+    val controller = engine.webExtensionController
+    if (controller.list().await().any { it.id == id }) return@withRuntime false
+    install(engine, url)
+    true
+  }
+
+  suspend fun install(context: Context, url: String): Map<String, Any> = withRuntime(context) {
+    require(isStoreUrl(url)) { "PKTube only installs extensions from addons.mozilla.org" }
+    install(it, url).toMap()
+  }
+
+  private suspend fun install(engine: GeckoRuntime, url: String): InstalledExtension {
+    val installed = try {
+      engine.webExtensionController.install(url).await()
+    } catch (error: WebExtension.InstallException) {
+      throw IllegalStateException("Installation failed (code ${error.code})")
+    }
+    Log.i(PKWEB_TAG, "extension installed: ${installed.id} ${installed.metaData?.version}")
+    return installed.describe()
+  }
+
+  suspend fun uninstall(context: Context, id: String): Boolean = withRuntime(context) {
+    change(it, id) { controller, extension -> controller.uninstall(extension).await() }
+    true
+  }
+
+  suspend fun enable(context: Context, id: String): Boolean = withRuntime(context) {
+    change(it, id) { controller, extension -> controller.enable(extension, 1).await() }
+    true
+  }
+
+  suspend fun disable(context: Context, id: String): Boolean = withRuntime(context) {
+    change(it, id) { controller, extension -> controller.disable(extension, 1).await() }
+    true
+  }
+
+  private suspend fun change(
+    engine: GeckoRuntime,
+    id: String,
+    action: suspend (WebExtensionController, WebExtension) -> Any?,
+  ) {
+    val controller = engine.webExtensionController
+    val extension = controller.list().await().firstOrNull { it.id == id }
+      ?: throw IllegalStateException("Extension not found")
+    action(controller, extension)
+  }
+
+  /** Asks the store for newer versions of every installed extension. */
+  suspend fun updateAll(context: Context): List<Map<String, Any>> = withRuntime(context) { engine ->
+    val controller = engine.webExtensionController
+    controller.list().await().filter { !it.isBuiltIn }.map { extension ->
+      val error = try {
+        controller.update(extension).await()
+        ""
+      } catch (failure: Exception) {
+        failure.message ?: failure.javaClass.simpleName
+      }
+      mapOf(
+        "id" to (extension.id ?: ""),
+        "name" to (extension.metaData?.name ?: extension.id ?: ""),
+        "version" to (extension.metaData?.version ?: ""),
+        "error" to error,
+      )
+    }
+  }
+}

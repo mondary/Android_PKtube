@@ -199,11 +199,41 @@ const withPictureInPicture: ConfigPlugin = (config) => {
   })
 }
 
+// The Firefox engine behind the web browser (GeckoView) supports maintained
+// add-ons only from Android 8. Set the shared value before Expo's root plugin
+// runs, because that plugin keeps an existing ext.minSdkVersion.
+const MIN_SDK_VERSION = 26
+const withMinSdkVersion: ConfigPlugin = (config) =>
+  withDangerousMod(config, ['android', async (config) => {
+    const buildGradle = path.join(config.modRequest.platformProjectRoot, 'build.gradle')
+    let contents = await readFile(buildGradle, 'utf8')
+    const anchor = 'apply plugin: "expo-root-project"'
+    if (!contents.includes(anchor)) {
+      throw new Error('withMinSdkVersion could not find the expo-root-project plugin')
+    }
+    contents = contents.replace(/\next\.minSdkVersion = \d+\n/g, '\n')
+    contents = contents.replace(
+      anchor,
+      `// GeckoView (the web browser engine) needs Android 8; Expo keeps this value.\next.minSdkVersion = ${MIN_SDK_VERSION}\n${anchor}`,
+    )
+    // GeckoView is published on Mozilla's Maven repository. It is added to the
+    // root project because :app resolves the engine through :expo > :pk-web.
+    if (!contents.includes('maven.mozilla.org')) {
+      contents = contents.replace(
+        /\n(\s*)mavenCentral\(\)/,
+        "\n$1mavenCentral()\n$1maven { url 'https://maven.mozilla.org/maven2/' }",
+      )
+    }
+    await writeFile(buildGradle, contents)
+    return config
+  }])
+
 const withAndroidSigningConfig: ConfigPlugin = (config) => {
   config = withKeepRules(config)
   config = withPictureInPicture(config)
   config = withSecondaryDisplayMetricsFix(config)
   config = withDeepLinkIntentFix(config)
+  config = withMinSdkVersion(config)
 
   // Extract the bundled yt-dlp/Python/FFmpeg libraries through Gradle's
   // packaging setting; AGP 9 rejects setting only extractNativeLibs in XML.

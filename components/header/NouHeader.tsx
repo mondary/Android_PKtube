@@ -12,6 +12,7 @@ import { getPageType, getVideoId } from '@/lib/page'
 import { toggleStar } from '@/lib/bookmarks'
 import { queue$ } from '@/states/queue'
 import { share } from '@/lib/share'
+import { openWebBrowser } from '@/lib/web'
 import { showToast } from '@/lib/toast'
 import { MaterialButton, MaterialCommunityButton } from '../button/IconButtons'
 import { library$ } from '@/states/library'
@@ -789,6 +790,14 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
               systemImage: 'link',
               handler: () => ui$.urlModalOpen.set(true),
             },
+            ...(isAndroid
+              ? [{
+                  label: t('web.openBrowser'),
+                  icon: <MaterialIcons name="public" size={18} color={headerControlColor} />,
+                  systemImage: 'globe',
+                  handler: () => openWebBrowser(),
+                }]
+              : []),
             {
               label: t('menus.share'),
               icon: <MaterialIcons name="share" size={18} color={headerControlColor} />,

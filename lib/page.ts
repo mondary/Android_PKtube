@@ -4,6 +4,7 @@ import { settings$ } from '@/states/settings'
 import { debounce } from 'es-toolkit'
 import { expandShortUrl, isSupportedUrl, normalizeSupportedUrl } from './supported-url'
 import { removeTrackingParams } from './tracking-url'
+import { openWebBrowser, webBrowserSupported } from './web'
 
 export { getPageType } from './page-type'
 
@@ -42,6 +43,11 @@ export function openSharedUrl(url: string, options: { newTab?: boolean } = {}) {
     const fixed = fixSharingUrl(url)
     if (isSupportedUrl(fixed)) {
       updateUrl(expandShortUrl(normalizeSupportedUrl(fixed)), options)
+    } else if (webBrowserSupported && /^pktube:\/\/web/i.test(fixed)) {
+      // pktube://web?u=<address> opens PKTube's own web browser.
+      openWebBrowser(new URL(fixed).searchParams.get('u') || undefined)
+    } else if (webBrowserSupported && /^https?:\/\//i.test(fixed)) {
+      openWebBrowser(expandShortUrl(fixed))
     }
   } catch (error) {
     console.error(error)

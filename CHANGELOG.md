@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.20]
+
+- Ajoute un navigateur web sur le moteur de Firefox : menu **⋮ → Navigateur web**, liens partagés vers PKTube et liens non YouTube ouverts dans l’app (Android).
+- Ajoute un gestionnaire d’extensions : recherche et installation depuis le store Mozilla, activation, désinstallation et mise à jour. uBlock Origin s’installe automatiquement à la première ouverture.
+- Demande de nouvelles autorisations à la demande des sites visités : caméra et position.
+- Exige désormais Android 8 ou plus récent, requis par le moteur Firefox.
+
 ## [2026.12.19]
 
 - Android Auto : ouvre Watch Later, les playlists et l’historique du compte YouTube connecté à PKTube.

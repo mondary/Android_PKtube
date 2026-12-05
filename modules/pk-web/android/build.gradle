@@ -1,0 +1,50 @@
+apply plugin: 'com.android.library'
+
+group = 'expo.modules.pkweb'
+version = '1.0.0'
+
+def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
+apply from: expoModulesCorePlugin
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+
+def safeExtGet = { prop, fallback ->
+  rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+}
+
+project.android {
+  compileSdkVersion safeExtGet("compileSdkVersion", 34)
+  defaultConfig {
+    minSdkVersion safeExtGet("minSdkVersion", 26)
+    targetSdkVersion safeExtGet("targetSdkVersion", 34)
+  }
+}
+
+android {
+  namespace "expo.modules.pkweb"
+  flavorDimensions "distribution"
+  productFlavors {
+    full {
+      dimension "distribution"
+    }
+    foss {
+      dimension "distribution"
+    }
+  }
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // The Firefox engine: the only Android engine that runs the add-ons users choose.
+  implementation("org.mozilla.geckoview:geckoview:153.0.20260810162159") {
+    // GeckoView's API jar is Java; PKTube already packages its own Kotlin runtime.
+    exclude group: "org.jetbrains.kotlin"
+  }
+  implementation 'androidx.appcompat:appcompat:1.7.0'
+}

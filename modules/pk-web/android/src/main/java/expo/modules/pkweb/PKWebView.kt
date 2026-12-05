@@ -1,0 +1,649 @@
+package expo.modules.pkweb
+
+import android.Manifest
+import android.app.Activity
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.text.InputType
+import android.util.Log
+import android.webkit.MimeTypeMap
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import expo.modules.kotlin.AppContext
+import expo.modules.kotlin.viewevent.EventDispatcher
+import expo.modules.kotlin.views.ExpoView
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.WebResponse
+
+private typealias PromptResponse = GeckoSession.PromptDelegate.PromptResponse
+
+/**
+ * A web page on the Firefox engine. Unlike the YouTube WebView, this one runs real
+ * extensions (ad blockers included) and is used for every other site.
+ */
+class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
+  private val onNavigate by EventDispatcher()
+  private val onMessage by EventDispatcher()
+
+  // Subclassed only so the keyboard treats the page as a text field.
+  private inner class Engine(context: Context) : GeckoView(context) {
+    override fun onCheckIsTextEditor(): Boolean = session?.textInput?.view === this
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
+      session?.textInput?.onCreateInputConnection(outAttrs)
+  }
+
+  private val runtime = Gecko.get(context.applicationContext)
+  private val browser = Engine(context)
+  private val screen = Engine(context)
+
+  private var url = ""
+  private var title = ""
+  private var loading = false
+  private var progress = 0
+  private var canGoBack = false
+  private var canGoForward = false
+  private var fullscreen = false
+  private var desktop = false
+  private var closed = false
+  private var requestCount = 0
+
+  private val surface: Engine get() = if (fullscreen) screen else browser
+
+  private fun keyboard(): InputMethodManager? = context.getSystemService(InputMethodManager::class.java)
+
+  private fun activity(): Activity? = appContext.activityProvider?.currentActivity
+
+  private val textInput = object : GeckoSession.TextInputDelegate {
+    override fun restartInput(session: GeckoSession, reason: Int) {
+      post { keyboard()?.restartInput(surface) }
+    }
+
+    override fun showSoftInput(session: GeckoSession) {
+      post {
+        surface.requestFocus()
+        keyboard()?.showSoftInput(surface, 0)
+      }
+    }
+
+    override fun hideSoftInput(session: GeckoSession) {
+      post { keyboard()?.hideSoftInputFromWindow(surface.windowToken, 0) }
+    }
+  }
+
+  private val navigation = object : GeckoSession.NavigationDelegate {
+    // Anything the page itself can show is left to the page.
+    private val pageSchemes = setOf(
+      "http", "https", "about", "data", "blob", "javascript", "file", "chrome", "resource", "moz-extension",
+    )
+
+    override fun onLocationChange(
+      session: GeckoSession,
+      location: String?,
+      permissions: List<GeckoSession.PermissionDelegate.ContentPermission>,
+      hasUserGesture: Boolean,
+    ) {
+      post {
+        url = location.orEmpty()
+        publish()
+      }
+    }
+
+    override fun onCanGoBack(session: GeckoSession, value: Boolean) {
+      post {
+        canGoBack = value
+        publish()
+      }
+    }
+
+    override fun onCanGoForward(session: GeckoSession, value: Boolean) {
+      post {
+        canGoForward = value
+        publish()
+      }
+    }
+
+    override fun onLoadRequest(
+      session: GeckoSession,
+      request: GeckoSession.NavigationDelegate.LoadRequest,
+    ): GeckoResult<AllowOrDeny>? {
+      if (Uri.parse(request.uri).scheme?.lowercase() in pageSchemes) return null
+      // App and store links belong to the app that handles them.
+      post {
+        try {
+          context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(request.uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          )
+        } catch (error: Exception) {
+          Log.w(PKWEB_TAG, "no app for ${request.uri}")
+        }
+      }
+      return GeckoResult.deny()
+    }
+
+    // PKTube shows one page at a time: new windows load in it.
+    override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? =
+      GeckoResult.fromValue(session)
+  }
+
+  private val progressDelegate = object : GeckoSession.ProgressDelegate {
+    override fun onPageStart(session: GeckoSession, location: String) {
+      post {
+        loading = true
+        publish()
+      }
+    }
+
+    override fun onPageStop(session: GeckoSession, success: Boolean) {
+      Log.i(PKWEB_TAG, "page finished: $url")
+      post {
+        loading = false
+        publish()
+      }
+    }
+
+    override fun onProgressChange(session: GeckoSession, value: Int) {
+      post {
+        progress = value
+        publish()
+      }
+    }
+  }
+
+  private val content = object : GeckoSession.ContentDelegate {
+    override fun onTitleChange(session: GeckoSession, value: String?) {
+      post {
+        title = value.orEmpty()
+        publish()
+      }
+    }
+
+    override fun onFullScreen(session: GeckoSession, value: Boolean) {
+      post { if (value) enterFullscreen() else leaveFullscreen() }
+    }
+
+    override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+      post { download(response) }
+    }
+
+    override fun onCrash(session: GeckoSession) {
+      Log.w(PKWEB_TAG, "page crashed, reopening")
+      post { replaceSession() }
+    }
+  }
+
+  private val prompts = object : GeckoSession.PromptDelegate {
+    private fun builder(prompt: GeckoSession.PromptDelegate.BasePrompt, message: String?): AlertDialog.Builder? {
+      val current = activity() ?: return null
+      return AlertDialog.Builder(current).setTitle(prompt.title ?: "").setMessage(message ?: "")
+    }
+
+    override fun onAlertPrompt(
+      session: GeckoSession,
+      prompt: GeckoSession.PromptDelegate.AlertPrompt,
+    ): GeckoResult<PromptResponse> {
+      val answer = GeckoResult<PromptResponse>()
+      post {
+        builder(prompt, prompt.message)
+          ?.setPositiveButton(android.R.string.ok) { _, _ -> answer.complete(prompt.dismiss()) }
+          ?.setOnCancelListener { answer.complete(prompt.dismiss()) }
+          ?.show() ?: answer.complete(prompt.dismiss())
+      }
+      return answer
+    }
+
+    override fun onTextPrompt(
+      session: GeckoSession,
+      prompt: GeckoSession.PromptDelegate.TextPrompt,
+    ): GeckoResult<PromptResponse> {
+      val answer = GeckoResult<PromptResponse>()
+      post {
+        val dialog = builder(prompt, prompt.message)
+        if (dialog == null) {
+          answer.complete(prompt.dismiss())
+          return@post
+        }
+        val input = EditText(context).apply { setText(prompt.defaultValue ?: "") }
+        dialog.setView(input)
+          .setPositiveButton(android.R.string.ok) { _, _ -> answer.complete(prompt.confirm(input.text?.toString() ?: "")) }
+          .setNegativeButton(android.R.string.cancel) { _, _ -> answer.complete(prompt.dismiss()) }
+          .setOnCancelListener { answer.complete(prompt.dismiss()) }
+          .show()
+      }
+      return answer
+    }
+
+    override fun onAuthPrompt(
+      session: GeckoSession,
+      prompt: GeckoSession.PromptDelegate.AuthPrompt,
+    ): GeckoResult<PromptResponse> {
+      val answer = GeckoResult<PromptResponse>()
+      post {
+        val dialog = builder(prompt, prompt.message)
+        if (dialog == null) {
+          answer.complete(prompt.dismiss())
+          return@post
+        }
+        val user = EditText(context)
+        val password = EditText(context).apply {
+          inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val layout = LinearLayout(context).apply {
+          orientation = LinearLayout.VERTICAL
+          setPadding(48, 8, 48, 0)
+          addView(user)
+          addView(password)
+        }
+        dialog.setView(layout)
+          .setPositiveButton(android.R.string.ok) { _, _ ->
+            answer.complete(prompt.confirm(user.text?.toString() ?: "", password.text?.toString() ?: ""))
+          }
+          .setNegativeButton(android.R.string.cancel) { _, _ -> answer.complete(prompt.dismiss()) }
+          .setOnCancelListener { answer.complete(prompt.dismiss()) }
+          .show()
+      }
+      return answer
+    }
+
+    override fun onChoicePrompt(
+      session: GeckoSession,
+      prompt: GeckoSession.PromptDelegate.ChoicePrompt,
+    ): GeckoResult<PromptResponse> {
+      val answer = GeckoResult<PromptResponse>()
+      post {
+        val dialog = builder(prompt, prompt.message)
+        val flat = mutableListOf<GeckoSession.PromptDelegate.ChoicePrompt.Choice>()
+        prompt.choices?.forEach { collect(it, flat) }
+        if (dialog == null || flat.isEmpty()) {
+          answer.complete(prompt.dismiss())
+          return@post
+        }
+        val labels: Array<CharSequence> = flat.map { (it.label ?: "") as CharSequence }.toTypedArray()
+        if (prompt.type == GeckoSession.PromptDelegate.ChoicePrompt.Type.MULTIPLE) {
+          val checked = BooleanArray(flat.size) { flat[it].selected }
+          dialog.setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+              answer.complete(
+                prompt.confirm(flat.filterIndexed { index, _ -> checked[index] }.mapNotNull { it.id }.toTypedArray())
+              )
+            }
+        } else {
+          dialog.setSingleChoiceItems(labels, flat.indexOfFirst { it.selected }) { _, which ->
+            answer.complete(prompt.confirm(flat[which]))
+          }
+        }
+        dialog.setNegativeButton(android.R.string.cancel) { _, _ -> answer.complete(prompt.dismiss()) }
+          .setOnCancelListener { answer.complete(prompt.dismiss()) }
+          .show()
+      }
+      return answer
+    }
+
+    // Option groups hold their options in a nested list.
+    private fun collect(
+      choice: GeckoSession.PromptDelegate.ChoicePrompt.Choice,
+      into: MutableList<GeckoSession.PromptDelegate.ChoicePrompt.Choice>,
+    ) {
+      val children = choice.items
+      if (children.isNullOrEmpty()) into += choice else children.filterNotNull().forEach { collect(it, into) }
+    }
+
+    override fun onFilePrompt(
+      session: GeckoSession,
+      prompt: GeckoSession.PromptDelegate.FilePrompt,
+    ): GeckoResult<PromptResponse> {
+      val answer = GeckoResult<PromptResponse>()
+      post { chooseFiles(prompt, answer) }
+      return answer
+    }
+
+    private fun chooseFiles(
+      prompt: GeckoSession.PromptDelegate.FilePrompt,
+      answer: GeckoResult<PromptResponse>,
+    ) {
+      val current = activity() as? ComponentActivity
+      val multiple = prompt.type == GeckoSession.PromptDelegate.FilePrompt.Type.MULTIPLE
+      if (current == null) {
+        answer.complete(prompt.dismiss())
+        return
+      }
+      val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+        type = prompt.mimeTypes?.singleOrNull { it.isNotBlank() } ?: "*/*"
+        addCategory(Intent.CATEGORY_OPENABLE)
+        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+      }
+      lateinit var launcher: ActivityResultLauncher<Intent>
+      launcher = current.activityResultRegistry.register(
+        "pkweb-file-${requestCount++}",
+        ActivityResultContracts.StartActivityForResult(),
+      ) { result ->
+        launcher.unregister()
+        val data = result.data
+        val chosen = mutableListOf<Uri>()
+        val clip = data?.clipData
+        if (clip != null) {
+          for (index in 0 until clip.itemCount) clip.getItemAt(index).uri?.let(chosen::add)
+        }
+        data?.data?.let(chosen::add)
+        val picked = if (multiple) chosen.toList() else chosen.take(1)
+        answer.complete(
+          if (result.resultCode == Activity.RESULT_OK && picked.isNotEmpty()) {
+            if (multiple) prompt.confirm(context, picked.toTypedArray()) else prompt.confirm(context, picked.first())
+          } else {
+            prompt.dismiss()
+          },
+        )
+      }
+      try {
+        launcher.launch(intent)
+      } catch (error: Exception) {
+        launcher.unregister()
+        answer.complete(prompt.dismiss())
+      }
+    }
+
+    override fun onBeforeUnloadPrompt(
+      session: GeckoSession,
+      prompt: GeckoSession.PromptDelegate.BeforeUnloadPrompt,
+    ): GeckoResult<PromptResponse> {
+      val answer = GeckoResult<PromptResponse>()
+      post {
+        builder(prompt, prompt.title ?: "")
+          ?.setPositiveButton(android.R.string.ok) { _, _ -> answer.complete(prompt.confirm(AllowOrDeny.ALLOW)) }
+          ?.setNegativeButton(android.R.string.cancel) { _, _ -> answer.complete(prompt.confirm(AllowOrDeny.DENY)) }
+          ?.setOnCancelListener { answer.complete(prompt.confirm(AllowOrDeny.DENY)) }
+          ?.show() ?: answer.complete(prompt.confirm(AllowOrDeny.DENY))
+      }
+      return answer
+    }
+
+    // Pop-ups that the page opened on its own are refused, as in every browser.
+    override fun onPopupPrompt(
+      session: GeckoSession,
+      prompt: GeckoSession.PromptDelegate.PopupPrompt,
+    ): GeckoResult<PromptResponse> = GeckoResult.fromValue(prompt.confirm(AllowOrDeny.DENY))
+  }
+
+  private val permissions = object : GeckoSession.PermissionDelegate {
+    override fun onContentPermissionRequest(
+      session: GeckoSession,
+      permission: GeckoSession.PermissionDelegate.ContentPermission,
+    ): GeckoResult<Int> {
+      val answer = GeckoResult<Int>()
+      val allow = GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
+      val deny = GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+      val needed: List<String>? = when (permission.permission) {
+        GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION ->
+          listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION ->
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+        GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE,
+        GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS,
+        GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
+        GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE,
+        GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS,
+        -> emptyList()
+        else -> {
+          answer.complete(deny)
+          null
+        }
+      }
+      if (needed == null) return answer
+      // The site may already have been answered through the engine's own settings.
+      if (permission.value != GeckoSession.PermissionDelegate.ContentPermission.VALUE_PROMPT || needed.isEmpty()) {
+        answer.complete(if (permission.value == deny) deny else allow)
+      } else {
+        post {
+          ask(needed) { granted -> answer.complete(if (granted) allow else deny) }
+        }
+      }
+      return answer
+    }
+
+    override fun onMediaPermissionRequest(
+      session: GeckoSession,
+      uri: String,
+      video: Array<GeckoSession.PermissionDelegate.MediaSource>?,
+      audio: Array<GeckoSession.PermissionDelegate.MediaSource>?,
+      callback: GeckoSession.PermissionDelegate.MediaCallback,
+    ) {
+      post {
+        val needed = buildList {
+          if (!video.isNullOrEmpty()) add(Manifest.permission.CAMERA)
+          if (!audio.isNullOrEmpty()) add(Manifest.permission.RECORD_AUDIO)
+        }
+        ask(needed) { granted ->
+          post { if (granted) callback.grant(video?.firstOrNull(), audio?.firstOrNull()) else callback.reject() }
+        }
+      }
+    }
+
+    override fun onAndroidPermissionsRequest(
+      session: GeckoSession,
+      requested: Array<out String>?,
+      callback: GeckoSession.PermissionDelegate.Callback,
+    ) {
+      post {
+        ask(requested?.filterNotNull().orEmpty()) { granted ->
+          post { if (granted) callback.grant() else callback.reject() }
+        }
+      }
+    }
+  }
+
+  /** Asks Android for the permissions a page needs and reports whether all were granted. */
+  private fun ask(permissions: List<String>, onResult: (Boolean) -> Unit) {
+    val current = activity() as? ComponentActivity
+    val missing = permissions.filter {
+      ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+    }
+    if (current == null || missing.isEmpty()) {
+      onResult(missing.isEmpty())
+      return
+    }
+    lateinit var launcher: ActivityResultLauncher<Array<String>>
+    launcher = current.activityResultRegistry.register(
+      "pkweb-permission-${requestCount++}",
+      ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+      launcher.unregister()
+      onResult(missing.all { result[it] == true })
+    }
+    try {
+      launcher.launch(missing.toTypedArray())
+    } catch (error: Exception) {
+      launcher.unregister()
+      onResult(false)
+    }
+  }
+
+  private var session = openSession()
+
+  private fun settings() = GeckoSessionSettings.Builder()
+    .userAgentMode(
+      if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+    )
+    .viewportMode(
+      if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+    )
+    .build()
+
+  private fun openSession(): GeckoSession = GeckoSession(settings()).also { created ->
+    created.textInput.setDelegate(textInput)
+    created.navigationDelegate = navigation
+    created.progressDelegate = progressDelegate
+    created.contentDelegate = content
+    created.promptDelegate = prompts
+    created.permissionDelegate = permissions
+    created.open(runtime)
+  }
+
+  init {
+    addView(browser, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    browser.setSession(session)
+    session.textInput.setView(browser)
+    // In fullscreen the page covers the whole window, including behind the system bars.
+    ViewCompat.setOnApplyWindowInsetsListener(screen) { view, insets ->
+      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+      insets
+    }
+  }
+
+  private fun publish() {
+    if (closed) return
+    onNavigate(
+      mapOf(
+        "url" to url,
+        "title" to title,
+        "loading" to loading,
+        "progress" to progress,
+        "canGoBack" to canGoBack,
+        "canGoForward" to canGoForward,
+        "fullscreen" to fullscreen,
+        "desktop" to desktop,
+      )
+    )
+  }
+
+  fun loadUrl(value: String) {
+    if (closed) return
+    url = value
+    loading = true
+    publish()
+    session.loadUri(value)
+  }
+
+  fun goBack() {
+    if (!closed && canGoBack) session.goBack()
+  }
+
+  fun goForward() {
+    if (!closed && canGoForward) session.goForward()
+  }
+
+  fun reload() {
+    if (!closed) session.reload()
+  }
+
+  fun stop() {
+    if (!closed) session.stop()
+  }
+
+  fun exitFullscreen() {
+    if (closed) return
+    session.exitFullScreen()
+    leaveFullscreen()
+  }
+
+  fun setDesktopMode(value: Boolean) {
+    if (closed) return
+    desktop = value
+    session.settings.userAgentMode =
+      if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+    session.settings.viewportMode =
+      if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+    publish()
+    session.reload()
+  }
+
+  fun close() {
+    if (closed) return
+    closed = true
+    leaveFullscreen()
+    browser.releaseSession()
+    session.close()
+  }
+
+  private fun replaceSession() {
+    if (closed) return
+    leaveFullscreen()
+    browser.releaseSession()
+    session.close()
+    session = openSession()
+    browser.setSession(session)
+    session.textInput.setView(browser)
+    if (url.isNotBlank()) session.loadUri(url)
+  }
+
+  private fun enterFullscreen() {
+    if (fullscreen || closed) return
+    val decor = activity()?.window?.decorView as? ViewGroup ?: return
+    browser.releaseSession()
+    session.textInput.setView(screen)
+    screen.setSession(session)
+    decor.addView(
+      screen,
+      ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+    )
+    screen.requestApplyInsets()
+    fullscreen = true
+    publish()
+  }
+
+  private fun leaveFullscreen() {
+    if (!fullscreen) return
+    fullscreen = false
+    screen.releaseSession()
+    (screen.parent as? ViewGroup)?.removeView(screen)
+    session.textInput.setView(browser)
+    browser.setSession(session)
+    publish()
+  }
+
+  private fun download(response: WebResponse) {
+    try {
+      val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+      val request = DownloadManager.Request(Uri.parse(response.uri))
+      // The file is often tied to the session that asked for it.
+      response.headers?.forEach { (name, value) ->
+        if (name.equals("Cookie", true) || name.equals("User-Agent", true) || name.equals("Referer", true)) {
+          request.addRequestHeader(name, value)
+        }
+      }
+      val extension = MimeTypeMap.getFileExtensionFromUrl(Uri.parse(response.uri).lastPathSegment.orEmpty())
+      request.setMimeType(
+        MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.lowercase()) ?: "application/octet-stream"
+      )
+      request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+      val name = fileName(response)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+      } else {
+        request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, name)
+      }
+      manager.enqueue(request)
+      onMessage(mapOf("type" to "download", "name" to name))
+    } catch (error: Exception) {
+      Log.w(PKWEB_TAG, "download failed", error)
+    }
+  }
+
+  private fun fileName(response: WebResponse): String {
+    val disposition = response.headers?.entries?.firstOrNull { it.key.equals("Content-Disposition", true) }?.value
+    val quoted = disposition?.let { Regex("filename\\*?=\"?([^\";]+)\"?").find(it)?.groupValues?.get(1) }
+    val candidate = (quoted ?: Uri.parse(response.uri).lastPathSegment ?: "download")
+      .substringAfterLast('/').substringAfterLast('\\')
+    return candidate.ifBlank { "download" }.take(120)
+  }
+}

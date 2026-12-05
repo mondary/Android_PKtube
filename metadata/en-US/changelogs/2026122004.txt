@@ -1,0 +1,2 @@
+- Add a web browser on the Firefox engine: menu **⋮ → Web browser**, links shared to PKTube and non-YouTube links opened in the app (Android).
+- Add an add-on manager: search and install from the Mozilla store, enable, disable and update. uBlock Origin is installed on first use.
