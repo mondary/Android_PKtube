@@ -1,0 +1,1 @@
+- Fix a crash when opening the web browser by registering its native view under the name the interface uses.

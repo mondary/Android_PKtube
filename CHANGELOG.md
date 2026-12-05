@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.23]
+
+- Corrige le démarrage du navigateur : le composant natif du moteur Firefox est maintenant reconnu par l’interface, qui ne plante plus à l’ouverture.
+
 ## [2026.12.22]
 
 - Corrige le plein écran des vidéos dans le navigateur : la page reste dans la vue du navigateur et la barre d’outils disparaît sans faire disparaître la vidéo.
