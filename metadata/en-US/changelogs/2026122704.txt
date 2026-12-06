@@ -1,0 +1,1 @@
+Fixes the service bar in the browser: it is a single row again and leaves the full height to the page.

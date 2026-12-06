@@ -16,7 +16,14 @@ const services = [
 
 export function ServiceSelector() {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 5 }}>
+    // A horizontal ScrollView grows by default (flexGrow: 1); in a column it would
+    // share the free height with the page, so the bar keeps only its content height.
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0, flexShrink: 0 }}
+      contentContainerStyle={{ alignItems: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 5 }}
+    >
       {services.map((service) => (
         <Pressable key={service.name} accessibilityRole="button" accessibilityLabel={service.name}
           className="flex-row items-center gap-1 rounded-full bg-zinc-100 px-2 py-1.5 dark:bg-zinc-800"

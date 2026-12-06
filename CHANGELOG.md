@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.27]
+
+- Corrige la barre de services du navigateur : elle occupe de nouveau une seule rangée et laisse toute la hauteur à la page.
+
 ## [2026.12.26]
 
 - Ajoute une barre de services et une liste de flux détectés par onglet.
