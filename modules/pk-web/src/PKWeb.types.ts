@@ -38,5 +38,7 @@ export type PKWebViewProps = {
   style?: any
   ref?: React.Ref<any>
   onNavigate?: (event: { nativeEvent: PKWebState }) => void
-  onMessage?: (event: { nativeEvent: { type: string; name?: string } }) => void
+  onMessage?: (event: {
+    nativeEvent: { type: string; name?: string; url?: string; title?: string }
+  }) => void
 }

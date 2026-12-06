@@ -2,9 +2,11 @@ package expo.modules.pkweb
 
 import android.content.Context
 import android.util.Log
+import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -67,7 +69,31 @@ private fun isStoreUrl(url: String): Boolean {
 
 /** One Gecko engine per process: the runtime can only be created once. Must be called on the main thread. */
 internal object Gecko {
+  private const val VIDEO_EXTENSION_ID = "pktube-video-detector@mondary.com"
+  private const val VIDEO_EXTENSION_URI = "resource://android/assets/extensions/pktube-video-detector/"
+  private const val VIDEO_NATIVE_APP = "pktube-video-detector"
   @Volatile private var runtime: GeckoRuntime? = null
+  private val videoSessions = WeakHashMap<GeckoSession, (String, String) -> Unit>()
+  private val videoMessageDelegate = object : WebExtension.MessageDelegate {
+    override fun onMessage(
+      nativeApp: String,
+      message: Any,
+      sender: WebExtension.MessageSender,
+    ): GeckoResult<Any> {
+      if (nativeApp == VIDEO_NATIVE_APP && message is String) {
+        runCatching {
+          val payload = JSONObject(message)
+          val url = payload.optString("url")
+          if (url.startsWith("https://") || url.startsWith("http://")) {
+            synchronized(videoSessions) {
+              videoSessions[sender.session]
+            }?.invoke(url, payload.optString("title"))
+          }
+        }.onFailure { Log.w(PKWEB_TAG, "invalid video detector message", it) }
+      }
+      return GeckoResult.fromValue(true)
+    }
+  }
 
   fun get(context: Context): GeckoRuntime = runtime ?: synchronized(this) {
     runtime ?: GeckoRuntime.create(
@@ -75,7 +101,7 @@ internal object Gecko {
       GeckoRuntimeSettings.Builder()
         .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
         .build(),
-    ).also { created ->
+      ).also { created ->
       // The user chooses extensions from PKTube's own manager, so the engine's
       // permission prompts are answered here rather than by a second dialog.
       created.webExtensionController.promptDelegate = object : WebExtensionController.PromptDelegate {
@@ -101,9 +127,28 @@ internal object Gecko {
           callback: Array<out String>,
         ): GeckoResult<AllowOrDeny> = GeckoResult.deny()
       }
+      created.webExtensionController.ensureBuiltIn(VIDEO_EXTENSION_URI, VIDEO_EXTENSION_ID).accept(
+        { extension ->
+          if (extension == null) {
+            Log.w(PKWEB_TAG, "video detector extension unavailable")
+          } else {
+            extension.setMessageDelegate(videoMessageDelegate, VIDEO_NATIVE_APP)
+            Log.i(PKWEB_TAG, "video detector extension ready")
+          }
+        },
+        { error -> Log.w(PKWEB_TAG, "video detector extension unavailable", error) },
+      )
       runtime = created
       Log.i(PKWEB_TAG, "Gecko runtime ready")
     }
+  }
+
+  fun registerVideoSession(session: GeckoSession, callback: (String, String) -> Unit) {
+    synchronized(videoSessions) { videoSessions[session] = callback }
+  }
+
+  fun unregisterVideoSession(session: GeckoSession) {
+    synchronized(videoSessions) { videoSessions.remove(session) }
   }
 
   suspend fun setPreferredColorScheme(context: Context, scheme: String) = withRuntime(context) {

@@ -52,6 +52,8 @@ export interface SettingsSnapshot {
   pkOptionsV3: boolean
   // PK Vidéocaster: the user's favourite sites, shown on the browser home.
   favoriteSites: FavoriteSite[]
+  // Pages saved from the PK Vidéocaster address bar.
+  webBookmarks: FavoriteSite[]
   // 2026.12.11 reduces the header to History and Watch Later once, turns
   // Picture-in-Picture on, then the user's own toolbar toggles win again.
   pkToolbarV1: boolean
@@ -147,6 +149,11 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     return data
   }
   data.language = normalizeI18nLanguage(data.language)
+  data.webBookmarks = Array.isArray(data.webBookmarks)
+    ? data.webBookmarks.filter(
+        (site) => site && typeof site.name === 'string' && typeof site.url === 'string',
+      )
+    : []
   if (typeof data.forceLandscape !== 'boolean') {
     data.forceLandscape = false
   }
@@ -379,6 +386,11 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
         (site) => site && typeof site.name === 'string' && typeof site.url === 'string',
       )
     : defaultFavoriteSites,
+  webBookmarks: Array.isArray(value?.webBookmarks)
+    ? (value.webBookmarks as FavoriteSite[]).filter(
+        (site) => site && typeof site.name === 'string' && typeof site.url === 'string',
+      )
+    : [],
   toolbarButtonOrder: sanitizeToolbarButtonOrder(value?.toolbarButtonOrder),
   toolbarMenuButtons: sanitizeToolbarMenuButtons(value?.toolbarMenuButtons),
   showMediaNotificationPrevButton:
@@ -433,6 +445,7 @@ export const settings$ = observable<Store>({
   pkToolbarV1: true,
   pkMiniPlayerV1: true,
   favoriteSites: defaultFavoriteSites,
+  webBookmarks: [],
   hideMixPlaylist: false,
   keepHistory: true,
   replaceWatchNavigation: false,

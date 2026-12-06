@@ -1,0 +1,1 @@
+PK Vidéocaster now supports multiple tabs and saved page bookmarks. It can detect HTML5 videos, direct video links and YouTube watch pages, then offer to open them in PKTube.

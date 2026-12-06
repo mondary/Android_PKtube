@@ -63,6 +63,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   private var desktop = false
   private var closed = false
   private var requestCount = 0
+  private var lastDetectedVideoUrl = ""
 
   private fun keyboard(): InputMethodManager? = context.getSystemService(InputMethodManager::class.java)
 
@@ -98,6 +99,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       hasUserGesture: Boolean,
     ) {
       post {
+        if (url != location.orEmpty()) lastDetectedVideoUrl = ""
         url = location.orEmpty()
         publish()
       }
@@ -493,6 +495,19 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     created.promptDelegate = prompts
     created.permissionDelegate = permissions
     created.open(runtime)
+    Gecko.registerVideoSession(created) { detectedUrl, detectedTitle ->
+      post {
+        if (closed || created !== session || detectedUrl == lastDetectedVideoUrl) return@post
+        lastDetectedVideoUrl = detectedUrl
+        onMessage(
+          mapOf(
+            "type" to "video",
+            "url" to detectedUrl,
+            "title" to detectedTitle.ifBlank { "Video" },
+          )
+        )
+      }
+    }
   }
 
   init {
@@ -562,12 +577,14 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   fun close() {
     if (closed) return
     closed = true
+    Gecko.unregisterVideoSession(session)
     browser.releaseSession()
     session.close()
   }
 
   private fun replaceSession() {
     if (closed) return
+    Gecko.unregisterVideoSession(session)
     browser.releaseSession()
     session.close()
     session = openSession()

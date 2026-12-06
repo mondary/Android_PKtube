@@ -58,6 +58,7 @@ const SiteCard = ({ site, index, onRemove }: { site: FavoriteSite; index: number
 export const WebHome = () => {
   const insets = useSafeAreaInsets()
   const favorites = useValue(settings$.favoriteSites)
+  const bookmarks = useValue(settings$.webBookmarks)
   const [address, setAddress] = useState('')
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
@@ -114,6 +115,25 @@ export const WebHome = () => {
               onRemove={() => settings$.favoriteSites.set(favorites.filter((entry) => entry.url !== site.url))}
             />
           ))}
+        </View>
+
+        <NouText className="mx-4 mt-6 text-[11px] uppercase tracking-[0.18em] text-zinc-500">
+          {t('web.bookmarks')}
+        </NouText>
+        <View className="flex-row flex-wrap px-3 pt-2">
+          {bookmarks.map((site, index) => (
+            <SiteCard
+              key={`bookmark-${site.url}`}
+              site={site}
+              index={index + favorites.length}
+              onRemove={() =>
+                settings$.webBookmarks.set(bookmarks.filter((entry) => entry.url !== site.url))
+              }
+            />
+          ))}
+          {bookmarks.length === 0 ? (
+            <NouText className="px-2 py-3 text-sm text-zinc-500">{t('web.noBookmarks')}</NouText>
+          ) : null}
         </View>
 
         <NouText className="mx-4 mt-6 text-[11px] uppercase tracking-[0.18em] text-zinc-500">

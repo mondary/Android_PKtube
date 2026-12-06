@@ -49,6 +49,16 @@ describe('settings', () => {
     expect(getSettingsSnapshot({}).showDislikes).toBe(false)
   })
 
+  it('stores browser bookmarks separately from favourite site shortcuts', () => {
+    expect(getSettingsSnapshot({}).webBookmarks).toEqual([])
+    const saved = { name: 'Example', url: 'https://example.com' }
+    const snapshot = getSettingsSnapshot({ favoriteSites: [], webBookmarks: [saved] })
+    expect(snapshot.favoriteSites).toEqual([])
+    expect(snapshot.webBookmarks).toEqual([saved])
+    expect(normalizeSettings({ webBookmarks: [saved, null] } as unknown as Partial<SettingsSnapshot>)?.webBookmarks)
+      .toEqual([saved])
+  })
+
   it('defaults desktop sidebar autohide setting off in snapshots', () => {
     expect(getSettingsSnapshot({}).autoHideSidebar).toBe(false)
   })
