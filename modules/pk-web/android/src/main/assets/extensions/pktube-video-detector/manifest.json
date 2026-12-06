@@ -1,17 +1,14 @@
 {
   "manifest_version": 2,
   "name": "PKTube video detector",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Detects playable videos in PK Vidéocaster pages.",
   "browser_specific_settings": {
     "gecko": {
       "id": "pktube-video-detector@mondary.com"
     }
   },
-  "permissions": ["nativeMessaging"],
-  "background": {
-    "scripts": ["background.js"]
-  },
+  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"],
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],

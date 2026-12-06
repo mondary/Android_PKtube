@@ -13,6 +13,7 @@ import { toggleStar } from '@/lib/bookmarks'
 import { queue$ } from '@/states/queue'
 import { share } from '@/lib/share'
 import { openWebBrowser } from '@/lib/web'
+import { ServiceSelector } from '@/components/web/ServiceSelector'
 import { showToast } from '@/lib/toast'
 import { MaterialButton, MaterialCommunityButton } from '../button/IconButtons'
 import { library$ } from '@/states/library'
@@ -108,7 +109,6 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   const showPlaybackQualityControl = useValue(settings$.showPlaybackQualityControl)
   const showSleepTimerButtonInHeader = useValue(settings$.showSleepTimerButtonInHeader)
   const showWatchLaterButtonInHeader = useValue(settings$.showWatchLaterButtonInHeader)
-  const showVideocasterButtonInHeader = useValue(settings$.showVideocasterButtonInHeader)
   const showStarButtonInHeader = useValue(settings$.showStarButtonInHeader)
   const showQueueButtonInHeader = useValue(settings$.showQueueButtonInHeader)
   const showScriptsButtonInHeader = useValue(settings$.showScriptsButtonInHeader)
@@ -281,9 +281,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
           onPress: () => updateUrl('https://m.youtube.com/playlist?list=WL'),
         }
       : null,
-    videocaster: isAndroid && showVideocasterButtonInHeader
-      ? { icon: 'public', onPress: () => openWebBrowser() }
-      : null,
+    videocaster: null,
     back: !isWeb && showBackButtonInHeader ? { icon: 'arrow-back', onPress: goBack } : null,
     forward: !isWeb && showForwardButtonInHeader ? { icon: 'arrow-forward', onPress: goForward } : null,
     reload: !isWeb && showReloadButtonInHeader ? { icon: 'refresh', onPress: reloadPage } : null,
@@ -295,7 +293,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
             updateUrl(isYTMusic ? 'https://music.youtube.com/history' : 'https://m.youtube.com/feed/history'),
         }
       : null,
-    'switch-home': showSwitchHomeButtonInHeader
+    'switch-home': !isAndroid && showSwitchHomeButtonInHeader
       ? { icon: isYTMusic ? 'video-library' : 'library-music', onPress: onToggleHome }
       : null,
     'desktop-mode': showMenuButton('desktop-mode')
@@ -458,7 +456,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
       style={[animatedStyle, { backgroundColor: headerBackground }]}
       onLayout={(e) => ui$.headerHeight.set(e.nativeEvent.layout.height)}
       className={clsx(
-        'flex-row justify-between px-2 py-1',
+        isAndroid ? 'flex-col px-2 py-1' : 'flex-row justify-between px-2 py-1',
         isWeb && 'lg:w-14 lg:flex-none lg:flex-col lg:px-1 lg:py-2',
         isWeb &&
           autoHideSidebar &&
@@ -468,6 +466,8 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
           clsx('absolute left-0 right-0 z-10', headerPosition === 'bottom' ? 'bottom-0' : 'top-0'),
       )}
     >
+      {isAndroid ? <ServiceSelector /> : null}
+      <View className={clsx('flex-row justify-between', isWeb && 'lg:flex-col')}>
       <View className={clsx('flex-1 min-w-0', isWeb && 'lg:flex-none lg:w-full')}>
         <ScrollView
           horizontal={leadingHorizontal}
@@ -845,6 +845,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
             },
           ]}
         />
+      </View>
       </View>
     </Root>
   )

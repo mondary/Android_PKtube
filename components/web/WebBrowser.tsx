@@ -12,6 +12,7 @@ import { showToast } from '@/lib/toast'
 import { MaterialButton } from '../button/IconButtons'
 import { WebExtensions } from './WebExtensions'
 import { WebHome } from './WebHome'
+import { ServiceSelector } from './ServiceSelector'
 import { NouText } from '../NouText'
 import { t } from 'i18next'
 
@@ -31,7 +32,7 @@ type BrowserTab = {
   id: string
   url: string
   state: PKWebState
-  detectedVideo?: DetectedVideo
+  detectedVideos?: DetectedVideo[]
 }
 
 export const WebBrowser = () => {
@@ -77,9 +78,10 @@ function WebBrowserPage() {
   ])
   const [activeId, setActiveId] = useState('1')
   const [address, setAddress] = useState(target)
+  const [streamsOpen, setStreamsOpen] = useState(false)
 
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0]
-  const detectedVideo = activeTab?.detectedVideo
+  const detectedVideos = activeTab?.detectedVideos ?? []
   const state = activeTab?.state ?? EMPTY
   const stateRef = useRef(state)
   const tabIds = tabs.map((tab) => tab.id).join(',')
@@ -211,6 +213,9 @@ function WebBrowserPage() {
       style={{ paddingTop: state.fullscreen ? 0 : insets.top }}
     >
       {!state.fullscreen && (
+        <ServiceSelector />
+      )}
+      {!state.fullscreen && (
         <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
           <MaterialButton
             name="arrow-back"
@@ -247,6 +252,14 @@ function WebBrowserPage() {
             onPress={toggleBookmark}
             accessibilityLabel={t(isBookmarked ? 'web.removeBookmark' : 'web.addBookmark')}
           />
+          <MaterialButton
+            name="play-circle-outline"
+            onPress={() => setStreamsOpen(true)}
+            accessibilityLabel={t('web.streamsCount', { count: detectedVideos.length })}
+          />
+          {detectedVideos.length > 0 ? (
+            <NouText className="text-xs font-bold text-indigo-600">{detectedVideos.length}</NouText>
+          ) : null}
           <MaterialButton
             name="extension"
             onPress={() => ui$.webExtensionsOpen.set(true)}
@@ -306,41 +319,33 @@ function WebBrowserPage() {
           <MaterialButton name="add" onPress={addTab} accessibilityLabel={t('web.newTab')} />
         </View>
       )}
-      {detectedVideo && !state.fullscreen ? (
-        <View className="flex-row items-center gap-2 border-b border-indigo-200 bg-indigo-50 px-3 py-2 dark:border-indigo-900 dark:bg-indigo-950">
-          <View className="flex-1">
-            <NouText className="text-[10px] uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-              {t('web.videoDetected')}
-            </NouText>
-            <NouText numberOfLines={1} className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-              {detectedVideo.title}
-            </NouText>
+      <Modal visible={streamsOpen} transparent animationType="slide" onRequestClose={() => setStreamsOpen(false)}>
+        <View className="flex-1 justify-end bg-black/50">
+          <View className="max-h-[70%] rounded-t-3xl bg-white p-4 dark:bg-zinc-900">
+            <View className="flex-row items-center">
+              <NouText className="flex-1 text-lg font-bold">{t('web.streamsCount', { count: detectedVideos.length })}</NouText>
+              <MaterialButton name="close" onPress={() => setStreamsOpen(false)} accessibilityLabel={t('web.close')} />
+            </View>
+            <ScrollView>
+              {detectedVideos.length === 0 ? <NouText className="py-4 text-zinc-500">{t('web.noStreams')}</NouText> : null}
+              {detectedVideos.map((video) => (
+                <Pressable key={video.url} className="border-b border-zinc-200 py-3 dark:border-zinc-800" onPress={() => {
+                  setStreamsOpen(false)
+                  if (/^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i.test(video.url)) {
+                    closeWebBrowser()
+                    updateUrl(video.url)
+                  } else {
+                    void PKWebModule.playVideo(video.url, state.url).catch(() => showToast(t('web.playerError')))
+                  }
+                }}>
+                  <NouText numberOfLines={1} className="font-semibold">{video.title}</NouText>
+                  <NouText numberOfLines={1} className="text-xs text-zinc-500">{video.url}</NouText>
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
-          <Pressable
-            onPress={() => {
-              const videoUrl = detectedVideo.url
-              if (!videoUrl) return
-              closeWebBrowser()
-              updateUrl(videoUrl)
-            }}
-            className="rounded-full bg-indigo-600 px-3 py-2"
-            accessibilityRole="button"
-          >
-            <NouText className="text-xs font-semibold text-white">{t('web.playInPKTube')}</NouText>
-          </Pressable>
-          <Pressable
-            onPress={() =>
-              setTabs((current) =>
-                current.map((tab) => (tab.id === activeId ? { ...tab, detectedVideo: undefined } : tab)),
-              )
-            }
-            hitSlop={8}
-            accessibilityLabel={t('web.dismissVideo')}
-          >
-            <MaterialIcons name="close" size={18} color="#71717a" />
-          </Pressable>
         </View>
-      ) : null}
+      </Modal>
       <View className="flex-1">
         {tabs.map((tab) => (
           <View
@@ -365,7 +370,7 @@ function WebBrowserPage() {
                 setTabs((current) =>
                   current.map((entry) =>
                     entry.id === tab.id
-                      ? { ...entry, url: next.url, state: next, detectedVideo: next.url !== entry.url ? undefined : entry.detectedVideo }
+                      ? { ...entry, url: next.url, state: next, detectedVideos: next.url !== entry.url ? [] : entry.detectedVideos }
                       : entry,
                   ),
                 )
@@ -378,7 +383,9 @@ function WebBrowserPage() {
                   setTabs((current) =>
                     current.map((entry) =>
                       entry.id === tab.id
-                        ? { ...entry, detectedVideo: { url: message.url!, title: message.title || t('web.videoDetected') } }
+                        ? { ...entry, detectedVideos: (entry.detectedVideos ?? []).some((video) => video.url === message.url)
+                          ? entry.detectedVideos
+                          : [...(entry.detectedVideos ?? []), { url: message.url!, title: message.title || t('web.videoDetected') }] }
                         : entry,
                     ),
                   )

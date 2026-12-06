@@ -28,33 +28,30 @@
     }
   }
 
-  let lastSent = ''
+  const sent = new Set()
+  const report = (url) => {
+    if (!nativeUrl(url) || sent.has(url)) return
+    sent.add(url)
+    void browser.runtime.sendNativeMessage('pktube-video-detector', JSON.stringify({
+      type: 'pktube-video', url, title: document.title || '', pageUrl: location.href,
+    })).catch(() => sent.delete(url))
+  }
+  const isMediaUrl = (url) => /\.(mp4|m4v|webm|mov|m3u8|mpd)(?:[?#]|$)/i.test(url)
   const scan = () => {
     const videos = Array.from(document.querySelectorAll('video'))
-    const video = videos.find((item) =>
-      nativeUrl(item.currentSrc || item.src || item.querySelector('source[src]')?.src),
-    )
-    let url = ''
-    let title = document.title || ''
-
-    if (isYouTubeVideoPage() && videos.length > 0) {
-      url = location.href
-    } else if (video) {
-      url = video.currentSrc || video.src || video.querySelector('source[src]')?.src || ''
-      title = video.getAttribute('aria-label') || title
-    } else {
-      const frame = Array.from(document.querySelectorAll('iframe[src]')).find((item) => isYouTube(item.src))
-      const link = frame
-        ? null
-        : Array.from(document.querySelectorAll('a[href]')).find((item) =>
-            /\.(mp4|m4v|webm|mov|m3u8)(?:[?#]|$)/i.test(item.href),
-          )
-      url = frame?.src || link?.href || ''
+    const candidates = []
+    if (isYouTubeVideoPage() && videos.length > 0) candidates.push(location.href)
+    for (const video of videos) {
+      candidates.push(video.currentSrc, video.src)
+      for (const source of video.querySelectorAll('source[src]')) candidates.push(source.src)
     }
-
-    if (!nativeUrl(url) || url === lastSent) return
-    lastSent = url
-    void browser.runtime.sendMessage({ type: 'pktube-video', url, title })
+    for (const link of document.querySelectorAll('a[href]')) {
+      if (isMediaUrl(link.href)) candidates.push(link.href)
+    }
+    for (const resource of performance.getEntriesByType('resource')) {
+      if (isMediaUrl(resource.name)) candidates.push(resource.name)
+    }
+    for (const url of candidates) report(url)
   }
 
   const observer = new MutationObserver(scan)
@@ -66,5 +63,11 @@
   })
   document.addEventListener('loadedmetadata', scan, true)
   document.addEventListener('durationchange', scan, true)
+  try {
+    const resources = new PerformanceObserver((entries) => {
+      for (const entry of entries.getEntries()) if (isMediaUrl(entry.name)) report(entry.name)
+    })
+    resources.observe({ type: 'resource', buffered: true })
+  } catch {}
   scan()
 })()

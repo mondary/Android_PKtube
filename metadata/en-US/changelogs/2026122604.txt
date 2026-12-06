@@ -1,0 +1,1 @@
+Switch between services from the top bar. PK Vidéocaster now lists detected streams and includes an Android video player with playback, speed, brightness, volume and lock controls. Some sites and protected streams may not be supported.

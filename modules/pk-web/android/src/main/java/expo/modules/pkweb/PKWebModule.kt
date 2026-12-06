@@ -16,6 +16,13 @@ class PKWebModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("PKWeb")
 
+    AsyncFunction("playVideo") Coroutine { url: String, referer: String ->
+      onMain {
+        val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
+        PKVideoPlayer.show(activity, url, referer)
+      }
+    }
+
     AsyncFunction("setPreferredColorScheme") Coroutine { scheme: String ->
       Gecko.setPreferredColorScheme(context(), scheme)
     }

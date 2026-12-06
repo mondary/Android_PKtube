@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Pressable, ScrollView, TextInput, View } from 'react-native'
+import { Image, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
@@ -7,6 +7,7 @@ import { ui$, updateUrl } from '@/states/ui'
 import { settings$, type FavoriteSite } from '@/states/settings'
 import { closeWebBrowser, isYouTubeSite, toWebAddress } from '@/lib/web'
 import { NouText } from '../NouText'
+import { ServiceSelector } from './ServiceSelector'
 import { MaterialButton } from '../button/IconButtons'
 import { t } from 'i18next'
 
@@ -28,7 +29,11 @@ const open = (url: string) => {
   ui$.webHomeOpen.set(false)
 }
 
-const SiteCard = ({ site, index, onRemove }: { site: FavoriteSite; index: number; onRemove: () => void }) => (
+const SiteCard = ({ site, index, onRemove }: { site: FavoriteSite; index: number; onRemove: () => void }) => {
+  const [iconFailed, setIconFailed] = useState(false)
+  let icon = ''
+  try { icon = `${new URL(site.url).origin}/favicon.ico` } catch {}
+  return (
   <Pressable
     onPress={() => open(site.url)}
     className="m-1 flex-1 items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-4 active:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:active:bg-zinc-800"
@@ -37,9 +42,13 @@ const SiteCard = ({ site, index, onRemove }: { site: FavoriteSite; index: number
       className="h-12 w-12 items-center justify-center rounded-full"
       style={{ backgroundColor: colors[index % colors.length] + '22' }}
     >
-      <NouText className="text-lg font-bold" style={{ color: colors[index % colors.length] }}>
-        {site.name.slice(0, 1).toUpperCase()}
-      </NouText>
+      {icon && !iconFailed ? (
+        <Image source={{ uri: icon }} onError={() => setIconFailed(true)} style={{ width: 28, height: 28 }} />
+      ) : (
+        <NouText className="text-lg font-bold" style={{ color: colors[index % colors.length] }}>
+          {site.name.slice(0, 1).toUpperCase()}
+        </NouText>
+      )}
     </View>
     <NouText className="text-sm font-medium" numberOfLines={1}>
       {site.name}
@@ -53,7 +62,8 @@ const SiteCard = ({ site, index, onRemove }: { site: FavoriteSite; index: number
       <MaterialIcons name="close" size={15} color="#71717a" />
     </Pressable>
   </Pressable>
-)
+  )
+}
 
 export const WebHome = () => {
   const insets = useSafeAreaInsets()
@@ -78,6 +88,7 @@ export const WebHome = () => {
         <NouText className="flex-1 text-xl font-semibold">PK Vidéocaster</NouText>
         <MaterialButton name="close" onPress={closeWebBrowser} accessibilityLabel={t('web.close')} />
       </View>
+      <ServiceSelector />
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
         <View className="mx-4 mt-2 flex-row items-center gap-2">

@@ -16,7 +16,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Bibliothèque et historique locaux, sans connexion obligatoire.
 - Téléchargement de vidéos et lecteur des flux RSS des chaînes YouTube.
 - Chat en direct, piste audio originale, masquage des Shorts et styles CSS personnalisés.
-- **PK Vidéocaster** : navigateur Firefox avec onglets, signets enregistrés, favoris personnalisables, saisie d’adresse et extensions du store Mozilla (uBlock Origin par défaut). Détecte les vidéos de page et propose de les ouvrir dans PKTube.
+- **PK Vidéocaster** : navigateur Firefox avec onglets, signets, favoris, extensions et liste de flux détectés. Un lecteur Android intégré lit les formats compatibles avec Media3 ; certains sites et flux protégés ne sont pas pris en charge.
 - Android Auto : recherche YouTube et lecture audio. Connectez votre compte YouTube dans PKTube pour accéder à **À regarder plus tard**, à vos playlists et à votre historique YouTube.
 - Diffusion TV : ouvrez **⋮ → Diffuser avec Web Video Caster** sur une vidéo pour transmettre son lien à l’application Android Web Video Caster.
 

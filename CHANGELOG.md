@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.26]
+
+- Ajoute une barre de services et une liste de flux détectés par onglet.
+- Ajoute un lecteur vidéo Android natif avec réglages de lecture.
+
 ## [2026.12.25]
 
 - Ajoute de vrais onglets de navigation : ouverture, sélection, fermeture et conservation des pages ouvertes.
