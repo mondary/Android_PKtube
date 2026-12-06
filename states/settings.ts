@@ -14,13 +14,9 @@ import {
 
 export type FavoriteSite = { name: string; url: string }
 
-export const defaultFavoriteSites: FavoriteSite[] = [
-  { name: 'YouTube', url: 'https://m.youtube.com' },
-  { name: 'YouTube Music', url: 'https://music.youtube.com' },
-  { name: 'X', url: 'https://x.com' },
-  { name: 'Instagram', url: 'https://www.instagram.com' },
-  { name: 'Facebook', url: 'https://www.facebook.com' },
-]
+// Services live in the floating menu; the browser home belongs to the user's
+// own sites, so a fresh install starts with no shortcut at all.
+export const defaultFavoriteSites: FavoriteSite[] = []
 
 export interface SettingsSnapshot {
   language: SupportedI18nLanguage | null
@@ -52,6 +48,8 @@ export interface SettingsSnapshot {
   pkOptionsV3: boolean
   // PK Vidéocaster: the user's favourite sites, shown on the browser home.
   favoriteSites: FavoriteSite[]
+  // 2026.12.30 drops the five service shortcuts the home used to preload.
+  pkHomeSitesV1: boolean
   // Pages saved from the PK Vidéocaster address bar.
   webBookmarks: FavoriteSite[]
   // 2026.12.11 reduces the header to History and Watch Later once, turns
@@ -116,6 +114,11 @@ export interface SettingsSnapshot {
 }
 
 interface Store extends SettingsSnapshot {
+  // Kept out of SettingsSnapshot on purpose: an imported library never reaches
+  // the page scripts, the sync payload or a backup.
+  webFabPosition: { x: number; y: number }
+  webLibrary: FavoriteSite[]
+  webLibrarySource: string
   // Credentials stay on this device; snapshots used by sync/backups omit them.
   proxyUsername: string
   proxyPassword: string
@@ -277,6 +280,29 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     if (isAndroid) data.miniPlayer = true
     data.pkMiniPlayerV1 = true
   }
+  // The five services moved to the floating button; their automatic shortcuts
+  // on the browser home only took the room the user's own sites need.
+  const legacyServices = ['m.youtube.com', 'music.youtube.com', 'x.com', 'www.instagram.com', 'www.facebook.com']
+  if (!(data as { pkHomeSitesV1?: boolean }).pkHomeSitesV1) {
+    const stores = data as unknown as Store
+    stores.pkHomeSitesV1 = true
+    stores.favoriteSites = (data.favoriteSites ?? []).filter((site) => {
+      try {
+        return !legacyServices.includes(new URL(site.url).hostname)
+      } catch {
+        return true
+      }
+    })
+  }
+  const store = data as unknown as Store
+  store.webFabPosition = {
+    x: clampFraction(store.webFabPosition?.x, 1),
+    y: clampFraction(store.webFabPosition?.y, 1),
+  }
+  store.webLibrary = Array.isArray(store.webLibrary)
+    ? store.webLibrary.filter((site) => site && typeof site.name === 'string' && typeof site.url === 'string')
+    : []
+  store.webLibrarySource = typeof store.webLibrarySource === 'string' ? store.webLibrarySource : ''
   // PlayerFrame reads this one straight out of the store and does arithmetic
   // on it, so anything unexpected has to be replaced, not defaulted.
   data.miniPlayerPosition = getMiniPlayerPosition(data)
@@ -331,6 +357,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
     : true,
   cadrageV2: value?.pkOptionsV2 ? (typeof value.cadrageV2 === 'boolean' ? value.cadrageV2 : true) : true,
   pkOptionsV2: true,
+  pkHomeSitesV1: true,
   hideMixPlaylist: Boolean(value?.hideMixPlaylist),
   keepHistory: typeof value?.keepHistory === 'boolean' ? value.keepHistory : true,
   replaceWatchNavigation: Boolean(value?.replaceWatchNavigation),
@@ -444,8 +471,12 @@ export const settings$ = observable<Store>({
   pkOptionsV3: true,
   pkToolbarV1: true,
   pkMiniPlayerV1: true,
+  pkHomeSitesV1: true,
   favoriteSites: defaultFavoriteSites,
   webBookmarks: [],
+  webFabPosition: { x: 1, y: 1 },
+  webLibrary: [],
+  webLibrarySource: '',
   hideMixPlaylist: false,
   keepHistory: true,
   replaceWatchNavigation: false,

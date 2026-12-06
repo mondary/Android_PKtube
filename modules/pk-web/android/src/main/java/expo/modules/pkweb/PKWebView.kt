@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
 import android.util.Base64
@@ -19,9 +20,11 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
 import java.io.ByteArrayOutputStream
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.webkit.MimeTypeMap
+import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -557,17 +560,49 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
         if (closed || created !== session) return@post
         // The page script reports each address once per document; the tab list removes repeats.
         onMessage(
-          mapOf(
-            "type" to type,
-            "url" to detectedUrl,
-            "title" to detectedTitle.ifBlank { "Video" },
-          )
+          when (type) {
+            "scroll" -> mapOf("type" to "scroll", "direction" to detectedUrl)
+            // A site player port: the url field carries its id, not an address.
+            "site-player", "remove-player" -> mapOf("type" to type, "url" to detectedUrl, "title" to detectedTitle)
+            else -> mapOf("type" to "video", "url" to detectedUrl, "title" to detectedTitle.ifBlank { "Video" })
+          }
         )
       }
     }
   }
 
+  // The toolbar follows the finger: a drag up (the page scrolls down) hides it
+  // and a drag down brings it back. The engine still gets every event.
+  private var touchY = 0f
+  private var scrollAt = 0L
+  private var scrollDirection = ""
+
+  private fun followsTouch(event: MotionEvent) {
+    when (event.actionMasked) {
+      MotionEvent.ACTION_DOWN -> touchY = event.y
+      MotionEvent.ACTION_MOVE -> {
+        val delta = event.y - touchY
+        if (abs(delta) < 36f) return
+        val direction = if (delta < 0) "down" else "up"
+        val now = SystemClock.uptimeMillis()
+        if (direction == scrollDirection || now - scrollAt < 160) return
+        scrollDirection = direction
+        scrollAt = now
+        touchY = event.y
+        onMessage(mapOf("type" to "scroll", "direction" to direction))
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        scrollDirection = ""
+        scrollAt = 0
+      }
+    }
+  }
+
   init {
+    browser.setOnTouchListener { _, event ->
+      followsTouch(event)
+      false
+    }
     addView(browser, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     browser.setSession(session)
     session.textInput.setView(browser)
@@ -577,12 +612,12 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     val bitmap = withContext(Dispatchers.Main) { browser.capturePixels().await() }
     return withContext(Dispatchers.Default) {
       try {
-        val width = minOf(bitmap.width, 320)
+        val width = minOf(bitmap.width, 640)
         val height = maxOf(1, (bitmap.height.toLong() * width / bitmap.width).toInt())
         val small = Bitmap.createScaledBitmap(bitmap, width, height, true)
         try {
           val bytes = ByteArrayOutputStream()
-          small.compress(Bitmap.CompressFormat.JPEG, 65, bytes)
+          small.compress(Bitmap.CompressFormat.JPEG, 82, bytes)
           "data:image/jpeg;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
         } finally {
           if (small !== bitmap) small.recycle()

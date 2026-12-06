@@ -68,6 +68,8 @@ interface Store {
   updateModalOpen: boolean
   // PKTube's own web browser: the page to show and whether its screens are open.
   webOpen: boolean
+  // The browser paints the whole window (no inset stripes) while it is open.
+  webImmersive: boolean
   webUrl: string
   webRequest: number
   webExtensionsOpen: boolean
@@ -130,6 +132,7 @@ export const ui$ = observable<Store>({
   toolsModalUrl: '',
   updateModalOpen: false,
   webOpen: false,
+  webImmersive: false,
   webUrl: '',
   webRequest: 0,
   webExtensionsOpen: false,

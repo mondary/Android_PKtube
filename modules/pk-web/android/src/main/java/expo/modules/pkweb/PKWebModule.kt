@@ -1,6 +1,9 @@
 package expo.modules.pkweb
 
 import android.content.Context
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -20,6 +23,22 @@ class PKWebModule : Module() {
       onMain {
         val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
         PKVideoPlayer.show(activity, url, referer)
+      }
+    }
+
+    // A page player in fullscreen gets the whole screen: no status or
+    // navigation bar, a swipe brings them back.
+    AsyncFunction("setFullscreenBars") Coroutine { hidden: Boolean ->
+      onMain {
+        val window = appContext.currentActivity?.window ?: return@onMain
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (hidden) {
+          controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+          controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+          controller.show(WindowInsetsCompat.Type.systemBars())
+        }
       }
     }
 

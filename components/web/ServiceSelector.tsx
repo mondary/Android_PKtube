@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react'
-import { BackHandler, Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { BackHandler, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useValue } from '@legendapp/state/react'
 import Icon from '@react-native-vector-icons/material-design-icons'
 import { t } from 'i18next'
+import { settings$ } from '@/states/settings'
 import { closeWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
 import { NouText } from '../NouText'
+
+const SIZE = 48
+const MARGIN = 14
+const REACH = 144
 
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
@@ -16,45 +22,130 @@ const services = [
   { name: 'Facebook', icon: 'facebook', color: '#215da7', url: 'https://www.facebook.com/' },
 ] as const
 
-export function ServiceSelector() {
-  const [expanded, setExpanded] = useState(false)
+/**
+ * The service switcher. It can be dropped anywhere on the screen: the position
+ * is kept as fractions of the room it can move in, like the mini player, so it
+ * survives a rotation and a restart.
+ */
+export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const insets = useSafeAreaInsets()
+  const { width, height } = useWindowDimensions()
+  const saved = useValue(settings$.webFabPosition)
+  const [expanded, setExpanded] = useState(false)
+  const [drag, setDrag] = useState({ x: 0, y: 0 })
+  // Coordinates are relative to the area the button lives in, which already
+  // sits below the status bar and above the navigation bar.
+  const roomX = Math.max(1, width - SIZE - MARGIN * 2)
+  const roomY = Math.max(1, height - insets.top - insets.bottom - SIZE - MARGIN * 2)
+  const left = MARGIN + saved.x * roomX
+  const top = MARGIN + saved.y * roomY
+  const frame = useRef({ left, top, expanded: false })
+  useEffect(() => {
+    frame.current = { left, top, expanded }
+  })
+
+  const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value))
+  const drop = (dx: number, dy: number) => {
+    const { left: startLeft, top: startTop } = frame.current
+    settings$.webFabPosition.set({
+      x: clamp((startLeft + dx - MARGIN) / roomX, 1),
+      y: clamp((startTop + dy - MARGIN) / roomY, 1),
+    })
+    setDrag({ x: 0, y: 0 })
+  }
+
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_event, gesture) =>
+        !frame.current.expanded && Math.abs(gesture.dx) + Math.abs(gesture.dy) > 8,
+      onPanResponderMove: (_event, gesture) => setDrag({ x: gesture.dx, y: gesture.dy }),
+      onPanResponderRelease: (_event, gesture) => drop(gesture.dx, gesture.dy),
+      onPanResponderTerminate: (_event, gesture) => drop(gesture.dx, gesture.dy),
+      onPanResponderTerminationRequest: () => false,
+    }),
+  ).current
+
+  useEffect(() => {
+    if (hidden) setExpanded(false)
+  }, [hidden])
+
   useEffect(() => {
     if (!expanded) return
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setExpanded(false); return true })
-    return () => sub.remove()
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setExpanded(false)
+      return true
+    })
+    return () => subscription.remove()
   }, [expanded])
 
-  const button = {
-    position: 'absolute' as const, width: 48, height: 48, borderRadius: 24,
-    alignItems: 'center' as const, justifyContent: 'center' as const,
+  if (hidden) return null
+
+  const fabLeft = left + drag.x
+  const fabTop = top + drag.y
+  // The fan opens towards the middle of the screen, whichever corner the
+  // button was dropped in.
+  const dirX = fabLeft + SIZE / 2 < width / 2 ? 1 : -1
+  const dirY = fabTop + SIZE / 2 < height / 2 ? 1 : -1
+  const point = (index: number) => {
+    const angle = (index * Math.PI) / (2 * (services.length - 1))
+    const centreX = fabLeft + SIZE / 2 + dirX * REACH * Math.cos(angle)
+    const centreY = fabTop + SIZE / 2 + dirY * REACH * Math.sin(angle)
+    return {
+      left: Math.min(width - SIZE - MARGIN, Math.max(MARGIN, centreX - SIZE / 2)),
+      top: Math.min(height - insets.top - insets.bottom - SIZE - MARGIN, Math.max(MARGIN, centreY - SIZE / 2)),
+    }
   }
-  // Clear of the page's own bottom bar, which most sites keep at the very edge.
-  const bottom = insets.bottom + 108
-  const right = insets.right + 18
-  return <View style={[StyleSheet.absoluteFill, { zIndex: 12 }]} pointerEvents="box-none">
-    {expanded && <>
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: '#0006' }]}
-        accessibilityLabel={t('web.closeMenu')} onPress={() => setExpanded(false)} />
-      {services.map((service, index) => {
-        const angle = index * Math.PI / (2 * (services.length - 1))
-        return <Pressable key={service.name} accessibilityRole="button" accessibilityLabel={service.name}
-          style={{ ...button, backgroundColor: service.color, bottom: bottom + 168 * Math.sin(angle), right: right + 168 * Math.cos(angle) }}
-          onPress={() => {
-            setExpanded(false)
-            if (service.name === 'YouTube' || service.name === 'Music') {
-              closeWebBrowser()
-              openServiceHome(service.url)
-            } else openWebBrowser(service.url)
-          }}>
-          {service.icon ? <Icon name={service.icon} color="white" size={25} /> : <NouText style={{ color: 'white', fontSize: 24 }}>𝕏</NouText>}
+
+  const button = { position: 'absolute' as const, width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center' as const, justifyContent: 'center' as const }
+
+  return (
+    <View style={[StyleSheet.absoluteFill, { zIndex: 12 }]} pointerEvents="box-none">
+      {expanded && (
+        <>
+          <Pressable
+            style={[StyleSheet.absoluteFill, { backgroundColor: '#0006' }]}
+            accessibilityLabel={t('web.closeServices')}
+            onPress={() => setExpanded(false)}
+          />
+          {services.map((service, index) => (
+            <Pressable
+              key={service.name}
+              accessibilityRole="button"
+              accessibilityLabel={service.name}
+              style={{ ...button, ...point(index), backgroundColor: service.color, elevation: 2 }}
+              onPress={() => {
+                setExpanded(false)
+                if (service.name === 'YouTube' || service.name === 'Music') {
+                  closeWebBrowser()
+                  openServiceHome(service.url)
+                } else {
+                  openWebBrowser(service.url)
+                }
+              }}
+            >
+              {service.icon ? (
+                <Icon name={service.icon} color="white" size={25} />
+              ) : (
+                <NouText style={{ color: 'white', fontSize: 24 }}>𝕏</NouText>
+              )}
+            </Pressable>
+          ))}
+        </>
+      )}
+      <View
+        {...pan.panHandlers}
+        style={{ position: 'absolute', left: fabLeft, top: fabTop, width: SIZE, height: SIZE }}
+      >
+        <Pressable
+          style={{ ...button, left: 0, top: 0, backgroundColor: '#4338a0', elevation: 3 }}
+          accessibilityRole="button"
+          accessibilityLabel={expanded ? t('web.closeMenu') : t('web.services')}
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded(!expanded)}
+        >
+          <Icon name={expanded ? 'close' : 'apps'} size={24} color="white" />
         </Pressable>
-      })}
-    </>}
-    <Pressable style={{ ...button, bottom, right, backgroundColor: '#4338a0', elevation: 3 }}
-      accessibilityRole="button" accessibilityLabel={t('web.services')} accessibilityState={{ expanded }}
-      onPress={() => setExpanded(!expanded)}>
-      <Icon name={expanded ? 'close' : 'apps'} size={24} color="white" />
-    </Pressable>
-  </View>
+      </View>
+    </View>
+  )
 }

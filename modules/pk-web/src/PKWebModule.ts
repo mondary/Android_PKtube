@@ -7,6 +7,9 @@ class PKWebModule {
   playVideo(_url: string, _referer: string): Promise<void> {
     return unavailable('playVideo')
   }
+  setFullscreenBars(_hidden: boolean): Promise<void> {
+    return Promise.resolve()
+  }
   setPreferredColorScheme(_scheme: 'light' | 'dark' | 'system'): Promise<void> {
     return Promise.resolve()
   }

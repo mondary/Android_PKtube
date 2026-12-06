@@ -619,7 +619,21 @@
     "siteUrl": "Address",
     "add": "Add",
     "removeSite": "Remove this site",
-    "store": "Add-on store"
+    "store": "Add-on store",
+    "open": "Open",
+    "makeFavorite": "Add to favorite sites",
+    "noFavorites": "No site yet. Tap + to add one or import a list.",
+    "siteAdded": "Site added",
+    "library": "Library",
+    "libraryRefresh": "Refresh the library",
+    "importLibrary": "Import a library",
+    "libraryPlaceholder": "https://example.com/channels.json",
+    "libraryHint": "A JSON or M3U file address, or its content pasted here. The list stays on this device.",
+    "libraryImported_one": "{{count}} address imported",
+    "libraryImported_other": "{{count}} addresses imported",
+    "libraryError": "Import failed. Check the address and the file format.",
+    "import": "Import",
+    "closeServices": "Close the menu"
   },
   "pageLoadError": {
     "title": "Can't load this page",

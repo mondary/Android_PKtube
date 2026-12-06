@@ -612,7 +612,21 @@
     "siteUrl": "Adresse",
     "add": "Ajouter",
     "removeSite": "Retirer ce site",
-    "store": "Store d'extensions"
+    "store": "Store d'extensions",
+    "open": "Ouvrir",
+    "makeFavorite": "Ajouter aux sites favoris",
+    "noFavorites": "Aucun site pour le moment. Touchez + pour ajouter un site ou importer une liste.",
+    "siteAdded": "Site ajouté",
+    "library": "Bibliothèque",
+    "libraryRefresh": "Actualiser la bibliothèque",
+    "importLibrary": "Importer une bibliothèque",
+    "libraryPlaceholder": "https://exemple.com/chaines.json",
+    "libraryHint": "Une adresse de fichier JSON ou M3U, ou son contenu collé ici. La liste reste sur cet appareil.",
+    "libraryImported_one": "{{count}} adresse importée",
+    "libraryImported_other": "{{count}} adresses importées",
+    "libraryError": "Import impossible. Vérifiez l’adresse et le format du fichier.",
+    "import": "Importer",
+    "closeServices": "Fermer le menu"
   },
   "pageLoadError": {
     "title": "Impossible de charger cette page",

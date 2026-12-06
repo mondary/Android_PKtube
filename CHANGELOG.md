@@ -1,5 +1,14 @@
 # Changelog PKTube
 
+## [2026.12.30]
+
+- Rend le bouton de services déplaçable, mémorise sa position et le masque en plein écran et pendant le lecteur du site.
+- Supprime la bande blanche du plein écran : le navigateur occupe toute la fenêtre et escamote les barres système.
+- Efface la barre d’outils quand la page défile vers le bas et la ramène quand on remonte.
+- Remplace le formulaire permanent de l’accueil par un bouton +, et permet d’importer une bibliothèque JSON ou M3U depuis une adresse ou en la collant, avec actualisation.
+- Réserve l’accueil aux sites de l’utilisateur : les services restent dans le bouton flottant, et un appui long déplace une page enregistrée vers les favoris.
+- Agrandit et améliore les vignettes d’onglets, avec le titre superposé, et corrige la fermeture du panneau des onglets.
+
 ## [2026.12.29]
 
 - Remplace les barres de services par un bouton flottant commun. PK Vidéocaster s’affiche dans la page ; le compteur d’onglets ouvre une grille de vignettes.

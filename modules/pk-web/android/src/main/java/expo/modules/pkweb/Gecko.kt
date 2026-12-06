@@ -125,10 +125,10 @@ internal object Gecko {
       if (nativeApp == VIDEO_NATIVE_APP && message is String) {
         runCatching {
           val payload = JSONObject(message)
+          val callback = synchronized(lock) { sender.session?.let(videoSessions::get) }
           val url = payload.optString("url")
           if (!url.startsWith("https://") && !url.startsWith("http://")) return@runCatching
           // Content scripts always carry their session; only background scripts would not.
-          val callback = synchronized(lock) { sender.session?.let(videoSessions::get) }
           callback?.invoke("video", url, payload.optString("title"))
         }.onFailure { Log.w(PKWEB_TAG, "invalid video detector message", it) }
       }

@@ -16,7 +16,8 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Bibliothèque et historique locaux, sans connexion obligatoire.
 - Téléchargement de vidéos et lecteur des flux RSS des chaînes YouTube.
 - Chat en direct, piste audio originale, masquage des Shorts et styles CSS personnalisés.
-- Le bouton flottant ouvre les six services en pétales. Dans **PK Vidéocaster**, le nombre à côté des extensions ouvre les vignettes des onglets. Les sites favoris et les signets de pages restent distincts.
+- Le bouton flottant ouvre les six services en pétales ; il se déplace par glisser et garde sa position. Dans **PK Vidéocaster**, le nombre à côté des extensions ouvre les vignettes des onglets. Les sites favoris et les signets de pages restent distincts, et un appui long transforme une page enregistrée en site favori.
+- Le bouton **+** de l’accueil saisit une adresse ou importe une bibliothèque JSON/M3U depuis un lien (ou collée), sans l’inscrire dans l’application.
 - Pendant une vidéo, touchez **▶ → Lire avec le lecteur du site** pour conserver la session et les commandes du site, avec vitesse, luminosité vidéo, volume et verrouillage. Le lecteur Android reste disponible pour les flux directs compatibles.
 - Les champs de connexion compatibles utilisent le service d’autoremplissage Android. Si le fournisseur refuse le navigateur intégré, **Extensions → Ouvrir dans le navigateur système** permet de continuer dans une session séparée.
 - Android Auto : recherche YouTube et lecture audio. Connectez votre compte YouTube dans PKTube pour accéder à **À regarder plus tard**, à vos playlists et à votre historique YouTube.

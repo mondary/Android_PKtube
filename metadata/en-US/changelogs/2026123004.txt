@@ -1,0 +1,1 @@
+Move the service button anywhere and it stays put, and it steps aside in fullscreen. The browser now fills the screen without a white strip, and its toolbar slides away while you scroll down. The home page gains a + button, a JSON/M3U library import from a link or pasted text, and long-press shortcuts to turn a saved page into a favorite site. Tab previews are larger and sharper.

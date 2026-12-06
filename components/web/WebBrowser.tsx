@@ -16,6 +16,7 @@ import { ServiceSelector } from './ServiceSelector'
 import { NouText } from '../NouText'
 import { t } from 'i18next'
 import { isAndroid } from '@/lib/utils'
+import { StatusBar } from 'expo-status-bar'
 
 const EMPTY: PKWebState = {
   url: '',
@@ -59,7 +60,6 @@ export const WebBrowser = () => {
 }
 
 function WebBrowserPage({ open }: { open: boolean }) {
-  const home = useValue(ui$.webHomeOpen)
   const request = useValue(ui$.webRequest)
   const target = useValue(ui$.webUrl)
   const extensionsOpen = useValue(ui$.webExtensionsOpen)
@@ -86,14 +86,47 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const [rate, setRate] = useState(1)
   const [volume, setVolume] = useState(1)
   const [dim, setDim] = useState(0)
+  const [chromeHidden, setChromeHidden] = useState(false)
 
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0]
+  // The start page is the tab that has no address yet. Deriving it from the
+  // tab keeps it right whatever a modal does to the shared flags.
+  const home = (activeTab?.url ?? 'about:blank') === 'about:blank'
+  const homeRef = useRef(home)
   const detectedVideos = activeTab?.detectedVideos ?? []
   const players = activeTab?.players ?? []
   const count = detectedVideos.length || players.length
   const state = activeTab?.state ?? EMPTY
   const stateRef = useRef(state)
   const tabIds = tabs.map((tab) => tab.id).join(',')
+
+  // The browser owns the whole window: the layout drops its status and
+  // navigation-bar stripes so a fullscreen video leaves no white strip.
+  useEffect(() => {
+    ui$.webImmersive.set(open)
+    return () => ui$.webImmersive.set(false)
+  }, [open])
+
+  // A fullscreen page player gets the whole screen, system bars included.
+  useEffect(() => {
+    void PKWebModule.setFullscreenBars(open && state.fullscreen).catch(() => undefined)
+  }, [open, state.fullscreen])
+  useEffect(() => () => {
+    void PKWebModule.setFullscreenBars(false).catch(() => undefined)
+  }, [])
+
+  // The tab panel and the stream sheet are separate windows on Android: they
+  // have to be closed here, or closing the browser leaves them on screen.
+  useEffect(() => {
+    if (open) return
+    setTabsOpen(false)
+    setStreamsOpen(false)
+    setSitePlayer('')
+  }, [open])
+
+  useEffect(() => {
+    if (home) setChromeHidden(false)
+  }, [home])
 
   // Save a small in-memory preview while the tab has a drawing surface; a
   // hidden or detached GeckoView cannot always capture pixels on demand.
@@ -161,7 +194,8 @@ function WebBrowserPage({ open }: { open: boolean }) {
       }
       const current = stateRef.current
       if (home) {
-        if (current.url) { ui$.webHomeOpen.set(false); setAddress(current.url) }
+        // The start page has no history of its own: Back leaves the tab.
+        if (tabsRef.current.length > 1) closeTabRef.current(activeIdRef.current)
         else closeWebBrowser()
         return true
       }
@@ -185,8 +219,9 @@ function WebBrowserPage({ open }: { open: boolean }) {
 
   const go = (value: string) => {
     const url = toWebAddress(value)
+    setChromeHidden(false)
     loadedIds.current.add(activeId)
-    setTabs(current => current.map(tab => tab.id === activeId ? { ...tab, service: undefined } : tab))
+    setTabs(current => current.map(tab => tab.id === activeId ? { ...tab, url, service: undefined } : tab))
     ui$.webHomeOpen.set(false)
     setAddress(url)
     editingRef.current = false
@@ -205,9 +240,10 @@ function WebBrowserPage({ open }: { open: boolean }) {
 
   function selectTab(tab: BrowserTab) {
     setTabsOpen(false)
+    setChromeHidden(false)
     ui$.webHomeOpen.set(tab.url === 'about:blank')
     setActiveId(tab.id)
-    setAddress(tab.state.url || tab.url)
+    setAddress(tab.url === 'about:blank' ? '' : tab.state.url || tab.url)
     editingRef.current = false
   }
 
@@ -276,17 +312,22 @@ function WebBrowserPage({ open }: { open: boolean }) {
 
   useEffect(() => {
     stateRef.current = state
+    homeRef.current = home
     tabsRef.current = tabs
     activeIdRef.current = activeId
     closeTabRef.current = closeTab
-  }, [state, tabs, activeId, closeTab])
+  }, [state, tabs, activeId, closeTab, home])
 
   return (
     <View
       className="flex-1 bg-white dark:bg-zinc-950"
-      style={{ paddingTop: state.fullscreen ? 0 : insets.top }}
+      style={{
+        paddingTop: state.fullscreen ? 0 : insets.top,
+        paddingBottom: state.fullscreen ? 0 : insets.bottom,
+      }}
     >
-      {!state.fullscreen && !sitePlayer && (
+      <StatusBar hidden={open && state.fullscreen} />
+      {!state.fullscreen && !sitePlayer && !chromeHidden && (
         <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
           <MaterialButton
             name="arrow-back"
@@ -363,13 +404,15 @@ function WebBrowserPage({ open }: { open: boolean }) {
                 <View className={`overflow-hidden rounded-xl border ${tab.id === activeId ? 'border-indigo-500' : 'border-zinc-400'}`}>
                   <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab.id === activeId }}
                     accessibilityLabel={label} onPress={() => selectTab(tab)}>
-                    <View className="h-32 items-center justify-center bg-zinc-100 dark:bg-zinc-800">
+                    <View style={{ aspectRatio: 16 / 10 }} className="items-center justify-center bg-zinc-100 dark:bg-zinc-800">
                       {previews[tab.id] ? <Image resizeMode="cover" style={StyleSheet.absoluteFill}
                         source={{ uri: previews[tab.id] }} /> : <MaterialIcons name="web" color="#777" size={30} />}
+                      <View className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1">
+                        <NouText numberOfLines={1} className="text-[11px] text-white">{label}</NouText>
+                      </View>
                     </View>
-                    <NouText numberOfLines={1} className="p-3 text-sm">{label}</NouText>
                   </Pressable>
-                  <MaterialButton style={{ position: 'absolute', top: 0, right: 0, backgroundColor: '#222', borderRadius: 22 }}
+                  <MaterialButton style={{ position: 'absolute', top: 2, right: 2, backgroundColor: 'rgba(0,0,0,0.62)', borderRadius: 18 }}
                     color="white" name="close" onPress={() => closeTab(tab.id)} accessibilityLabel={t('web.closeTab', { title: label })} />
                 </View>
               </View>
@@ -379,7 +422,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
       </Modal>
       <Modal visible={streamsOpen} transparent animationType="slide" onRequestClose={() => setStreamsOpen(false)}>
         <View className="flex-1 justify-end bg-black/50">
-          <View className="max-h-[70%] rounded-t-3xl bg-white p-4 dark:bg-zinc-900">
+          <View className="max-h-[70%] rounded-t-3xl bg-white p-4 dark:bg-zinc-900" style={{ paddingBottom: insets.bottom + 12 }}>
             <View className="flex-row items-center">
                <NouText className="flex-1 text-lg font-bold">{t('web.streamsCount', { count })}</NouText>
               <MaterialButton name="close" onPress={() => setStreamsOpen(false)} accessibilityLabel={t('web.close')} />
@@ -451,10 +494,15 @@ function WebBrowserPage({ open }: { open: boolean }) {
                       : entry,
                   ),
                 )
-                 if (tab.id === activeIdRef.current && !editingRef.current && !ui$.webHomeOpen.peek()) setAddress(next.url)
+                 if (tab.id === activeIdRef.current && !editingRef.current && !homeRef.current) setAddress(next.url)
+                 if (tab.id === activeIdRef.current && next.loading) setChromeHidden(false)
               }}
               onMessage={(event) => {
                 const message = event.nativeEvent
+                if (message.type === 'scroll' && message.direction) {
+                  if (tab.id === activeIdRef.current && !homeRef.current) setChromeHidden(message.direction === 'down')
+                  return
+                }
                 if ((message.type === 'site-player' || message.type === 'remove-player') && message.url) {
                   const player = { url: message.url, title: message.title || t('web.sitePlayer') }
                   setTabs(current => current.map(entry => {
@@ -494,14 +542,14 @@ function WebBrowserPage({ open }: { open: boolean }) {
           </View>
         ))}
       </View>
-      {open && !sitePlayer && !state.fullscreen && !extensionsOpen && <ServiceSelector />}
+      {open && <ServiceSelector hidden={!!sitePlayer || state.fullscreen || extensionsOpen} />}
       {state.fullscreen && !sitePlayer && players.length > 0 &&
         <MaterialButton style={{ position: 'absolute', top: insets.top, right: 8, backgroundColor: '#27272a', borderRadius: 22 }}
           name="tune" color="white" accessibilityLabel={t('web.sitePlayer')} onPress={() => setStreamsOpen(true)} />}
       {!!sitePlayer && <>
         <View pointerEvents={locked ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${dim})` }]}
           onStartShouldSetResponder={() => locked} />
-        <View style={{ position: 'absolute', right: 8, top: insets.top + 6, backgroundColor: '#27272a', borderRadius: 16 }}
+        <View style={{ position: 'absolute', right: 8, top: state.fullscreen ? 8 : insets.top + 6, backgroundColor: '#27272a', borderRadius: 16 }}
           className="flex-row items-center">
           {!locked && <>
             <Pressable accessibilityRole="button" accessibilityLabel={t('web.speed')} className="h-11 min-w-11 items-center justify-center"
@@ -513,7 +561,12 @@ function WebBrowserPage({ open }: { open: boolean }) {
               onPress={() => setDim(value => value >= 0.6 ? 0 : value + 0.2)} />
             <MaterialButton name={volume === 0 ? 'volume-off' : 'volume-up'} color="white" accessibilityLabel={t('web.volume')}
               onPress={() => { const next = volume > 0 ? volume - 0.25 : 1; setVolume(next); void control(sitePlayer, 'volume', next) }} />
-            <MaterialButton name="close" color="white" accessibilityLabel={t('web.closeMenu')} onPress={() => setSitePlayer('')} />
+            <MaterialButton name="close" color="white" accessibilityLabel={t('web.closeMenu')} onPress={() => {
+              // Leaving the site player from a fullscreen page would otherwise
+              // strand the user with the page's own hidden controls.
+              if (state.fullscreen) void refs.current[activeId]?.exitFullscreen()
+              setSitePlayer('')
+            }} />
           </>}
           <MaterialButton name={locked ? 'lock' : 'lock-open'} color="white" accessibilityLabel={t(locked ? 'web.unlock' : 'web.lock')}
             onPress={() => setLocked(!locked)} />

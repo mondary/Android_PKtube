@@ -4,6 +4,7 @@ import type { ExtensionUpdate, InstalledExtension } from './PKWeb.types'
 
 declare class PKWebModule {
   playVideo(url: string, referer: string): Promise<void>
+  setFullscreenBars(hidden: boolean): Promise<void>
   setPreferredColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>
   listExtensions(): Promise<InstalledExtension[]>
   ensureExtension(url: string, id: string): Promise<boolean>

@@ -61,24 +61,25 @@ function RootLayoutContent() {
   const pageIsDark = pageTheme === 'dark' || (pageTheme === 'system' && isDark)
   const pageBackground = pageIsDark ? '#0f0f0f' : '#f9f9f9'
   const pictureInPicture = useValue(ui$.pictureInPicture)
+  const immersive = useValue(ui$.webImmersive)
 
   return (
     <View
       style={{
         flex: 1,
         backgroundColor: pageBackground,
-        paddingLeft: pictureInPicture ? 0 : insets.left,
-        paddingRight: pictureInPicture ? 0 : insets.right,
+        paddingLeft: pictureInPicture || immersive ? 0 : insets.left,
+        paddingRight: pictureInPicture || immersive ? 0 : insets.right,
       }}
     >
       <StatusBar style={pageIsDark ? 'light' : 'dark'} />
       {nIf(
-        !pictureInPicture,
+        !pictureInPicture && !immersive,
         <View style={{ backgroundColor: pageBackground, height: insets.top, zIndex: 10 }} />,
       )}
       <Slot />
       {nIf(
-        !pictureInPicture,
+        !pictureInPicture && !immersive,
         <View style={{ backgroundColor: pageBackground, height: insets.bottom }} />,
       )}
     </View>
