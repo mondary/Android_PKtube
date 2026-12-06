@@ -3,6 +3,8 @@ package expo.modules.pkweb
 import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
+import android.app.Dialog
+import android.graphics.Bitmap
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,6 +13,14 @@ import android.os.Build
 import android.os.Environment
 import android.text.InputType
 import android.util.Log
+import android.util.Base64
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.TextView
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.webkit.MimeTypeMap
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -51,7 +61,14 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   }
 
   private val runtime = Gecko.get(context.applicationContext)
-  private val browser = Engine(context)
+  private val browser = Engine(activity() ?: context).apply {
+    id = View.generateViewId()
+    setAutofillEnabled(true)
+    importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+    // A TextureView composes with the RN overlays and hidden tabs.
+    setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
+  }
+  private var popup: Dialog? = null
 
   private var url = ""
   private var title = ""
@@ -135,9 +152,51 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       return GeckoResult.deny()
     }
 
-    // PKTube shows one page at a time: new windows load in it.
-    override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? =
-      GeckoResult.fromValue(session)
+    // Gecko opens this session and associates window.opener itself. Returning the
+    // already-open parent here throws on sign-in flows using window.open().
+    override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+      val current = activity()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return null
+      if (closed || popup != null) return null
+      val child = GeckoSession(settings())
+      val dialog = Dialog(current)
+      val origin = TextView(current).apply { text = Uri.parse(uri).host.orEmpty() }
+      val childView = GeckoView(current).apply {
+        setAutofillEnabled(true)
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+        setSession(child)
+      }
+      child.navigationDelegate = object : GeckoSession.NavigationDelegate {
+        override fun onLocationChange(session: GeckoSession, location: String?,
+          permissions: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
+          origin.text = location?.let(Uri::parse)?.let { "${it.scheme}://${it.authority.orEmpty().substringAfterLast('@')}" }.orEmpty()
+        }
+      }
+      child.contentDelegate = object : GeckoSession.ContentDelegate {
+        override fun onCloseRequest(session: GeckoSession) = dialog.dismiss()
+        override fun onCrash(session: GeckoSession) = dialog.dismiss()
+      }
+      val header = LinearLayout(current).apply {
+        addView(origin, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(Button(current).apply {
+          setText(android.R.string.cancel)
+          setOnClickListener { dialog.dismiss() }
+        })
+      }
+      dialog.setContentView(LinearLayout(current).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(header)
+        addView(childView, LinearLayout.LayoutParams(-1, 0, 1f))
+      })
+      dialog.setOnDismissListener {
+        childView.releaseSession()
+        if (child.isOpen) child.close()
+        popup = null
+      }
+      popup = dialog
+      dialog.show()
+      dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+      return GeckoResult.fromValue(child)
+    }
   }
 
   private val progressDelegate = object : GeckoSession.ProgressDelegate {
@@ -149,7 +208,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     }
 
     override fun onPageStop(session: GeckoSession, success: Boolean) {
-      Log.i(PKWEB_TAG, "page finished: $url")
       post {
         loading = false
         publish()
@@ -374,11 +432,12 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       return answer
     }
 
-    // Pop-ups that the page opened on its own are refused, as in every browser.
+    // Sign-in flows (Google, Meta) open their form in a pop-up. It is shown as
+    // its own window by onNewSession; ad and script pop-ups are blocked by uBlock.
     override fun onPopupPrompt(
       session: GeckoSession,
       prompt: GeckoSession.PromptDelegate.PopupPrompt,
-    ): GeckoResult<PromptResponse> = GeckoResult.fromValue(prompt.confirm(AllowOrDeny.DENY))
+    ): GeckoResult<PromptResponse> = GeckoResult.fromValue(prompt.confirm(AllowOrDeny.ALLOW))
   }
 
   private val permissions = object : GeckoSession.PermissionDelegate {
@@ -493,13 +552,13 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     created.promptDelegate = prompts
     created.permissionDelegate = permissions
     created.open(runtime)
-    Gecko.registerVideoSession(created) { detectedUrl, detectedTitle ->
+    Gecko.registerVideoSession(created) { type, detectedUrl, detectedTitle ->
       post {
         if (closed || created !== session) return@post
         // The page script reports each address once per document; the tab list removes repeats.
         onMessage(
           mapOf(
-            "type" to "video",
+            "type" to type,
             "url" to detectedUrl,
             "title" to detectedTitle.ifBlank { "Video" },
           )
@@ -513,6 +572,29 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     browser.setSession(session)
     session.textInput.setView(browser)
   }
+
+  suspend fun thumbnail(): String {
+    val bitmap = withContext(Dispatchers.Main) { browser.capturePixels().await() }
+    return withContext(Dispatchers.Default) {
+      try {
+        val width = minOf(bitmap.width, 320)
+        val height = maxOf(1, (bitmap.height.toLong() * width / bitmap.width).toInt())
+        val small = Bitmap.createScaledBitmap(bitmap, width, height, true)
+        try {
+          val bytes = ByteArrayOutputStream()
+          small.compress(Bitmap.CompressFormat.JPEG, 65, bytes)
+          "data:image/jpeg;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+        } finally {
+          if (small !== bitmap) small.recycle()
+        }
+      } finally {
+        bitmap.recycle()
+      }
+    }
+  }
+
+  fun controlVideo(id: String, action: String, value: Double) =
+    Gecko.controlVideo(session, id, action, value)
 
   private fun publish() {
     if (closed) return
@@ -575,6 +657,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   fun close() {
     if (closed) return
     closed = true
+    popup?.dismiss()
     Gecko.unregisterVideoSession(session)
     browser.releaseSession()
     session.close()

@@ -38,9 +38,9 @@
   const MAX_STREAMS = 40
 
   const sent = new Set()
-  const report = (url) => {
+  const report = (url, explicit = false) => {
     if (!nativeUrl(url) || sent.has(url) || sent.size >= MAX_STREAMS) return
-    if (!STREAM_URL.test(url) || SEGMENT_URL.test(url)) return
+    if ((!explicit && !STREAM_URL.test(url)) || SEGMENT_URL.test(url)) return
     sent.add(url)
     try {
       const pending = browser.runtime.sendNativeMessage(NATIVE_APP, JSON.stringify({
@@ -53,16 +53,47 @@
     }
   }
 
+  // Each port belongs to one element, including videos backed by a blob or
+  // MediaSource. Playback stays in its original frame and login session.
+  const players = new Map()
+  const attach = (video) => {
+    if (players.has(video) || players.size >= MAX_STREAMS || !(video.currentSrc || video.src || video.srcObject)) return
+    try {
+      const port = browser.runtime.connectNative(NATIVE_APP)
+      players.set(video, port)
+      port.onDisconnect.addListener(() => players.delete(video))
+      port.onMessage.addListener(({ action, value }) => {
+        if (action === 'open') {
+          video.scrollIntoView({ block: 'center' })
+          if (video.paused) video.play().catch(() => {})
+        }
+        if (action === 'pause') video.pause()
+        if (action === 'speed') video.playbackRate = value
+        if (action === 'volume') {
+          video.muted = value === 0
+          video.volume = value
+        }
+      })
+      port.postMessage(video.getAttribute('aria-label') || video.title || document.title || location.hostname)
+    } catch { /* The next scan retries when the native delegate is ready. */ }
+  }
   const scan = () => {
+    for (const [video, port] of players) {
+      if (!video.isConnected) {
+        players.delete(video)
+        port.disconnect()
+      }
+    }
     const videos = Array.from(document.querySelectorAll('video'))
-    if (isYouTubeVideoPage() && videos.length > 0) report(location.href)
+    if (isYouTubeVideoPage() && videos.length > 0) report(location.href, true)
     for (const video of videos) {
-      report(video.currentSrc)
-      report(video.src)
-      for (const source of video.querySelectorAll('source[src]')) report(source.src)
+      attach(video)
+      report(video.currentSrc, true)
+      report(video.src, true)
+      for (const source of video.querySelectorAll('source[src]')) report(source.src, true)
     }
     for (const frame of document.querySelectorAll('iframe[src]')) {
-      if (isYouTube(frame.src)) report(frame.src)
+      if (isYouTube(frame.src) && /\/embed\/[^/?#]+/.test(frame.src)) report(frame.src, true)
     }
     for (const link of document.querySelectorAll('a[href]')) report(link.href)
     for (const resource of performance.getEntriesByType('resource')) report(resource.name)
@@ -86,6 +117,7 @@
     attributeFilter: ['src', 'href'],
   })
   document.addEventListener('loadedmetadata', schedule, true)
+  document.addEventListener('playing', schedule, true)
   document.addEventListener('durationchange', schedule, true)
   try {
     new PerformanceObserver((list) => {

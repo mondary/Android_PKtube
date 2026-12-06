@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { BackHandler, Modal, Pressable, ScrollView, TextInput, View, useColorScheme } from 'react-native'
+import { BackHandler, Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme } from 'react-native'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
@@ -15,6 +15,7 @@ import { WebHome } from './WebHome'
 import { ServiceSelector } from './ServiceSelector'
 import { NouText } from '../NouText'
 import { t } from 'i18next'
+import { isAndroid } from '@/lib/utils'
 
 const EMPTY: PKWebState = {
   url: '',
@@ -33,6 +34,8 @@ type BrowserTab = {
   url: string
   state: PKWebState
   detectedVideos?: DetectedVideo[]
+  players?: DetectedVideo[]
+  service?: string
 }
 
 /** Short technical label shown before each stream, e.g. HLS, DASH, MP4. */
@@ -40,41 +43,30 @@ const streamKind = (url: string) => {
   const path = url.split(/[?#]/)[0].toLowerCase()
   if (path.endsWith('.m3u8')) return 'HLS'
   if (path.endsWith('.mpd')) return 'DASH'
-  return path.slice(path.lastIndexOf('.') + 1).toUpperCase()
+  return path.match(/\.([a-z0-9]{2,5})$/)?.[1].toUpperCase() ?? 'URL'
 }
 
 export const WebBrowser = () => {
   const open = useValue(ui$.webOpen)
-  const home = useValue(ui$.webHomeOpen)
-  if (!open) return null
-  return (
-    <Modal visible animationType="slide" onRequestClose={closeWebBrowser} statusBarTranslucent>
-      <View className="flex-1">
-        <View
-          className="flex-1"
-          pointerEvents={home ? 'none' : 'auto'}
-          style={{ opacity: home ? 0 : 1 }}
-        >
-          <WebBrowserPage />
-        </View>
-        {home ? (
-          <View className="absolute inset-0">
-            <WebHome />
-          </View>
-        ) : null}
-      </View>
-    </Modal>
-  )
+  const visited = useValue(ui$.webRequest) > 0
+  if (!isAndroid) return null
+  return <>
+    {(visited || open) && <View style={[StyleSheet.absoluteFill, { display: open ? 'flex' : 'none', zIndex: 11 }]}>
+      <WebBrowserPage open={open} />
+    </View>}
+    {!open && <ServiceSelector />}
+  </>
 }
 
-function WebBrowserPage() {
+function WebBrowserPage({ open }: { open: boolean }) {
+  const home = useValue(ui$.webHomeOpen)
+  const request = useValue(ui$.webRequest)
   const target = useValue(ui$.webUrl)
   const extensionsOpen = useValue(ui$.webExtensionsOpen)
   const bookmarks = useValue(settings$.webBookmarks)
   const insets = useSafeAreaInsets()
   const scheme = useColorScheme()
   const nextId = useRef(2)
-  const initialTarget = useRef(target)
   const activeIdRef = useRef('1')
   const editingRef = useRef(false)
   const loadedIds = useRef(new Set<string>())
@@ -82,17 +74,39 @@ function WebBrowserPage() {
   const tabsRef = useRef<BrowserTab[]>([])
   const closeTabRef = useRef<(id: string) => void>(() => undefined)
   const [tabs, setTabs] = useState<BrowserTab[]>([
-    { id: '1', url: target || 'about:blank', state: EMPTY },
+    { id: '1', url: 'about:blank', state: EMPTY },
   ])
   const [activeId, setActiveId] = useState('1')
   const [address, setAddress] = useState(target)
   const [streamsOpen, setStreamsOpen] = useState(false)
+  const [tabsOpen, setTabsOpen] = useState(false)
+  const [previews, setPreviews] = useState<Record<string, string>>({})
+  const [sitePlayer, setSitePlayer] = useState('')
+  const [locked, setLocked] = useState(false)
+  const [rate, setRate] = useState(1)
+  const [volume, setVolume] = useState(1)
+  const [dim, setDim] = useState(0)
 
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0]
   const detectedVideos = activeTab?.detectedVideos ?? []
+  const players = activeTab?.players ?? []
+  const count = detectedVideos.length || players.length
   const state = activeTab?.state ?? EMPTY
   const stateRef = useRef(state)
   const tabIds = tabs.map((tab) => tab.id).join(',')
+
+  // Save a small in-memory preview while the tab has a drawing surface; a
+  // hidden or detached GeckoView cannot always capture pixels on demand.
+  useEffect(() => {
+    if (!open || home || state.loading || !state.url) return
+    let active = true
+    const timer = setTimeout(() => {
+      void refs.current[activeId]?.thumbnail().then(image => {
+        if (active) setPreviews(current => ({ ...current, [activeId]: image }))
+      }).catch(() => {})
+    }, 500)
+    return () => { active = false; clearTimeout(timer) }
+  }, [activeId, open, home, state.loading, state.url])
 
   useEffect(() => {
     void ensureAdBlocker()
@@ -110,26 +124,47 @@ function WebBrowserPage() {
       loadedIds.current.add(tab.id)
       retryNativeViewCall(
         () => refs.current[tab.id]?.loadUrl(tab.url),
-        () => !tabs.some((current) => current.id === tab.id),
+        () => !refs.current[tab.id],
       )
     }
   }, [tabs, tabIds])
 
   useEffect(() => {
-    if (!target || target === initialTarget.current) return
-    initialTarget.current = target
-    const id = activeIdRef.current
-    void refs.current[id]?.loadUrl(target)
-  }, [target])
+    if (!open) return
+    setSitePlayer('')
+    setTabsOpen(false)
+    // One tab per service: asking for one that is already open returns to it.
+    const key = target || 'about:blank'
+    const currentTabs = tabsRef.current
+    const existing = currentTabs.find(tab => (tab.service ?? tab.url) === key)
+    if (existing) { selectTab(existing); return }
+    const current = currentTabs.find(tab => tab.id === activeIdRef.current)
+    if (current && current.url !== 'about:blank') {
+      const id = String(nextId.current++)
+      setTabs(tabs => [...tabs, { id, url: key, service: key, state: EMPTY }])
+      setActiveId(id)
+    } else {
+      setTabs(tabs => tabs.map(tab => tab.id === activeIdRef.current ? { ...tab, url: key, service: key } : tab))
+    }
+    ui$.webHomeOpen.set(key === 'about:blank')
+    setAddress(key === 'about:blank' ? '' : key)
+  }, [request, open, target])
 
   // Back goes up the active tab's history; at its start it closes that tab.
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!open) return false
+      if (sitePlayer) { setSitePlayer(''); return true }
       if (ui$.webExtensionsOpen.get()) {
         ui$.webExtensionsOpen.set(false)
         return true
       }
       const current = stateRef.current
+      if (home) {
+        if (current.url) { ui$.webHomeOpen.set(false); setAddress(current.url) }
+        else closeWebBrowser()
+        return true
+      }
       if (current.fullscreen) {
         void refs.current[activeIdRef.current]?.exitFullscreen()
         return true
@@ -146,16 +181,21 @@ function WebBrowserPage() {
       return true
     })
     return () => subscription.remove()
-  }, [])
+  }, [open, home, sitePlayer])
 
   const go = (value: string) => {
     const url = toWebAddress(value)
+    loadedIds.current.add(activeId)
+    setTabs(current => current.map(tab => tab.id === activeId ? { ...tab, service: undefined } : tab))
+    ui$.webHomeOpen.set(false)
     setAddress(url)
     editingRef.current = false
     void refs.current[activeId]?.loadUrl(url)
   }
 
   const addTab = () => {
+    setTabsOpen(false)
+    ui$.webHomeOpen.set(false)
     const id = String(nextId.current++)
     setTabs((current) => [...current, { id, url: WEB_HOME, state: EMPTY }])
     setActiveId(id)
@@ -163,7 +203,9 @@ function WebBrowserPage() {
     editingRef.current = false
   }
 
-  const selectTab = (tab: BrowserTab) => {
+  function selectTab(tab: BrowserTab) {
+    setTabsOpen(false)
+    ui$.webHomeOpen.set(tab.url === 'about:blank')
     setActiveId(tab.id)
     setAddress(tab.state.url || tab.url)
     editingRef.current = false
@@ -175,6 +217,7 @@ function WebBrowserPage() {
     if (index < 0) return
     refs.current[id] = null
     loadedIds.current.delete(id)
+    setPreviews(current => { const next = { ...current }; delete next[id]; return next })
     if (current.length === 1) {
       const replacement = { id: String(nextId.current++), url: WEB_HOME, state: EMPTY }
       setTabs([replacement])
@@ -208,6 +251,29 @@ function WebBrowserPage() {
 
   const isBookmarked = Boolean(state.url && bookmarks.some((bookmark) => bookmark.url === state.url))
 
+  const showTabs = async () => {
+    setTabsOpen(true)
+    const id = activeId
+    if (home || !state.url) return
+    try {
+      const image = await refs.current[id]?.thumbnail()
+      if (image && refs.current[id]) setPreviews(current => ({ ...current, [id]: image }))
+    } catch { /* A not-yet-painted page still has its title in the overview. */ }
+  }
+
+  const control = (id: string, action: string, value = 0) =>
+    refs.current[activeId]?.controlVideo(id, action, value).catch(() => false)
+
+  const openPlayer = async (id: string) => {
+    if (!await control(id, 'open')) { showToast(t('web.playerError')); return }
+    setLocked(false)
+    setDim(0)
+    setRate(1)
+    setVolume(1)
+    setSitePlayer(id)
+    setStreamsOpen(false)
+  }
+
   useEffect(() => {
     stateRef.current = state
     tabsRef.current = tabs
@@ -220,20 +286,21 @@ function WebBrowserPage() {
       className="flex-1 bg-white dark:bg-zinc-950"
       style={{ paddingTop: state.fullscreen ? 0 : insets.top }}
     >
-      {!state.fullscreen && (
-        <ServiceSelector />
-      )}
-      {!state.fullscreen && (
+      {!state.fullscreen && !sitePlayer && (
         <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
           <MaterialButton
             name="arrow-back"
-            disabled={!state.canGoBack}
-            onPress={() => void refs.current[activeId]?.goBack()}
+            onPress={() => {
+              if (!home && state.canGoBack) void refs.current[activeId]?.goBack()
+              else closeWebBrowser()
+            }}
             accessibilityLabel={t('web.back')}
           />
           <TextInput
             className="h-10 flex-1 rounded-full bg-zinc-100 px-3 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100"
             value={address}
+            placeholder={t('web.address')}
+            placeholderTextColor="#71717a"
             onChangeText={setAddress}
             onFocus={() => {
               editingRef.current = true
@@ -251,92 +318,81 @@ function WebBrowserPage() {
           />
           <MaterialButton
             name={state.loading ? 'close' : 'refresh'}
+            disabled={home}
             onPress={() => void (state.loading ? refs.current[activeId]?.stop() : refs.current[activeId]?.reload())}
             accessibilityLabel={state.loading ? t('web.stop') : t('web.reload')}
           />
           <MaterialButton
             name={isBookmarked ? 'bookmark' : 'bookmark-border'}
-            disabled={!/^https?:\/\//i.test(state.url)}
+            disabled={home || !/^https?:\/\//i.test(state.url)}
             onPress={toggleBookmark}
             accessibilityLabel={t(isBookmarked ? 'web.removeBookmark' : 'web.addBookmark')}
           />
           <MaterialButton
             name="play-circle-outline"
+            disabled={home}
             onPress={() => setStreamsOpen(true)}
-            accessibilityLabel={t('web.streamsCount', { count: detectedVideos.length })}
+            accessibilityLabel={t('web.streamsCount', { count: home ? 0 : count })}
           />
-          {detectedVideos.length > 0 ? (
-            <NouText className="text-xs font-bold text-indigo-600">{detectedVideos.length}</NouText>
+          {!home && count > 0 ? (
+            <NouText className="text-xs font-bold text-indigo-600">{count}</NouText>
           ) : null}
           <MaterialButton
             name="extension"
             onPress={() => ui$.webExtensionsOpen.set(true)}
             accessibilityLabel={t('web.extensions')}
           />
-          <MaterialButton name="close" onPress={closeWebBrowser} accessibilityLabel={t('web.close')} />
+          <Pressable onPress={showTabs} accessibilityRole="button" accessibilityLabel={t('web.openTabs', { count: tabs.length })}
+            className="h-11 w-11 items-center justify-center">
+            <NouText className="min-w-6 rounded-md border border-zinc-500 text-center text-sm font-bold">{tabs.length}</NouText>
+          </Pressable>
         </View>
       )}
-      {!state.fullscreen && (
-        <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
-          <Pressable
-            onPress={() => ui$.webHomeOpen.set(true)}
-            className="h-10 w-12 items-center justify-center"
-            accessibilityRole="button"
-            accessibilityLabel="PK Vidéocaster"
-          >
-            <NouText className="text-sm font-bold text-indigo-600 dark:text-indigo-300">PK</NouText>
-          </Pressable>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-1">
-            {tabs.map((tab, index) => {
-              const selected = tab.id === activeId
-              let host = ''
-              try {
-                host = new URL(tab.url).hostname
-              } catch {}
-              const label = tab.state.title || host || t('web.newTab')
-              return (
-                <View
-                  key={tab.id}
-                  className={`m-1 max-w-48 flex-row items-center rounded-full ${
-                    selected ? 'bg-indigo-100 dark:bg-indigo-950' : 'bg-zinc-100 dark:bg-zinc-900'
-                  }`}
-                >
-                  <Pressable
-                    onPress={() => selectTab(tab)}
-                    className="max-w-40 px-3 py-2"
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={label}
-                  >
-                    <NouText numberOfLines={1} className="text-xs text-zinc-800 dark:text-zinc-100">
-                      {index + 1}. {label}
-                    </NouText>
+      <Modal visible={tabsOpen} onRequestClose={() => setTabsOpen(false)}>
+        <View className="flex-1 bg-white dark:bg-zinc-950" style={{ paddingTop: insets.top }}>
+          <View className="flex-row items-center px-2">
+            <MaterialButton name="arrow-back" accessibilityLabel={t('web.back')} onPress={() => setTabsOpen(false)} />
+            <NouText className="flex-1 text-lg font-bold">{t('web.openTabs', { count: tabs.length })}</NouText>
+            <MaterialButton name="add" onPress={addTab} accessibilityLabel={t('web.newTab')} />
+            <MaterialButton name="close" onPress={closeWebBrowser} accessibilityLabel={t('web.close')} />
+          </View>
+          <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', padding: 6 }}>
+            {tabs.map(tab => {
+              const label = tab.state.title || (tab.url === 'about:blank' ? 'PK Vidéocaster' : tab.url)
+              return <View key={tab.id} style={{ width: '50%', padding: 5 }}>
+                <View className={`overflow-hidden rounded-xl border ${tab.id === activeId ? 'border-indigo-500' : 'border-zinc-400'}`}>
+                  <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab.id === activeId }}
+                    accessibilityLabel={label} onPress={() => selectTab(tab)}>
+                    <View className="h-32 items-center justify-center bg-zinc-100 dark:bg-zinc-800">
+                      {previews[tab.id] ? <Image resizeMode="cover" style={StyleSheet.absoluteFill}
+                        source={{ uri: previews[tab.id] }} /> : <MaterialIcons name="web" color="#777" size={30} />}
+                    </View>
+                    <NouText numberOfLines={1} className="p-3 text-sm">{label}</NouText>
                   </Pressable>
-                  <Pressable
-                    onPress={() => closeTab(tab.id)}
-                    className="h-8 w-8 items-center justify-center"
-                    accessibilityRole="button"
-                    accessibilityLabel={t('web.closeTab', { title: label })}
-                  >
-                    <MaterialIcons name="close" size={15} color={selected ? '#4f46e5' : '#71717a'} />
-                  </Pressable>
+                  <MaterialButton style={{ position: 'absolute', top: 0, right: 0, backgroundColor: '#222', borderRadius: 22 }}
+                    color="white" name="close" onPress={() => closeTab(tab.id)} accessibilityLabel={t('web.closeTab', { title: label })} />
                 </View>
-              )
+              </View>
             })}
           </ScrollView>
-          <MaterialButton name="add" onPress={addTab} accessibilityLabel={t('web.newTab')} />
         </View>
-      )}
+      </Modal>
       <Modal visible={streamsOpen} transparent animationType="slide" onRequestClose={() => setStreamsOpen(false)}>
         <View className="flex-1 justify-end bg-black/50">
           <View className="max-h-[70%] rounded-t-3xl bg-white p-4 dark:bg-zinc-900">
             <View className="flex-row items-center">
-              <NouText className="flex-1 text-lg font-bold">{t('web.streamsCount', { count: detectedVideos.length })}</NouText>
+               <NouText className="flex-1 text-lg font-bold">{t('web.streamsCount', { count })}</NouText>
               <MaterialButton name="close" onPress={() => setStreamsOpen(false)} accessibilityLabel={t('web.close')} />
             </View>
             {/* The sheet takes the height of its list, capped at 70% of the screen. */}
             <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
-              {detectedVideos.length === 0 ? <NouText className="py-4 text-zinc-500">{t('web.noStreams')}</NouText> : null}
+              {!count && <NouText className="py-4 text-zinc-500">{t('web.noStreams')}</NouText>}
+              {players.map((player, index) => <Pressable key={player.url} accessibilityRole="button"
+                className="my-1 rounded-xl bg-indigo-100 p-3 dark:bg-indigo-950" onPress={() => void openPlayer(player.url)}>
+                <NouText className="font-bold">{t('web.sitePlayer')}{players.length > 1 ? ` · ${index + 1}` : ''}</NouText>
+                <NouText numberOfLines={1} className="text-sm">{player.title}</NouText>
+              </Pressable>)}
+              {!!detectedVideos.length && <NouText className="pt-3 font-semibold">{t('web.directStreams')}</NouText>}
               {[...detectedVideos].reverse().map((video) => (
                 <Pressable key={video.url} className="border-b border-zinc-200 py-3 dark:border-zinc-800" onPress={() => {
                   setStreamsOpen(false)
@@ -395,10 +451,19 @@ function WebBrowserPage() {
                       : entry,
                   ),
                 )
-                if (tab.id === activeIdRef.current && !editingRef.current) setAddress(next.url)
+                 if (tab.id === activeIdRef.current && !editingRef.current && !ui$.webHomeOpen.peek()) setAddress(next.url)
               }}
               onMessage={(event) => {
                 const message = event.nativeEvent
+                if ((message.type === 'site-player' || message.type === 'remove-player') && message.url) {
+                  const player = { url: message.url, title: message.title || t('web.sitePlayer') }
+                  setTabs(current => current.map(entry => {
+                    if (entry.id !== tab.id) return entry
+                    const others = (entry.players ?? []).filter(p => p.url !== player.url)
+                    return { ...entry, players: message.type === 'site-player' ? [...others, player] : others }
+                  }))
+                  if (message.type === 'remove-player') setSitePlayer(current => current === player.url ? '' : current)
+                }
                 if (message.type === 'download') showToast(t('web.downloadStarted'))
                 if (message.type === 'video' && message.url) {
                   const found = { url: message.url, title: message.title || t('web.videoDetected') }
@@ -418,15 +483,42 @@ function WebBrowserPage() {
                 <View className="h-full bg-red-600" style={{ width: `${Math.max(4, state.progress)}%` }} />
               </View>
             ) : null}
+            {tab.id === activeId && home && <View style={StyleSheet.absoluteFill}><WebHome /></View>}
             {tab.id === activeId && extensionsOpen ? (
               <WebExtensions
                 desktop={state.desktop}
+                pageUrl={home ? '' : state.url}
                 onDesktopMode={(enabled) => void refs.current[activeId]?.setDesktopMode(enabled)}
               />
             ) : null}
           </View>
         ))}
       </View>
+      {open && !sitePlayer && !state.fullscreen && !extensionsOpen && <ServiceSelector />}
+      {state.fullscreen && !sitePlayer && players.length > 0 &&
+        <MaterialButton style={{ position: 'absolute', top: insets.top, right: 8, backgroundColor: '#27272a', borderRadius: 22 }}
+          name="tune" color="white" accessibilityLabel={t('web.sitePlayer')} onPress={() => setStreamsOpen(true)} />}
+      {!!sitePlayer && <>
+        <View pointerEvents={locked ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${dim})` }]}
+          onStartShouldSetResponder={() => locked} />
+        <View style={{ position: 'absolute', right: 8, top: insets.top + 6, backgroundColor: '#27272a', borderRadius: 16 }}
+          className="flex-row items-center">
+          {!locked && <>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('web.speed')} className="h-11 min-w-11 items-center justify-center"
+              onPress={() => {
+                const next = [0.5, 0.75, 1, 1.25, 1.5, 2].find(n => n > rate) ?? 0.5
+                setRate(next); void control(sitePlayer, 'speed', next)
+              }}><NouText style={{ color: 'white' }}>{rate}×</NouText></Pressable>
+            <MaterialButton name="brightness-6" color="white" accessibilityLabel={t('web.brightness')}
+              onPress={() => setDim(value => value >= 0.6 ? 0 : value + 0.2)} />
+            <MaterialButton name={volume === 0 ? 'volume-off' : 'volume-up'} color="white" accessibilityLabel={t('web.volume')}
+              onPress={() => { const next = volume > 0 ? volume - 0.25 : 1; setVolume(next); void control(sitePlayer, 'volume', next) }} />
+            <MaterialButton name="close" color="white" accessibilityLabel={t('web.closeMenu')} onPress={() => setSitePlayer('')} />
+          </>}
+          <MaterialButton name={locked ? 'lock' : 'lock-open'} color="white" accessibilityLabel={t(locked ? 'web.unlock' : 'web.lock')}
+            onPress={() => setLocked(!locked)} />
+        </View>
+      </>}
     </View>
   )
 }

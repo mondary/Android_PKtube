@@ -149,14 +149,14 @@ internal object PKVideoPlayer {
     }
     player.addListener(object : Player.Listener {
       override fun onPlayerError(error: PlaybackException) {
-        Log.w(PKWEB_TAG, "stream playback failed: $url", error)
+        Log.w(PKWEB_TAG, "stream playback failed: ${error.errorCodeName}")
         val reason = when {
           // Android refuses cleartext traffic for this app: such a stream can never start.
           url.startsWith("http://") ->
             if (french) "PKTube ne lit pas les flux servis en HTTP simple"
             else "PKTube cannot play streams served over plain HTTP"
-          french -> "Impossible de lire ce flux"
-          else -> "Cannot play this stream"
+          french -> "Ce flux ne démarre pas seul. Essayez le lecteur du site."
+          else -> "This stream cannot play separately. Try the site player."
         }
         Toast.makeText(activity, reason, Toast.LENGTH_LONG).show()
         dialog.dismiss()

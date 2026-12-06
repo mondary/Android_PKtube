@@ -138,14 +138,18 @@ private val BLANK_HOME_JS = """
     const body = document.body;
     if (!body) return true;
     if (window.NouTube?.getUserStyles?.()?.builtins?.['hide-home-feed']?.enabled) return false;
+    for (const prompt of body.querySelectorAll('ytm-consent-bump-v2-renderer, [role="dialog"], dialog[open]')) {
+      if (prompt.getBoundingClientRect().height > 1 && getComputedStyle(prompt).visibility === 'visible' &&
+          prompt.innerText.trim()) return false;
+    }
     // The bottom tabs and toolbar can still render when the browse feed did not.
     // A rendered sign-in prompt or empty-state message inside the feed is valid.
-    const content = location.hostname === 'm.youtube.com' && body.querySelector('ytm-pivot-bar-renderer')
-      ? body.querySelector('ytm-browse:not([hidden]), [role="dialog"]')
+    const content = location.hostname === 'm.youtube.com' && body.querySelector('ytm-app')
+      ? body.querySelector('[role="dialog"]:not([hidden]), ytm-browse:not([hidden]), ytm-tabbed-search-results-renderer, ytm-rich-grid-renderer')
       : body;
     if (!content) return true;
     if (content.getClientRects().length && content.innerText.trim()) return false;
-    return !Array.from(content.querySelectorAll('img, video, canvas, iframe, svg, button, input, a[href]')).some(element => {
+    return !Array.from(content.querySelectorAll('img[src]:not([src=""]), video, iframe, input, a[href]')).some(element => {
       const { width, height } = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       return width > 1 && height > 1 && style.visibility === 'visible' && style.opacity !== '0';
@@ -374,6 +378,9 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   private var loadRetryUrl: String? = null
   private var hasLoadError = false
   private var loadErrorShown = false
+  // A slow first paint can happen after the error was shown; a few more probes
+  // clear it, but an idle page that will never render must not probe forever.
+  private var loadErrorProbes = 0
   private var customView: View? = null
   private val fullscreenOrientation = FullscreenOrientationState { orientation ->
     currentActivity?.let { applyFullscreenOrientation(it, orientation) }
@@ -588,13 +595,13 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     val uri = Uri.parse(url)
     homeReloadAttempted = false
     if (recoverBlankHome && isYouTubeHome(uri) && uri.host == "m.youtube.com") {
-      refreshMobileHome(url, recoverBlank = hasLoadError)
+      refreshMobileHome(url)
     } else {
       webView.reload()
     }
   }
 
-  private fun refreshMobileHome(url: String, recoverBlank: Boolean) {
+  private fun refreshMobileHome(url: String) {
     cancelHomeCheck()
     val generation = homeCheckGeneration
     CoroutineScope(Dispatchers.Main.immediate).launch {
@@ -607,11 +614,9 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
       swipeRefreshLayout.isRefreshing = false
       if (refreshed) {
         hasLoadError = false
-      } else if (recoverBlank) {
+      } else {
         // A document that never started may not have a router to recover it.
         webView.loadUrl(url, mapOf("Cache-Control" to "no-cache"))
-      } else {
-        emit("home-refresh-error", mapOf<String, Any>())
       }
       checkHomeAfterNavigation(url)
     }
@@ -634,7 +639,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
         if (!homeReloadAttempted) {
           homeReloadAttempted = true
           if (uri.host == "m.youtube.com" && webView.url?.let { Uri.parse(it).host } == uri.host) {
-            refreshMobileHome(url, recoverBlank = true)
+            refreshMobileHome(url)
           } else {
             // A stalled renderer may never even send onPageStarted for the retry.
             checkHomeAfterNavigation(url)
@@ -642,9 +647,12 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
           }
         } else {
           swipeRefreshLayout.isRefreshing = false
-          hasLoadError = true
-          loadErrorShown = true
-          emit("load-error", mapOf("url" to url, "reason" to "blank-home", "canReload" to true))
+          if (!loadErrorShown) {
+            loadErrorShown = true
+            emit("load-error", mapOf("url" to url, "reason" to "blank-home", "canReload" to true))
+          }
+          // A slow SPA can paint after the retry without another navigation.
+          if (loadErrorProbes++ < 3) checkHomeAfterNavigation(url) else cancelHomeCheck()
         }
       }
       // Even if the renderer never answers the JS probe, the native timer can
@@ -694,6 +702,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
             // A navigation of its own supersedes any retry we still have queued.
             retryHandler.removeCallbacksAndMessages(null)
             hasLoadError = false
+            loadErrorProbes = 0
             checkHomeAfterNavigation(url)
             // The retry budget belongs to the url that failed: a load of anything
             // else starts over, while our own retry of that url keeps counting.
@@ -954,7 +963,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     webView.evaluateJavascript("window.NouTubeBackground = $isWindowInBackground", null)
     if (!inBackground) {
       NouPictureInPicture.onWindowVisible()
-      if (!hasLoadError && !loadErrorShown) webView.url?.let { checkHomeAfterNavigation(it) }
+      if (!hasLoadError) webView.url?.let { checkHomeAfterNavigation(it) }
     } else {
       cancelHomeCheck()
       swipeRefreshLayout.isRefreshing = false

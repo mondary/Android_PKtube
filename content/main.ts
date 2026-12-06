@@ -47,13 +47,6 @@ try {
   }
 
   window.NouTube = initNouTube()
-  installPageTheme()
-  installWatchLaterTab()
-  installWatchLaterSwipe()
-  installGesturesV9()
-  installFullscreenToolbarV9()
-  installCadrageV2()
-  installIOSFullscreen()
   if ((window as any).NouTubeNoAdRequests) installNoAdWatchLinks()
   ;(window.NouTube as any).setMuted = setMuted
   ;(window.NouTube as any).setNativeMini = setNativeMini
@@ -66,19 +59,21 @@ try {
     intercept()
   }
 
-  if (document.documentElement) {
+  const installPageControls = () => {
+    installPageTheme()
+    installWatchLaterTab()
+    installWatchLaterSwipe()
+    installGesturesV9()
+    installFullscreenToolbarV9()
+    installCadrageV2()
+    installIOSFullscreen()
     injectCSS()
     installSystemCaptionStyle()
     emit('onload')
     initObserver()
-  } else {
-    document.addEventListener('DOMContentLoaded', () => {
-      injectCSS()
-      installSystemCaptionStyle()
-      emit('onload')
-      initObserver()
-    })
   }
+  if (document.documentElement) installPageControls()
+  else document.addEventListener('DOMContentLoaded', installPageControls, { once: true })
 
   // YouTube pauses playback with a "Continue watching?" prompt once _lact goes
   // stale for hours. Refreshing it every minute keeps the session active for

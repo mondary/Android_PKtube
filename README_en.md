@@ -16,7 +16,9 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Local library and history, with no sign-in required.
 - Video downloads and an RSS reader for YouTube channels.
 - Live chat, original audio tracks, Shorts hiding and custom CSS.
-- **PK Vidéocaster**: Firefox browser with tabs, bookmarks, favorites, extensions and a detected-stream list. An integrated Android player handles Media3-compatible formats; some sites and protected streams are not supported.
+- The floating button opens six service icons in a fan. In **PK Vidéocaster**, tap the count next to extensions to see tab previews. Favorite sites and page bookmarks remain separate.
+- During playback, tap **▶ → Play with the site player** to keep the site's session and controls, with playback speed, video brightness, volume and lock. The Android player remains available for compatible direct streams.
+- Supported sign-in fields use Android autofill. If a provider rejects the embedded browser, **Extensions → Open in system browser** lets you continue in a separate session.
 - Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history.
 - TV casting: on a video, open **⋮ → Cast with Web Video Caster** to hand its link to the Web Video Caster Android app.
 

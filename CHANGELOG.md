@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.29]
+
+- Remplace les barres de services par un bouton flottant commun. PK Vidéocaster s’affiche dans la page ; le compteur d’onglets ouvre une grille de vignettes.
+- Permet de garder le lecteur du site, y compris dans une iframe, avec vitesse, luminosité vidéo, volume et verrouillage. Les flux directs restent disponibles dans le lecteur Android.
+- Ouvre les fenêtres de connexion dans une session Firefox distincte, active l’autoremplissage Android et propose le navigateur système si le fournisseur l’exige.
+- Relance l’accueil YouTube sur demande et recharge le document si son actualisation dans la page échoue.
+
 ## [2026.12.28]
 
 - Corrige la détection des vidéos dans le navigateur : les flux détectés parviennent maintenant à l’application et le compteur s’affiche.

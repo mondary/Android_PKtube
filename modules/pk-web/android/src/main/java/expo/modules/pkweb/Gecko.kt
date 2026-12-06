@@ -3,6 +3,7 @@ package expo.modules.pkweb
 import android.content.Context
 import android.util.Log
 import java.util.WeakHashMap
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -75,8 +76,47 @@ internal object Gecko {
   private const val VIDEO_NATIVE_APP = "pktube_video_detector"
   @Volatile private var runtime: GeckoRuntime? = null
   private var videoExtension: WebExtension? = null
-  private val videoSessions = WeakHashMap<GeckoSession, (String, String) -> Unit>()
+  // Gecko calls the delegates from its own thread while the view control comes
+  // from the main one; both maps are read and written under this lock.
+  private val lock = Any()
+  private val videoSessions = WeakHashMap<GeckoSession, (String, String, String) -> Unit>()
+  private val players = LinkedHashMap<String, WebExtension.Port>()
   private val videoMessageDelegate = object : WebExtension.MessageDelegate {
+    override fun onConnect(port: WebExtension.Port) {
+      val session = port.sender.session
+      val id = UUID.randomUUID().toString()
+      val accepted = synchronized(lock) {
+        val callback = session?.let(videoSessions::get)
+        if (port.name != VIDEO_NATIVE_APP || callback == null ||
+            players.values.count { it.sender.session === session } >= 40
+        ) {
+          false
+        } else {
+          players[id] = port
+          true
+        }
+      }
+      if (!accepted) {
+        port.disconnect()
+        return
+      }
+      port.setDelegate(object : WebExtension.PortDelegate {
+        override fun onPortMessage(message: Any, port: WebExtension.Port) {
+          if (message is String) {
+            val callback = synchronized(lock) { session?.let(videoSessions::get) }
+            callback?.invoke("site-player", id, message.take(180))
+          }
+        }
+        override fun onDisconnect(port: WebExtension.Port) {
+          val callback = synchronized(lock) {
+            players.remove(id)
+            session?.let(videoSessions::get)
+          }
+          callback?.invoke("remove-player", id, "")
+        }
+      })
+    }
+
     override fun onMessage(
       nativeApp: String,
       message: Any,
@@ -88,12 +128,8 @@ internal object Gecko {
           val url = payload.optString("url")
           if (!url.startsWith("https://") && !url.startsWith("http://")) return@runCatching
           // Content scripts always carry their session; only background scripts would not.
-          val delivered = synchronized(videoSessions) {
-            val callback = sender.session?.let(videoSessions::get)
-            callback?.invoke(url, payload.optString("title"))
-            callback != null
-          }
-          Log.d(PKWEB_TAG, "stream ${if (delivered) "detected" else "without a tab"}: $url")
+          val callback = synchronized(lock) { sender.session?.let(videoSessions::get) }
+          callback?.invoke("video", url, payload.optString("title"))
         }.onFailure { Log.w(PKWEB_TAG, "invalid video detector message", it) }
       }
       return GeckoResult.fromValue(true)
@@ -138,7 +174,7 @@ internal object Gecko {
             Log.w(PKWEB_TAG, "video detector extension unavailable")
           } else {
             videoExtension = extension
-            synchronized(videoSessions) {
+            synchronized(lock) {
               videoSessions.keys.forEach { it.webExtensionController.setMessageDelegate(extension, videoMessageDelegate, VIDEO_NATIVE_APP) }
             }
             Log.i(PKWEB_TAG, "video detector extension ready")
@@ -151,15 +187,29 @@ internal object Gecko {
     }
   }
 
-  fun registerVideoSession(session: GeckoSession, callback: (String, String) -> Unit) {
-    synchronized(videoSessions) {
+  fun controlVideo(session: GeckoSession, id: String, action: String, value: Double): Boolean {
+    val port = synchronized(lock) {
+      players[id]?.takeIf { it.sender.session === session }
+    } ?: return false
+    port.postMessage(JSONObject().put("action", action).put("value", value))
+    return true
+  }
+
+  fun registerVideoSession(session: GeckoSession, callback: (String, String, String) -> Unit) {
+    synchronized(lock) {
       videoSessions[session] = callback
       videoExtension?.let { session.webExtensionController.setMessageDelegate(it, videoMessageDelegate, VIDEO_NATIVE_APP) }
     }
   }
 
   fun unregisterVideoSession(session: GeckoSession) {
-    synchronized(videoSessions) { videoSessions.remove(session) }
+    val stale = synchronized(lock) {
+      videoSessions.remove(session)
+      val ports = players.values.filter { it.sender.session === session }
+      players.values.removeAll(ports.toSet())
+      ports
+    }
+    stale.forEach { it.disconnect() }
   }
 
   suspend fun setPreferredColorScheme(context: Context, scheme: String) = withRuntime(context) {

@@ -47,6 +47,10 @@ class PKWebModule : Module() {
     View(PKWebView::class) {
       Events("onNavigate", "onMessage")
       OnViewDestroys { it.close() }
+      AsyncFunction("thumbnail") Coroutine { view: PKWebView -> view.thumbnail() }
+      AsyncFunction("controlVideo") Coroutine { view: PKWebView, id: String, action: String, value: Double ->
+        onMain { view.controlVideo(id, action, value) }
+      }
 
       AsyncFunction("loadUrl") Coroutine { view: PKWebView, url: String -> onMain { view.loadUrl(url) } }
       AsyncFunction("goBack") Coroutine { view: PKWebView -> onMain { view.goBack() } }

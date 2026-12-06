@@ -13,6 +13,7 @@ import {
 import { NouText } from '../NouText'
 import { MaterialButton } from '../button/IconButtons'
 import { t } from 'i18next'
+import { openBrowserAsync } from 'expo-web-browser'
 
 const Row = ({ item, action }: { item: { title: string; detail: string; icon?: string }; action: React.ReactNode }) => (
   <View className="flex-row items-center gap-3 px-4 py-3">
@@ -61,9 +62,11 @@ const Heading = ({ children }: { children: React.ReactNode }) => (
 /** Add-ons of the Firefox store: the ad blockers are theirs to maintain, not PKTube's. */
 export const WebExtensions = ({
   desktop,
+  pageUrl,
   onDesktopMode,
 }: {
   desktop: boolean
+  pageUrl: string
   onDesktopMode: (enabled: boolean) => void
 }) => {
   const [installed, setInstalled] = useState<InstalledExtension[]>([])
@@ -159,6 +162,7 @@ export const WebExtensions = ({
             ui$.webExtensionsOpen.set(false)
             ui$.webHomeOpen.set(false)
             ui$.webUrl.set('https://addons.mozilla.org/firefox/extensions/')
+            ui$.webRequest.set(n => n + 1)
           }}
           accessibilityLabel={t('web.store')}
         />
@@ -226,6 +230,11 @@ export const WebExtensions = ({
           <NouText className="px-4 pt-2 text-zinc-500 dark:text-zinc-400">{t('web.nothingInstalled')}</NouText>
         )}
         <Heading>{t('web.page')}</Heading>
+        {pageUrl.startsWith('https://') && <Pressable accessibilityRole="button" className="px-4 py-3"
+          onPress={() => void openBrowserAsync(pageUrl).catch(() => setNotice(t('web.actionFailed')))}>
+          <NouText className="font-medium">{t('web.systemBrowser')}</NouText>
+          <NouText className="text-sm text-zinc-500">{t('web.systemBrowserHint')}</NouText>
+        </Pressable>}
         <View className="flex-row items-center justify-between px-4 py-3">
           <NouText className="font-medium">{t('web.desktopMode')}</NouText>
           <Switch

@@ -1,51 +1,60 @@
-import React, { useState } from 'react'
-import { Image, Pressable, ScrollView, View } from 'react-native'
-import MaterialIcons from '@react-native-vector-icons/material-icons'
+import { useEffect, useState } from 'react'
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import Icon from '@react-native-vector-icons/material-design-icons'
+import { t } from 'i18next'
 import { closeWebBrowser, openWebBrowser } from '@/lib/web'
-import { updateUrl } from '@/states/ui'
+import { openServiceHome } from '@/lib/service-home'
 import { NouText } from '../NouText'
 
 const services = [
-  { name: 'YouTube', url: 'https://m.youtube.com/', icon: 'https://www.youtube.com/favicon.ico', app: true },
-  { name: 'Music', url: 'https://music.youtube.com/', icon: 'https://music.youtube.com/favicon.ico', app: true },
-  { name: 'PK Vidéocaster', url: '', icon: '', app: false },
-  { name: 'X', url: 'https://x.com/', icon: 'https://x.com/favicon.ico', app: false },
-  { name: 'Instagram', url: 'https://www.instagram.com/', icon: 'https://www.instagram.com/favicon.ico', app: false },
-  { name: 'Facebook', url: 'https://www.facebook.com/', icon: 'https://www.facebook.com/favicon.ico', app: false },
-]
+  { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
+  { name: 'Music', icon: 'music-circle', color: '#ae173e', url: 'https://music.youtube.com/' },
+  { name: 'PK Vidéocaster', icon: 'cast', color: '#5345aa', url: '' },
+  { name: 'X', icon: null, color: '#171717', url: 'https://x.com/' },
+  { name: 'Instagram', icon: 'instagram', color: '#a32e69', url: 'https://www.instagram.com/' },
+  { name: 'Facebook', icon: 'facebook', color: '#215da7', url: 'https://www.facebook.com/' },
+] as const
 
 export function ServiceSelector() {
-  return (
-    // A horizontal ScrollView grows by default (flexGrow: 1); in a column it would
-    // share the free height with the page, so the bar keeps only its content height.
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0, flexShrink: 0 }}
-      contentContainerStyle={{ alignItems: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 5 }}
-    >
-      {services.map((service) => (
-        <Pressable key={service.name} accessibilityRole="button" accessibilityLabel={service.name}
-          className="flex-row items-center gap-1 rounded-full bg-zinc-100 px-2 py-1.5 dark:bg-zinc-800"
-          onPress={() => {
-            if (service.app) {
-              closeWebBrowser()
-              updateUrl(service.url)
-            } else {
-              openWebBrowser(service.url)
-            }
-          }}>
-          <ServiceIcon name={service.name} icon={service.icon} />
-          <NouText className="text-xs font-medium">{service.name}</NouText>
-        </Pressable>
-      ))}
-    </ScrollView>
-  )
-}
+  const [expanded, setExpanded] = useState(false)
+  const insets = useSafeAreaInsets()
+  useEffect(() => {
+    if (!expanded) return
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setExpanded(false); return true })
+    return () => sub.remove()
+  }, [expanded])
 
-function ServiceIcon({ name, icon }: { name: string; icon: string }) {
-  const [failed, setFailed] = useState(false)
-  if (icon && !failed) return <Image source={{ uri: icon }} onError={() => setFailed(true)} style={{ width: 16, height: 16 }} />
-  if (name === 'PK Vidéocaster') return <View><MaterialIcons name="ondemand-video" size={16} color="#6366f1" /></View>
-  return <NouText className="text-xs font-bold">{name.charAt(0)}</NouText>
+  const button = {
+    position: 'absolute' as const, width: 48, height: 48, borderRadius: 24,
+    alignItems: 'center' as const, justifyContent: 'center' as const,
+  }
+  // Clear of the page's own bottom bar, which most sites keep at the very edge.
+  const bottom = insets.bottom + 108
+  const right = insets.right + 18
+  return <View style={[StyleSheet.absoluteFill, { zIndex: 12 }]} pointerEvents="box-none">
+    {expanded && <>
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: '#0006' }]}
+        accessibilityLabel={t('web.closeMenu')} onPress={() => setExpanded(false)} />
+      {services.map((service, index) => {
+        const angle = index * Math.PI / (2 * (services.length - 1))
+        return <Pressable key={service.name} accessibilityRole="button" accessibilityLabel={service.name}
+          style={{ ...button, backgroundColor: service.color, bottom: bottom + 168 * Math.sin(angle), right: right + 168 * Math.cos(angle) }}
+          onPress={() => {
+            setExpanded(false)
+            if (service.name === 'YouTube' || service.name === 'Music') {
+              closeWebBrowser()
+              openServiceHome(service.url)
+            } else openWebBrowser(service.url)
+          }}>
+          {service.icon ? <Icon name={service.icon} color="white" size={25} /> : <NouText style={{ color: 'white', fontSize: 24 }}>𝕏</NouText>}
+        </Pressable>
+      })}
+    </>}
+    <Pressable style={{ ...button, bottom, right, backgroundColor: '#4338a0', elevation: 3 }}
+      accessibilityRole="button" accessibilityLabel={t('web.services')} accessibilityState={{ expanded }}
+      onPress={() => setExpanded(!expanded)}>
+      <Icon name={expanded ? 'close' : 'apps'} size={24} color="white" />
+    </Pressable>
+  </View>
 }

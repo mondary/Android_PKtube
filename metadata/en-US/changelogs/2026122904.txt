@@ -1,0 +1,1 @@
+Choose services from one floating menu. The tab count opens page previews. Play videos with their original site controls plus speed, brightness, volume and lock, or choose a compatible direct stream. Sign-in popups use a separate Firefox window with Android autofill support. Retry YouTube Home when its in-page refresh fails.

@@ -69,6 +69,7 @@ interface Store {
   // PKTube's own web browser: the page to show and whether its screens are open.
   webOpen: boolean
   webUrl: string
+  webRequest: number
   webExtensionsOpen: boolean
   webHomeOpen: boolean
   shareModalUrls: { pageUrl: string; videoUrl: string } | null
@@ -130,6 +131,7 @@ export const ui$ = observable<Store>({
   updateModalOpen: false,
   webOpen: false,
   webUrl: '',
+  webRequest: 0,
   webExtensionsOpen: false,
   webHomeOpen: true,
   shareModalUrls: null,

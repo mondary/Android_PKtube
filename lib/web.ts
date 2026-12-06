@@ -54,13 +54,11 @@ export const webBrowserSupported = isAndroid
 
 export function openWebBrowser(url: string = '') {
   if (!webBrowserSupported) return false
-  if (url) {
-    ui$.webUrl.set(url)
-    ui$.webHomeOpen.set(false)
-  } else {
-    ui$.webHomeOpen.set(true)
-  }
+  ui$.webExtensionsOpen.set(false)
+  ui$.webUrl.set(url)
+  ui$.webHomeOpen.set(!url)
   ui$.webOpen.set(true)
+  ui$.webRequest.set(n => n + 1)
   return true
 }
 

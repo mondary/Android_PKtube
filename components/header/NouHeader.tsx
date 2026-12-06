@@ -13,7 +13,7 @@ import { toggleStar } from '@/lib/bookmarks'
 import { queue$ } from '@/states/queue'
 import { share } from '@/lib/share'
 import { openWebBrowser } from '@/lib/web'
-import { ServiceSelector } from '@/components/web/ServiceSelector'
+import { openServiceHome } from '@/lib/service-home'
 import { showToast } from '@/lib/toast'
 import { MaterialButton, MaterialCommunityButton } from '../button/IconButtons'
 import { library$ } from '@/states/library'
@@ -183,7 +183,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   }
 
   const onOpenHome = () => {
-    updateUrl(isYTMusic ? 'https://music.youtube.com/' : isWeb ? 'https://www.youtube.com/' : 'https://m.youtube.com/')
+    openServiceHome(isYTMusic ? 'https://music.youtube.com/' : isWeb ? 'https://www.youtube.com/' : 'https://m.youtube.com/')
   }
 
   const goBack = () => navigateHistory(getNoutube(), 'back')
@@ -466,7 +466,6 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
           clsx('absolute left-0 right-0 z-10', headerPosition === 'bottom' ? 'bottom-0' : 'top-0'),
       )}
     >
-      {isAndroid ? <ServiceSelector /> : null}
       <View className={clsx('flex-row justify-between', isWeb && 'lg:flex-col')}>
       <View className={clsx('flex-1 min-w-0', isWeb && 'lg:flex-none lg:w-full')}>
         <ScrollView
