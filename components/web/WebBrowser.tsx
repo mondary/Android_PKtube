@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useColorScheme } from 'react-native'
-import { BackHandler, Modal, TextInput, View } from 'react-native'
+import { BackHandler, Modal, Pressable, ScrollView, TextInput, View, useColorScheme } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import PKWebModule, { PKWebView, type PKWebViewRef, type PKWebState } from '@/modules/pk-web'
 import { ui$ } from '@/states/ui'
+import { settings$ } from '@/states/settings'
 import { retryNativeViewCall } from '@/lib/native-view-call'
-import { closeWebBrowser, ensureAdBlocker, toWebAddress } from '@/lib/web'
+import { closeWebBrowser, ensureAdBlocker, isYouTubeSite, toWebAddress } from '@/lib/web'
 import { showToast } from '@/lib/toast'
 import { MaterialButton } from '../button/IconButtons'
 import { WebExtensions } from './WebExtensions'
+import { WebHome } from './WebHome'
+import { NouText } from '../NouText'
 import { t } from 'i18next'
 
 const EMPTY: PKWebState = {
@@ -25,10 +27,11 @@ const EMPTY: PKWebState = {
 
 export const WebBrowser = () => {
   const open = useValue(ui$.webOpen)
+  const home = useValue(ui$.webHomeOpen)
   if (!open) return null
   return (
     <Modal visible animationType="slide" onRequestClose={closeWebBrowser} statusBarTranslucent>
-      <WebBrowserPage />
+      {home ? <WebHome /> : <WebBrowserPage />}
     </Modal>
   )
 }
@@ -36,11 +39,14 @@ export const WebBrowser = () => {
 function WebBrowserPage() {
   const target = useValue(ui$.webUrl)
   const extensionsOpen = useValue(ui$.webExtensionsOpen)
+  const favorites = useValue(settings$.favoriteSites)
   const insets = useSafeAreaInsets()
   const scheme = useColorScheme()
   const [state, setState] = useState<PKWebState>(EMPTY)
   const stateRef = useRef(state)
-  stateRef.current = state
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
   const [address, setAddress] = useState(target)
   const [editing, setEditing] = useState(false)
   const ref = useRef<PKWebViewRef>(null)
@@ -128,6 +134,43 @@ function WebBrowserPage() {
           />
           <MaterialButton name="close" onPress={closeWebBrowser} accessibilityLabel={t('web.close')} />
         </View>
+      )}
+      {!state.fullscreen && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="border-b border-zinc-200 dark:border-zinc-800"
+        >
+          <Pressable
+            onPress={() => ui$.webHomeOpen.set(true)}
+            className="px-3 py-2"
+            accessibilityRole="button"
+            accessibilityLabel="PK Vidéocaster"
+          >
+            <NouText className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">PK</NouText>
+          </Pressable>
+          {favorites.filter((site) => !isYouTubeSite(site.url)).map((site) => {
+            const active = Boolean(state.url) && state.url.startsWith(site.url)
+            return (
+              <Pressable
+                key={`${site.name}-${site.url}`}
+                onPress={() => void ref.current?.loadUrl(site.url)}
+                className={`px-3 py-2 ${active ? 'border-b-2 border-indigo-500' : ''}`}
+                accessibilityRole="button"
+              >
+                <NouText
+                  className={
+                    active
+                      ? 'text-sm font-semibold text-indigo-600 dark:text-indigo-300'
+                      : 'text-sm text-zinc-600 dark:text-zinc-400'
+                  }
+                >
+                  {site.name}
+                </NouText>
+              </Pressable>
+            )
+          })}
+        </ScrollView>
       )}
       <View className="flex-1">
         <PKWebView

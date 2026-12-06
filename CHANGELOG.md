@@ -1,5 +1,13 @@
 # Changelog PKTube
 
+## [2026.12.24]
+
+- Ajoute un bouton **PK Vidéocaster** dans la barre d'outils : il ouvre la page d'accueil du navigateur.
+- Ajoute une page d'accueil du navigateur avec les **sites favoris** (YouTube, YouTube Music, X, Instagram, Facebook), une barre d'adresse/recherche et l'ajout de sites personnalisés.
+- Ajoute des raccourcis vers les sites favoris dans le navigateur. YouTube et YouTube Music s'ouvrent dans le lecteur de l'app, les autres sites dans le navigateur.
+- Ajoute un lien **Store d'extensions** dans le gestionnaire d'extensions.
+- La détection vidéo et le lecteur natif pour les sites de streaming restent à l'étude : le navigateur utilise GeckoView et le lecteur natif est spécifique à YouTube.
+
 ## [2026.12.23]
 
 - Corrige le démarrage du navigateur : le composant natif du moteur Firefox est maintenant reconnu par l’interface, qui ne plante plus à l’ouverture.

@@ -153,6 +153,15 @@ export const WebExtensions = ({
       <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
         <MaterialButton name="arrow-back" onPress={() => ui$.webExtensionsOpen.set(false)} accessibilityLabel={t('web.back')} />
         <NouText className="flex-1 text-lg font-semibold">{t('web.extensions')}</NouText>
+        <MaterialButton
+          name="store"
+          onPress={() => {
+            ui$.webExtensionsOpen.set(false)
+            ui$.webHomeOpen.set(false)
+            ui$.webUrl.set('https://addons.mozilla.org/firefox/extensions/')
+          }}
+          accessibilityLabel={t('web.store')}
+        />
         <Action label={t('web.updateAll')} onPress={updateAll} busy={busy === 'update'} />
         <View className="w-3" />
       </View>

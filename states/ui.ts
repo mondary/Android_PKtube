@@ -70,6 +70,7 @@ interface Store {
   webOpen: boolean
   webUrl: string
   webExtensionsOpen: boolean
+  webHomeOpen: boolean
   shareModalUrls: { pageUrl: string; videoUrl: string } | null
 
   translation: {
@@ -130,6 +131,7 @@ export const ui$ = observable<Store>({
   webOpen: false,
   webUrl: '',
   webExtensionsOpen: false,
+  webHomeOpen: true,
   shareModalUrls: null,
 
   translation: null,

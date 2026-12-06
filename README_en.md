@@ -16,7 +16,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Local library and history, with no sign-in required.
 - Video downloads and an RSS reader for YouTube channels.
 - Live chat, original audio tracks, Shorts hiding and custom CSS.
-- Web browser (Android) on the Firefox engine, from **⋮ → Web browser**: add-ons installed from the Mozilla store, uBlock Origin by default.
+- **PK Vidéocaster**: Firefox-based browser available directly from the toolbar, with customizable favorites, address entry and add-ons from the Mozilla store (uBlock Origin by default).
 - Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history.
 - TV casting: on a video, open **⋮ → Cast with Web Video Caster** to hand its link to the Web Video Caster Android app.
 

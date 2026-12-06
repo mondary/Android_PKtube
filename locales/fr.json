@@ -313,6 +313,7 @@
     "toolbarButtons": "Boutons de la barre d'outils",
     "toolbarButton": {
       "watchLater": "À voir",
+      "videocaster": "PK Vidéocaster",
       "switchHome": "YouTube / YouTube Music",
       "scripts": "Boutons de scripts"
     },
@@ -575,7 +576,15 @@
     "enable": "Activer",
     "remove": "Retirer",
     "page": "Page",
-    "desktopMode": "Version pour ordinateur"
+    "desktopMode": "Version pour ordinateur",
+    "go": "Ouvrir",
+    "favorites": "Sites favoris",
+    "addSite": "Ajouter un site",
+    "siteName": "Nom",
+    "siteUrl": "Adresse",
+    "add": "Ajouter",
+    "removeSite": "Retirer ce site",
+    "store": "Store d'extensions"
   },
   "pageLoadError": {
     "title": "Impossible de charger cette page",

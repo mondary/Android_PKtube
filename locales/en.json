@@ -263,6 +263,7 @@
     "toolbarButtons": "Toolbar buttons",
     "toolbarButton": {
       "watchLater": "Watch Later",
+      "videocaster": "PK Vidéocaster",
       "switchHome": "YouTube / YouTube Music",
       "back": "Back",
       "forward": "Forward",
@@ -582,7 +583,15 @@
     "enable": "Enable",
     "remove": "Remove",
     "page": "Page",
-    "desktopMode": "Desktop site"
+    "desktopMode": "Desktop site",
+    "go": "Go",
+    "favorites": "Favourite sites",
+    "addSite": "Add a site",
+    "siteName": "Name",
+    "siteUrl": "Address",
+    "add": "Add",
+    "removeSite": "Remove this site",
+    "store": "Add-on store"
   },
   "pageLoadError": {
     "title": "Can't load this page",

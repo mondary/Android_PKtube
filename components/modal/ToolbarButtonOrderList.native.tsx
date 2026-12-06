@@ -18,6 +18,7 @@ const TOUCH_SLOP = 8
 
 const buttonIcon: Record<ToolbarButtonId, MaterialIconsIconName> = {
   'switch-home': 'library-music',
+  videocaster: 'public',
   history: 'history',
   'watch-later': 'schedule',
   back: 'arrow-back',
@@ -39,6 +40,7 @@ const buttonIcon: Record<ToolbarButtonId, MaterialIconsIconName> = {
 // Built-in and playback buttons keep their own settings.
 const builtinSettingKey = {
   'switch-home': 'showSwitchHomeButtonInHeader',
+  videocaster: 'showVideocasterButtonInHeader',
   'watch-later': 'showWatchLaterButtonInHeader',
   back: 'showBackButtonInHeader',
   forward: 'showForwardButtonInHeader',

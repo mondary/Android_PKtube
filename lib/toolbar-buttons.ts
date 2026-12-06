@@ -4,7 +4,7 @@ import { t } from 'i18next'
 // shown by their own settings; menu ones mirror ⋮ menu entries and are shown
 // when listed in settings.toolbarMenuButtons. Android lets the user reorder
 // all of them in Settings; other platforms keep the default order.
-export const builtinToolbarButtons = ['watch-later', 'history', 'back', 'forward', 'reload', 'home'] as const
+export const builtinToolbarButtons = ['watch-later', 'videocaster', 'history', 'back', 'forward', 'reload', 'home'] as const
 export const menuToolbarButtons = ['desktop-mode', 'open-url', 'share', 'tools', 'settings'] as const
 // The YouTube / YouTube Music switch is a pill of its own, not a menu entry.
 export const switchHomeToolbarButton = 'switch-home' as const
@@ -25,6 +25,7 @@ export type ToolbarButtonId =
 export const getToolbarButtonLabel = (id: ToolbarButtonId): string =>
   ({
     'watch-later': () => t('settings.toolbarButton.watchLater'),
+    videocaster: () => t('settings.toolbarButton.videocaster'),
     back: () => t('settings.toolbarButton.back'),
     forward: () => t('settings.toolbarButton.forward'),
     reload: () => t('menus.reload'),
@@ -122,6 +123,18 @@ const legacyDefaultOrders: string[][] = [
     'reload',
     'home',
     ...legacyMenuToolbarButtons.filter((id) => id !== 'switch-home'),
+    ...playbackToolbarButtons,
+  ],
+  // 2026.12.12: PK Vidéocaster was still only in the ⋮ menu.
+  [
+    switchHomeToolbarButton,
+    'watch-later',
+    'history',
+    'back',
+    'forward',
+    'reload',
+    'home',
+    ...menuToolbarButtons,
     ...playbackToolbarButtons,
   ],
 ]

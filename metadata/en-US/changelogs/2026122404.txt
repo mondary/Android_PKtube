@@ -1,0 +1,3 @@
+- Add PK Vidéocaster to the toolbar with a browser home, customizable favorite sites and address entry.
+- Add direct access to the Mozilla add-on store.
+- Route YouTube and YouTube Music favorites to PKTube playback.

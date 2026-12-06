@@ -12,6 +12,16 @@ import {
   type ToolbarButtonId,
 } from '@/lib/toolbar-buttons'
 
+export type FavoriteSite = { name: string; url: string }
+
+export const defaultFavoriteSites: FavoriteSite[] = [
+  { name: 'YouTube', url: 'https://m.youtube.com' },
+  { name: 'YouTube Music', url: 'https://music.youtube.com' },
+  { name: 'X', url: 'https://x.com' },
+  { name: 'Instagram', url: 'https://www.instagram.com' },
+  { name: 'Facebook', url: 'https://www.facebook.com' },
+]
+
 export interface SettingsSnapshot {
   language: SupportedI18nLanguage | null
   home: 'yt' | 'yt-music'
@@ -40,6 +50,8 @@ export interface SettingsSnapshot {
   // 2026.12.9 hides the pinned-script puzzle button once; the native Watch
   // Later button replaces the old user script.
   pkOptionsV3: boolean
+  // PK Vidéocaster: the user's favourite sites, shown on the browser home.
+  favoriteSites: FavoriteSite[]
   // 2026.12.11 reduces the header to History and Watch Later once, turns
   // Picture-in-Picture on, then the user's own toolbar toggles win again.
   pkToolbarV1: boolean
@@ -70,6 +82,7 @@ export interface SettingsSnapshot {
   showForwardButtonInHeader: boolean
   showHomeButtonInHeader: boolean
   showSwitchHomeButtonInHeader: boolean
+  showVideocasterButtonInHeader: boolean
   showHistoryButtonInHeader: boolean
   showReloadButtonInHeader: boolean
   showPlaybackSpeedControl: boolean
@@ -148,6 +161,9 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   }
   if (typeof data.showSwitchHomeButtonInHeader !== 'boolean') {
     data.showSwitchHomeButtonInHeader = true
+  }
+  if (typeof data.showVideocasterButtonInHeader !== 'boolean') {
+    data.showVideocasterButtonInHeader = true
   }
   if (typeof data.showBackButtonInHeader !== 'boolean') {
     data.showBackButtonInHeader = false
@@ -336,6 +352,8 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   showHomeButtonInHeader: Boolean(value?.showHomeButtonInHeader),
   showSwitchHomeButtonInHeader:
     typeof value?.showSwitchHomeButtonInHeader === 'boolean' ? value.showSwitchHomeButtonInHeader : true,
+  showVideocasterButtonInHeader:
+    typeof value?.showVideocasterButtonInHeader === 'boolean' ? value.showVideocasterButtonInHeader : true,
   showHistoryButtonInHeader:
     typeof value?.showHistoryButtonInHeader === 'boolean' ? value.showHistoryButtonInHeader : true,
   showReloadButtonInHeader: Boolean(value?.showReloadButtonInHeader),
@@ -356,6 +374,11 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
       : false,
   pkOptionsV3: true,
   pkToolbarV1: true,
+  favoriteSites: Array.isArray(value?.favoriteSites)
+    ? (value.favoriteSites as FavoriteSite[]).filter(
+        (site) => site && typeof site.name === 'string' && typeof site.url === 'string',
+      )
+    : defaultFavoriteSites,
   toolbarButtonOrder: sanitizeToolbarButtonOrder(value?.toolbarButtonOrder),
   toolbarMenuButtons: sanitizeToolbarMenuButtons(value?.toolbarMenuButtons),
   showMediaNotificationPrevButton:
@@ -409,6 +432,7 @@ export const settings$ = observable<Store>({
   pkOptionsV3: true,
   pkToolbarV1: true,
   pkMiniPlayerV1: true,
+  favoriteSites: defaultFavoriteSites,
   hideMixPlaylist: false,
   keepHistory: true,
   replaceWatchNavigation: false,
@@ -433,6 +457,7 @@ export const settings$ = observable<Store>({
   showForwardButtonInHeader: false,
   showHomeButtonInHeader: false,
   showSwitchHomeButtonInHeader: true,
+  showVideocasterButtonInHeader: true,
   showHistoryButtonInHeader: true,
   showReloadButtonInHeader: false,
   showPlaybackSpeedControl: false,

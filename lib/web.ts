@@ -7,6 +7,16 @@ import { showToast } from './toast'
 
 export const WEB_HOME = 'https://www.google.com/'
 
+/** YouTube pages belong to the app's own player, not the Gecko browser. */
+export const isYouTubeSite = (url: string) => {
+  try {
+    const host = new URL(url).hostname
+    return host === 'youtube.com' || host.endsWith('.youtube.com')
+  } catch {
+    return false
+  }
+}
+
 /** uBlock Origin, installed on first use so the browser blocks ads from the start. */
 export const UBLOCK_ORIGIN = {
   id: 'uBlock0@raymondhill.net',
@@ -42,9 +52,14 @@ export type StoreExtension = {
 
 export const webBrowserSupported = isAndroid
 
-export function openWebBrowser(url: string = WEB_HOME) {
+export function openWebBrowser(url: string = '') {
   if (!webBrowserSupported) return false
-  ui$.webUrl.set(url)
+  if (url) {
+    ui$.webUrl.set(url)
+    ui$.webHomeOpen.set(false)
+  } else {
+    ui$.webHomeOpen.set(true)
+  }
   ui$.webOpen.set(true)
   return true
 }

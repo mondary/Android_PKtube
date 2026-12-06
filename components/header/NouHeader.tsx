@@ -108,6 +108,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   const showPlaybackQualityControl = useValue(settings$.showPlaybackQualityControl)
   const showSleepTimerButtonInHeader = useValue(settings$.showSleepTimerButtonInHeader)
   const showWatchLaterButtonInHeader = useValue(settings$.showWatchLaterButtonInHeader)
+  const showVideocasterButtonInHeader = useValue(settings$.showVideocasterButtonInHeader)
   const showStarButtonInHeader = useValue(settings$.showStarButtonInHeader)
   const showQueueButtonInHeader = useValue(settings$.showQueueButtonInHeader)
   const showScriptsButtonInHeader = useValue(settings$.showScriptsButtonInHeader)
@@ -279,6 +280,9 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
           icon: 'schedule',
           onPress: () => updateUrl('https://m.youtube.com/playlist?list=WL'),
         }
+      : null,
+    videocaster: isAndroid && showVideocasterButtonInHeader
+      ? { icon: 'public', onPress: () => openWebBrowser() }
       : null,
     back: !isWeb && showBackButtonInHeader ? { icon: 'arrow-back', onPress: goBack } : null,
     forward: !isWeb && showForwardButtonInHeader ? { icon: 'arrow-forward', onPress: goForward } : null,
