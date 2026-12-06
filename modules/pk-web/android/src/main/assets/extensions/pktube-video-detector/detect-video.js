@@ -1,5 +1,8 @@
 (() => {
+  // GeckoView only accepts native app identifiers matching /^\w+(\.\w+)*$/, so no hyphens.
+  const NATIVE_APP = 'pktube_video_detector'
   const nativeUrl = (value) => /^https?:\/\//i.test(value || '')
+
   const isYouTube = (value) => {
     try {
       const host = new URL(value).hostname.toLowerCase()
@@ -28,46 +31,68 @@
     }
   }
 
+  // What the native player opens on its own: HLS and DASH manifests, then whole files.
+  const STREAM_URL = /\.(m3u8|mpd|mp4|m4v|webm|mov|mkv|flv|avi|m4a|mp3|aac|ogg|opus|wav)(?:[?#]|$)/i
+  // Byte ranges and numbered pieces are parts of a stream, not streams of their own.
+  const SEGMENT_URL = /[?&](bytestart|byteend|range)=|\/(?:init|seg|segment|chunk)[-_]?\d*\./i
+  const MAX_STREAMS = 40
+
   const sent = new Set()
   const report = (url) => {
-    if (!nativeUrl(url) || sent.has(url)) return
+    if (!nativeUrl(url) || sent.has(url) || sent.size >= MAX_STREAMS) return
+    if (!STREAM_URL.test(url) || SEGMENT_URL.test(url)) return
     sent.add(url)
-    void browser.runtime.sendNativeMessage('pktube-video-detector', JSON.stringify({
-      type: 'pktube-video', url, title: document.title || '', pageUrl: location.href,
-    })).catch(() => sent.delete(url))
-  }
-  const isMediaUrl = (url) => /\.(mp4|m4v|webm|mov|m3u8|mpd)(?:[?#]|$)/i.test(url)
-  const scan = () => {
-    const videos = Array.from(document.querySelectorAll('video'))
-    const candidates = []
-    if (isYouTubeVideoPage() && videos.length > 0) candidates.push(location.href)
-    for (const video of videos) {
-      candidates.push(video.currentSrc, video.src)
-      for (const source of video.querySelectorAll('source[src]')) candidates.push(source.src)
+    try {
+      const pending = browser.runtime.sendNativeMessage(NATIVE_APP, JSON.stringify({
+        type: 'pktube-video', url, title: document.title || '', pageUrl: location.href,
+      }))
+      // A send that is refused is attempted again on a later page change.
+      if (pending && typeof pending.catch === 'function') pending.catch(() => sent.delete(url))
+    } catch {
+      sent.delete(url)
     }
-    for (const link of document.querySelectorAll('a[href]')) {
-      if (isMediaUrl(link.href)) candidates.push(link.href)
-    }
-    for (const resource of performance.getEntriesByType('resource')) {
-      if (isMediaUrl(resource.name)) candidates.push(resource.name)
-    }
-    for (const url of candidates) report(url)
   }
 
-  const observer = new MutationObserver(scan)
-  observer.observe(document.documentElement, {
+  const scan = () => {
+    const videos = Array.from(document.querySelectorAll('video'))
+    if (isYouTubeVideoPage() && videos.length > 0) report(location.href)
+    for (const video of videos) {
+      report(video.currentSrc)
+      report(video.src)
+      for (const source of video.querySelectorAll('source[src]')) report(source.src)
+    }
+    for (const frame of document.querySelectorAll('iframe[src]')) {
+      if (isYouTube(frame.src)) report(frame.src)
+    }
+    for (const link of document.querySelectorAll('a[href]')) report(link.href)
+    for (const resource of performance.getEntriesByType('resource')) report(resource.name)
+  }
+
+  // Busy pages change their markup hundreds of times a second; one scan per pause is enough.
+  let scheduled = false
+  const schedule = () => {
+    if (scheduled) return
+    scheduled = true
+    setTimeout(() => {
+      scheduled = false
+      scan()
+    }, 300)
+  }
+
+  new MutationObserver(schedule).observe(document.documentElement || document, {
     attributes: true,
     childList: true,
     subtree: true,
     attributeFilter: ['src', 'href'],
   })
-  document.addEventListener('loadedmetadata', scan, true)
-  document.addEventListener('durationchange', scan, true)
+  document.addEventListener('loadedmetadata', schedule, true)
+  document.addEventListener('durationchange', schedule, true)
   try {
-    const resources = new PerformanceObserver((entries) => {
-      for (const entry of entries.getEntries()) if (isMediaUrl(entry.name)) report(entry.name)
-    })
-    resources.observe({ type: 'resource', buffered: true })
-  } catch {}
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) report(entry.name)
+    }).observe({ type: 'resource', buffered: true })
+  } catch {
+    // Without the resource timing observer, the page scans still report what the page loads.
+  }
   scan()
 })()

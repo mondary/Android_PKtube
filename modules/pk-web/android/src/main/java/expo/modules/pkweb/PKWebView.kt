@@ -63,7 +63,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   private var desktop = false
   private var closed = false
   private var requestCount = 0
-  private var lastDetectedVideoUrl = ""
 
   private fun keyboard(): InputMethodManager? = context.getSystemService(InputMethodManager::class.java)
 
@@ -99,7 +98,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       hasUserGesture: Boolean,
     ) {
       post {
-        if (url != location.orEmpty()) lastDetectedVideoUrl = ""
         url = location.orEmpty()
         publish()
       }
@@ -497,8 +495,8 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     created.open(runtime)
     Gecko.registerVideoSession(created) { detectedUrl, detectedTitle ->
       post {
-        if (closed || created !== session || detectedUrl == lastDetectedVideoUrl) return@post
-        lastDetectedVideoUrl = detectedUrl
+        if (closed || created !== session) return@post
+        // The page script reports each address once per document; the tab list removes repeats.
         onMessage(
           mapOf(
             "type" to "video",

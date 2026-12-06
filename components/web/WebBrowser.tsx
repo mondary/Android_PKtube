@@ -35,6 +35,14 @@ type BrowserTab = {
   detectedVideos?: DetectedVideo[]
 }
 
+/** Short technical label shown before each stream, e.g. HLS, DASH, MP4. */
+const streamKind = (url: string) => {
+  const path = url.split(/[?#]/)[0].toLowerCase()
+  if (path.endsWith('.m3u8')) return 'HLS'
+  if (path.endsWith('.mpd')) return 'DASH'
+  return path.slice(path.lastIndexOf('.') + 1).toUpperCase()
+}
+
 export const WebBrowser = () => {
   const open = useValue(ui$.webOpen)
   const home = useValue(ui$.webHomeOpen)
@@ -326,9 +334,10 @@ function WebBrowserPage() {
               <NouText className="flex-1 text-lg font-bold">{t('web.streamsCount', { count: detectedVideos.length })}</NouText>
               <MaterialButton name="close" onPress={() => setStreamsOpen(false)} accessibilityLabel={t('web.close')} />
             </View>
-            <ScrollView>
+            {/* The sheet takes the height of its list, capped at 70% of the screen. */}
+            <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
               {detectedVideos.length === 0 ? <NouText className="py-4 text-zinc-500">{t('web.noStreams')}</NouText> : null}
-              {detectedVideos.map((video) => (
+              {[...detectedVideos].reverse().map((video) => (
                 <Pressable key={video.url} className="border-b border-zinc-200 py-3 dark:border-zinc-800" onPress={() => {
                   setStreamsOpen(false)
                   if (/^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i.test(video.url)) {
@@ -338,7 +347,12 @@ function WebBrowserPage() {
                     void PKWebModule.playVideo(video.url, state.url).catch(() => showToast(t('web.playerError')))
                   }
                 }}>
-                  <NouText numberOfLines={1} className="font-semibold">{video.title}</NouText>
+                  <View className="flex-row items-center gap-2">
+                    <NouText className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                      {streamKind(video.url)}
+                    </NouText>
+                    <NouText numberOfLines={1} className="flex-1 font-semibold">{video.title}</NouText>
+                  </View>
                   <NouText numberOfLines={1} className="text-xs text-zinc-500">{video.url}</NouText>
                 </Pressable>
               ))}
@@ -370,7 +384,14 @@ function WebBrowserPage() {
                 setTabs((current) =>
                   current.map((entry) =>
                     entry.id === tab.id
-                      ? { ...entry, url: next.url, state: next, detectedVideos: next.url !== entry.url ? [] : entry.detectedVideos }
+                      ? {
+                          ...entry,
+                          url: next.url,
+                          state: next,
+                          // A document that starts loading replaces the page and its streams;
+                          // an address change alone (in-page navigation) keeps them.
+                          detectedVideos: next.loading && !entry.state.loading ? [] : entry.detectedVideos,
+                        }
                       : entry,
                   ),
                 )
@@ -380,14 +401,14 @@ function WebBrowserPage() {
                 const message = event.nativeEvent
                 if (message.type === 'download') showToast(t('web.downloadStarted'))
                 if (message.type === 'video' && message.url) {
+                  const found = { url: message.url, title: message.title || t('web.videoDetected') }
                   setTabs((current) =>
-                    current.map((entry) =>
-                      entry.id === tab.id
-                        ? { ...entry, detectedVideos: (entry.detectedVideos ?? []).some((video) => video.url === message.url)
-                          ? entry.detectedVideos
-                          : [...(entry.detectedVideos ?? []), { url: message.url!, title: message.title || t('web.videoDetected') }] }
-                        : entry,
-                    ),
+                    current.map((entry) => {
+                      if (entry.id !== tab.id) return entry
+                      const existing = entry.detectedVideos ?? []
+                      if (existing.some((video) => video.url === found.url)) return entry
+                      return { ...entry, detectedVideos: [...existing, found].slice(-50) }
+                    }),
                   )
                 }
               }}

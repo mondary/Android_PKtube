@@ -71,7 +71,8 @@ private fun isStoreUrl(url: String): Boolean {
 internal object Gecko {
   private const val VIDEO_EXTENSION_ID = "pktube-video-detector@mondary.com"
   private const val VIDEO_EXTENSION_URI = "resource://android/assets/extensions/pktube-video-detector/"
-  private const val VIDEO_NATIVE_APP = "pktube-video-detector"
+  // GeckoView only accepts native app identifiers matching /^\w+(\.\w+)*$/: no hyphens.
+  private const val VIDEO_NATIVE_APP = "pktube_video_detector"
   @Volatile private var runtime: GeckoRuntime? = null
   private var videoExtension: WebExtension? = null
   private val videoSessions = WeakHashMap<GeckoSession, (String, String) -> Unit>()
@@ -85,11 +86,14 @@ internal object Gecko {
         runCatching {
           val payload = JSONObject(message)
           val url = payload.optString("url")
-          if (url.startsWith("https://") || url.startsWith("http://")) {
-            synchronized(videoSessions) {
-              videoSessions[sender.session]
-            }?.invoke(url, payload.optString("title"))
+          if (!url.startsWith("https://") && !url.startsWith("http://")) return@runCatching
+          // Content scripts always carry their session; only background scripts would not.
+          val delivered = synchronized(videoSessions) {
+            val callback = sender.session?.let(videoSessions::get)
+            callback?.invoke(url, payload.optString("title"))
+            callback != null
           }
+          Log.d(PKWEB_TAG, "stream ${if (delivered) "detected" else "without a tab"}: $url")
         }.onFailure { Log.w(PKWEB_TAG, "invalid video detector message", it) }
       }
       return GeckoResult.fromValue(true)

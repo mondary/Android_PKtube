@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.28]
+
+- Corrige la détection des vidéos dans le navigateur : les flux détectés parviennent maintenant à l’application et le compteur s’affiche.
+- Conserve la liste des flux quand la page change d’adresse pendant la lecture.
+- Indique le type de chaque flux (HLS, DASH, MP4…) et ignore les fragments de flux.
+- Complète le lecteur : appui pour retrouver les commandes, réglage de la luminosité et du volume avec retour à l’écran, verrouillage, vitesse et message d’erreur explicite.
+
 ## [2026.12.27]
 
 - Corrige la barre de services du navigateur : elle occupe de nouveau une seule rangée et laisse toute la hauteur à la page.
