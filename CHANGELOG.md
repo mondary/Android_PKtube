@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.33]
+
+- Corrige les contrôles du lecteur YouTube : une erreur de script sur `ytInitialPlayerResponse` interrompait toute la suite, donc les gestes de luminosité et de volume, la barre de vitesse, le cadrage et le SponsorBlock ne s’installaient plus. Chaque fonctionnalité est maintenant isolée.
+- Déplace le panneau du lecteur du site en bas de l’écran, avec la barre de progression à portée de pouce, et remplace les clics de luminosité et de volume par des curseurs avec pourcentage.
+- Ouvre les vidéos YouTube intégrées sur leur page de lecture, ce qui évite l’erreur 153 « regarder sur YouTube ».
+- Android Auto : le service média résiste à une bibliothèque illisible et accepte les clients Google re-signés ; un refus est journalisé.
+
 ## [2026.12.32]
 
 - Corrige l’accueil YouTube blanc : la page était jugée chargée dès que son en-tête s’affichait, même sans aucune vidéo, donc aucune relance n’avait lieu. L’application vérifie maintenant que le fil contient réellement des cartes ou un message, puis recharge le document comme le faisait le contournement manuel.

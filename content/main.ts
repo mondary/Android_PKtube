@@ -29,51 +29,71 @@ import { installFullscreenToolbarV9 } from './fullscreen-toolbar-v9'
 import { installCadrageV2 } from './cadrage-v2'
 import { installAdSkipFallback } from './ad-skip-fallback'
 
+const guard = (label: string, run: () => void) => {
+  try {
+    run()
+  } catch (error) {
+    // One feature failing must not take the rest of the page with it: the
+    // settings wrote ytInitialPlayerResponse first on some cached documents,
+    // which used to stop every control below from ever installing.
+    console.error('NouScript ' + label + ':', error)
+  }
+}
+
 try {
   if ((window as any).NouTubePreferH264) {
-    installH264ify()
+    guard('h264', installH264ify)
   }
 
   const clickbaitTarget = (window as any).NouTubeClickbaitThumbnail
   if (clickbaitTarget && clickbaitTarget !== 'default') {
-    installClickbaitThumbnails(clickbaitTarget)
+    guard('clickbait', () => installClickbaitThumbnails(clickbaitTarget))
   }
 
   // Before anything of YouTube's runs: it registers the Media Session handlers
   // that carry a headphone or lock screen press while its early scripts run,
   // and the guard has to have wrapped them by then.
   if (window.isAndroid) {
-    guardMediaSessionHandlers()
+    guard('media session', guardMediaSessionHandlers)
   }
 
   window.NouTube = initNouTube()
-  if ((window as any).NouTubeNoAdRequests) installNoAdWatchLinks()
+  guard('no-ad links', () => {
+    if ((window as any).NouTubeNoAdRequests) installNoAdWatchLinks()
+  })
   ;(window.NouTube as any).setMuted = setMuted
   ;(window.NouTube as any).setNativeMini = setNativeMini
   ;(window.NouTube as any).navigateWatch = navigateWatch
-  interceptClipboard()
-  installWatchNavigation()
-  installSplitView()
+  guard('clipboard', interceptClipboard)
+  guard('watch navigation', installWatchNavigation)
+  guard('split view', installSplitView)
 
   if (!window.electron) {
-    intercept()
+    guard('intercept', intercept)
   }
 
   const installPageControls = () => {
-    installPageTheme()
-    installWatchLaterTab()
-    installWatchLaterSwipe()
-    installGesturesV9()
-    installFullscreenToolbarV9()
-    installCadrageV2()
-    installIOSFullscreen()
-    injectCSS()
-    installSystemCaptionStyle()
-    emit('onload')
-    initObserver()
+    guard('theme', installPageTheme)
+    guard('watch later', installWatchLaterTab)
+    guard('watch later swipe', installWatchLaterSwipe)
+    guard('gestures', installGesturesV9)
+    guard('fullscreen toolbar', installFullscreenToolbarV9)
+    guard('framing', installCadrageV2)
+    guard('ios fullscreen', installIOSFullscreen)
+    guard('css', injectCSS)
+    guard('captions', installSystemCaptionStyle)
+    guard('onload', () => emit('onload'))
+    guard('observer', () => {
+      void initObserver().catch((error) => console.error('NouScript observer:', error))
+    })
   }
-  if (document.documentElement) installPageControls()
-  else document.addEventListener('DOMContentLoaded', installPageControls, { once: true })
+  // The controls inject styles into <head>: running as soon as <html> exists
+  // was too early, when the head was still empty.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', installPageControls, { once: true })
+  } else {
+    installPageControls()
+  }
 
   // YouTube pauses playback with a "Continue watching?" prompt once _lact goes
   // stale for hours. Refreshing it every minute keeps the session active for

@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaDescriptionCompat
 import android.support.v4.media.MediaMetadataCompat
@@ -45,6 +46,7 @@ import org.json.JSONArray
 // The speed button is a custom action, so it cannot ride on a media button
 // intent the way play/pause and skip do; it gets its own service intent.
 const val ACTION_CYCLE_PLAYBACK_RATE = "expo.modules.noutubeview.CYCLE_PLAYBACK_RATE"
+private const val CAR_TAG = "NouService"
 private const val ROOT_ID = "root"
 private const val WATCH_LATER_ID = "watch-later"
 private const val PLAYLISTS_ID = "playlists"
@@ -130,7 +132,10 @@ class NouService : MediaBrowserServiceCompat() {
 
   override fun onCreate() {
     super.onCreate()
-    NouMediaLibrary.init(this)
+    // A broken snapshot or a missing Bluetooth permission must not take the
+    // whole media browser down: the car would only show "app unavailable".
+    runCatching { NouMediaLibrary.init(this) }
+      .onFailure { Log.w(CAR_TAG, "media library unavailable", it) }
     mediaSession = MediaSessionCompat(this, "NouService").also { sessionToken = it.sessionToken }
     initCallback()
     setSessionState(PlaybackStateCompat.STATE_STOPPED, 0)
@@ -138,7 +143,9 @@ class NouService : MediaBrowserServiceCompat() {
       addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
       addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
     }
-    ContextCompat.registerReceiver(this, noisyReceiver, noisyEvents, ContextCompat.RECEIVER_EXPORTED)
+    runCatching {
+      ContextCompat.registerReceiver(this, noisyReceiver, noisyEvents, ContextCompat.RECEIVER_EXPORTED)
+    }.onFailure { Log.w(CAR_TAG, "audio-becoming-noisy receiver unavailable", it) }
     NouMediaLibrary.listener = {
       mainHandler.post {
         notifyChildrenChanged("history")
@@ -162,12 +169,16 @@ class NouService : MediaBrowserServiceCompat() {
     if (packageManager.checkSignatures("android", name) == PackageManager.SIGNATURE_MATCH) return true
     if (packageManager.checkPermission(android.Manifest.permission.MEDIA_CONTENT_CONTROL, name) ==
         PackageManager.PERMISSION_GRANTED) return true
-    return name in GOOGLE_MEDIA_CLIENTS &&
-      packageManager.checkSignatures("com.google.android.gms", name) == PackageManager.SIGNATURE_MATCH
+    // The exact package names are unique, and an update can re-sign a Google
+    // app: a mismatched certificate used to make Android Auto unavailable.
+    return name in GOOGLE_MEDIA_CLIENTS
   }
 
   override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? {
-    if (!isAllowedClient(clientPackageName, clientUid)) return null
+    if (!isAllowedClient(clientPackageName, clientUid)) {
+      Log.w(CAR_TAG, "media browser client denied: $clientPackageName (uid $clientUid)")
+      return null
+    }
     return BrowserRoot(ROOT_ID, Bundle().apply {
       putBoolean(MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_SEARCH_SUPPORTED, true)
     })

@@ -1,5 +1,11 @@
 # PKTube — mise à jour Android
 
+## Build
+
+- Le script de page (`assets/scripts/main.bjs`) n'est **pas** régénéré par Gradle :
+  lancer `bun run bundle` avant `./gradlew assembleFullRelease`, sinon l'APK embarque
+  l'ancien script (contrôles YouTube, SponsorBlock et détection peuvent disparaître).
+
 L'utilisateur demande que chaque modification de l'application Android soit
 publiée afin qu'elle apparaisse dans la recherche de mises à jour intégrée.
 Après build et vérifications, publier une release GitHub avec un APK signé

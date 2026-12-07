@@ -16,6 +16,7 @@ import { ServiceSelector } from './ServiceSelector'
 import { NouText } from '../NouText'
 import { t } from 'i18next'
 import { isAndroid } from '@/lib/utils'
+import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { StatusBar } from 'expo-status-bar'
 
 const EMPTY: PKWebState = {
@@ -121,6 +122,53 @@ const streamKind = (url: string) => {
   return path.match(/\.([a-z0-9]{2,5})$/)?.[1].toUpperCase() ?? 'URL'
 }
 
+/** The same fill bar for a 0..1 value such as the volume or the brightness. */
+function ValueSlider({ value, onChange, label }: { value: number; onChange: (value: number) => void; label: string }) {
+  const [width, setWidth] = useState(0)
+  const ratio = Math.min(1, Math.max(0, value))
+  const metrics = useRef({ width: 0, onChange })
+  useEffect(() => {
+    metrics.current = { width, onChange }
+  })
+  const move = (x: number) => {
+    const { width: bar, onChange: notify } = metrics.current
+    if (bar <= 0) return
+    notify(Math.min(1, Math.max(0, x / bar)))
+  }
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (event) => move(event.nativeEvent.locationX),
+      onPanResponderMove: (event) => move(event.nativeEvent.locationX),
+    }),
+  ).current
+  return (
+    <View
+      {...pan.panHandlers}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{ flex: 1, height: 32, justifyContent: 'center' }}
+      accessibilityRole="adjustable"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
+    >
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: '#ffffff40' }}>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: '#818cf8', width: `${ratio * 100}%` }} />
+      </View>
+      <View
+        style={{
+          position: 'absolute',
+          left: Math.max(0, ratio * width - 7),
+          width: 14,
+          height: 14,
+          borderRadius: 7,
+          backgroundColor: 'white',
+        }}
+      />
+    </View>
+  )
+}
+
 export const WebBrowser = () => {
   const open = useValue(ui$.webOpen)
   const visited = useValue(ui$.webRequest) > 0
@@ -161,6 +209,8 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const [volume, setVolume] = useState(1)
   const [dim, setDim] = useState(0)
   const [progress, setProgress] = useState<PlayerProgress>({ current: 0, duration: 0 })
+  const [brightness, setBrightness] = useState(1)
+  const [panel, setPanel] = useState<'none' | 'brightness' | 'volume'>('none')
   const sitePlayerRef = useRef('')
   const seekingRef = useRef(false)
   const [chromeHidden, setChromeHidden] = useState(false)
@@ -201,6 +251,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
     setTabsOpen(false)
     setStreamsOpen(false)
     setSitePlayer('')
+    setPanel('none')
     setProgress({ current: 0, duration: 0 })
   }, [open])
 
@@ -392,6 +443,8 @@ function WebBrowserPage({ open }: { open: boolean }) {
     setRate(1)
     setVolume(1)
     setProgress({ current: 0, duration: 0 })
+    setBrightness(1)
+    setPanel('none')
     setSitePlayer(id)
     setStreamsOpen(false)
   }
@@ -400,6 +453,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
     if (state.fullscreen) void refs.current[activeId]?.exitFullscreen()
     if (sitePlayer) void control(sitePlayer, 'release')
     setSitePlayer('')
+    setPanel('none')
     setProgress({ current: 0, duration: 0 })
   }
 
@@ -534,7 +588,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
                   setStreamsOpen(false)
                   if (/^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i.test(video.url)) {
                     closeWebBrowser()
-                    updateUrl(video.url)
+                    updateUrl(toYouTubeWatchUrl(video.url))
                   } else {
                     void PKWebModule.playVideo(video.url, state.url).catch(() => showToast(t('web.playerError')))
                   }
@@ -655,34 +709,63 @@ function WebBrowserPage({ open }: { open: boolean }) {
         <MaterialButton style={{ position: 'absolute', top: insets.top, right: 8, backgroundColor: '#27272a', borderRadius: 22 }}
           name="tune" color="white" accessibilityLabel={t('web.sitePlayer')} onPress={() => setStreamsOpen(true)} />}
       {!!sitePlayer && <>
-        <View pointerEvents={locked ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${dim})` }]}
-          onStartShouldSetResponder={() => locked} />
+        <View
+          pointerEvents={locked ? 'auto' : 'none'}
+          style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(1 - brightness) * 0.9})` }]}
+          onStartShouldSetResponder={() => locked}
+        />
         <View style={{
           position: 'absolute',
           left: 8,
           right: 8,
-          top: state.fullscreen ? 8 : insets.top + 6,
+          bottom: state.fullscreen ? 8 : insets.bottom + 8,
           backgroundColor: '#27272aF2',
           borderRadius: 14,
           paddingHorizontal: 10,
           paddingVertical: 4,
         }}>
-          <View className="flex-row items-center gap-2">
-            <NouText style={{ color: 'white', width: 36 }} className="text-[10px]">{clock(progress.current)}</NouText>
-            <SeekBar
-              current={progress.current}
-              duration={progress.duration}
-              onScrub={(value, committed) => {
-                // The bar follows the finger; only the release moves the video.
-                seekingRef.current = !committed
-                setProgress((state) => ({ ...state, current: value }))
-                if (committed) void control(sitePlayer, 'seek', value)
-              }}
-            />
-            <NouText style={{ color: 'white', width: 36, textAlign: 'right' }} className="text-[10px]">
-              {clock(progress.duration)}
-            </NouText>
-          </View>
+          {!locked && panel !== 'none' && (
+            <View className="flex-row items-center gap-2 px-1">
+              <MaterialIcons
+                name={panel === 'brightness' ? 'brightness-6' : volume === 0 ? 'volume-off' : 'volume-up'}
+                size={18}
+                color="white"
+              />
+              <ValueSlider
+                value={panel === 'brightness' ? brightness : volume}
+                label={panel === 'brightness' ? t('web.brightness') : t('web.volume')}
+                onChange={(value) => {
+                  if (panel === 'brightness') {
+                    setBrightness(value)
+                  } else {
+                    setVolume(value)
+                    void control(sitePlayer, 'volume', value)
+                  }
+                }}
+              />
+              <NouText style={{ color: 'white', width: 44, textAlign: 'right' }} className="text-[11px]">
+                {Math.round((panel === 'brightness' ? brightness : volume) * 100)} %
+              </NouText>
+            </View>
+          )}
+          {!locked && (
+            <View className="flex-row items-center">
+              <NouText style={{ color: 'white', width: 36 }} className="text-[10px]">{clock(progress.current)}</NouText>
+              <SeekBar
+                current={progress.current}
+                duration={progress.duration}
+                onScrub={(value, committed) => {
+                  // The bar follows the finger; only the release moves the video.
+                  seekingRef.current = !committed
+                  setProgress((state) => ({ ...state, current: value }))
+                  if (committed) void control(sitePlayer, 'seek', value)
+                }}
+              />
+              <NouText style={{ color: 'white', width: 36, textAlign: 'right' }} className="text-[10px]">
+                {clock(progress.duration)}
+              </NouText>
+            </View>
+          )}
           <View className="flex-row items-center justify-end">
             {!locked && <>
               <Pressable accessibilityRole="button" accessibilityLabel={t('web.speed')} className="h-9 min-w-11 items-center justify-center"
@@ -690,10 +773,18 @@ function WebBrowserPage({ open }: { open: boolean }) {
                   const next = [0.5, 0.75, 1, 1.25, 1.5, 2].find(n => n > rate) ?? 0.5
                   setRate(next); void control(sitePlayer, 'speed', next)
                 }}><NouText style={{ color: 'white' }}>{rate}×</NouText></Pressable>
-              <MaterialButton name="brightness-6" color="white" accessibilityLabel={t('web.brightness')}
-                onPress={() => setDim(value => value >= 0.6 ? 0 : value + 0.2)} />
-              <MaterialButton name={volume === 0 ? 'volume-off' : 'volume-up'} color="white" accessibilityLabel={t('web.volume')}
-                onPress={() => { const next = volume > 0 ? volume - 0.25 : 1; setVolume(next); void control(sitePlayer, 'volume', next) }} />
+              <MaterialButton
+                name="brightness-6"
+                color={panel === 'brightness' ? '#c7d2fe' : 'white'}
+                accessibilityLabel={t('web.brightness')}
+                onPress={() => setPanel(panel === 'brightness' ? 'none' : 'brightness')}
+              />
+              <MaterialButton
+                name={volume === 0 ? 'volume-off' : 'volume-up'}
+                color={panel === 'volume' ? '#c7d2fe' : 'white'}
+                accessibilityLabel={t('web.volume')}
+                onPress={() => setPanel(panel === 'volume' ? 'none' : 'volume')}
+              />
               <MaterialButton name="close" color="white" accessibilityLabel={t('web.closeMenu')} onPress={leavePlayer} />
             </>}
             <MaterialButton name={locked ? 'lock' : 'lock-open'} color="white" accessibilityLabel={t(locked ? 'web.unlock' : 'web.lock')}

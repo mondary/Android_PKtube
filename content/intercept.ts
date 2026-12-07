@@ -19,14 +19,26 @@ const playerOptions = () => ({
   blockAds: adsBlocked(),
 })
 
+/**
+ * A page that already defined the property (a cached document, a second
+ * injection) must not take every later feature down with it: keep the page's
+ * definition and let the response interceptor below do the filtering.
+ */
+function defineInitial(name: string, get: () => any, set: (value: any) => void) {
+  try {
+    Object.defineProperty(window, name, { get, set, configurable: true })
+  } catch {
+    console.warn('NouScript: ' + name + ' is owned by the page')
+  }
+}
+
 export function intercept() {
   // Intercept initial page data (server-rendered in script tags)
   let initialData = (window as any).ytInitialData
-  Object.defineProperty(window, 'ytInitialData', {
-    get() {
-      return initialData
-    },
-    set(value) {
+  defineInitial(
+    'ytInitialData',
+    () => initialData,
+    (value) => {
       try {
         const blocklist = window.NouTube?.getBlocklist?.()
         filterListResponse(value, blocklist, { blockAds: adsBlocked(), hideShorts: window.NouTube?.shortsHidden })
@@ -35,8 +47,7 @@ export function intercept() {
       }
       initialData = value
     },
-    configurable: true,
-  })
+  )
 
   // The watch page embeds its first player response as well. Left alone, its ad
   // placements reach the player, which then goes after ads the native side
@@ -53,24 +64,21 @@ export function intercept() {
     return value
   }
   let initialPlayerResponse = filterInitialPlayerResponse((window as any).ytInitialPlayerResponse)
-  Object.defineProperty(window, 'ytInitialPlayerResponse', {
-    get() {
-      return initialPlayerResponse
-    },
-    set(value) {
+  defineInitial(
+    'ytInitialPlayerResponse',
+    () => initialPlayerResponse,
+    (value) => {
       initialPlayerResponse = filterInitialPlayerResponse(value)
     },
-    configurable: true,
-  })
+  )
 
   // The first batch of the Shorts feed is server-rendered too, as a JSON string
   // the page parses itself.
   let initialReelSequence = (window as any).ytInitialReelWatchSequenceResponse
-  Object.defineProperty(window, 'ytInitialReelWatchSequenceResponse', {
-    get() {
-      return initialReelSequence
-    },
-    set(value) {
+  defineInitial(
+    'ytInitialReelWatchSequenceResponse',
+    () => initialReelSequence,
+    (value) => {
       try {
         const blocklist = window.NouTube?.getBlocklist?.()
         const options = { blockAds: adsBlocked() }
@@ -84,8 +92,7 @@ export function intercept() {
       }
       initialReelSequence = value
     },
-    configurable: true,
-  })
+  )
 
   const winFetch = fetch
   // ts-ignore rather than ts-expect-error: react-native's global fetch typing
