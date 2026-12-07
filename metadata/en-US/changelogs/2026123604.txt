@@ -1,0 +1,1 @@
+Plays plain-HTTP streams, as VLC and Web Video Caster do: Media3 was blocked by the Android cleartext setting rather than by the stream. Sends the site player context with each stream (the frame that carries it as referer, Origin, the browser user agent and the page cookies). Real refusals are named: HTTP 401/403/404 or an unsupported format instead of a generic failure.

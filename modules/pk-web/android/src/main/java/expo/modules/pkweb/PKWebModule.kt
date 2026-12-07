@@ -22,12 +22,12 @@ class PKWebModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("PKWeb")
 
-    AsyncFunction("playVideo") Coroutine { url: String, referer: String ->
+    AsyncFunction("playVideo") Coroutine { url: String, referer: String, userAgent: String, cookies: String ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
       withContext(Dispatchers.Main) {
         suspendCancellableCoroutine<Boolean> { continuation ->
           try {
-            PKVideoPlayer.show(activity, url, referer) { started ->
+            PKVideoPlayer.show(activity, url, referer, userAgent, cookies) { started ->
               if (continuation.isActive) continuation.resume(started)
             }
           } catch (error: Exception) {

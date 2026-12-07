@@ -44,7 +44,14 @@
     sent.add(url)
     try {
       const pending = browser.runtime.sendNativeMessage(NATIVE_APP, JSON.stringify({
-        type: 'pktube-video', url, title: document.title || '', pageUrl: location.href,
+        type: 'pktube-video',
+        url,
+        title: document.title || '',
+        // The frame that carries the stream is the referer the site expects,
+        // and its cookies/user agent are what its player would have sent.
+        pageUrl: location.href,
+        cookies: (document.cookie || '').slice(0, 4096),
+        userAgent: navigator.userAgent,
       }))
       // A send that is refused is attempted again on a later page change.
       if (pending && typeof pending.catch === 'function') pending.catch(() => sent.delete(url))

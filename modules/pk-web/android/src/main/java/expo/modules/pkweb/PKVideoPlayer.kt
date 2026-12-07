@@ -21,9 +21,11 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.ParserException
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -44,15 +46,33 @@ private fun clock(ms: Long): String {
 /** Full-screen player for the streams the browser detects; the page that hosted them is the referer. */
 internal object PKVideoPlayer {
   private const val SEEK_STEPS = 1000
+  // The engine's own user agent is not a browser's: many sites answer it with a 403.
+  private const val MOBILE_UA =
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
-  fun show(activity: Activity, url: String, referer: String, onClosed: (Boolean) -> Unit) {
+  fun show(
+    activity: Activity,
+    url: String,
+    referer: String,
+    userAgent: String,
+    cookies: String,
+    onClosed: (Boolean) -> Unit,
+  ) {
     require(url.startsWith("https://") || url.startsWith("http://"))
     var failed = false
     val french = Locale.getDefault().language == "fr"
     val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-    val headers = if (referer.startsWith("https://") || referer.startsWith("http://")) {
-      mapOf("Referer" to referer)
-    } else emptyMap()
+    // What the page's own player would send: its frame as the referer, its
+    // origin, its browser user agent and its cookies.
+    val origin = if (referer.startsWith("http")) {
+      runCatching { java.net.URI(referer) }.getOrNull()?.let { "${it.scheme}://${it.authority}" }
+    } else null
+    val headers = buildMap {
+      if (referer.startsWith("http")) put("Referer", referer)
+      origin?.let { put("Origin", it) }
+      put("User-Agent", userAgent.ifBlank { MOBILE_UA })
+      if (cookies.isNotBlank()) put("Cookie", cookies)
+    }
     val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(headers)
     val trackSelector = DefaultTrackSelector(activity)
     val player = ExoPlayer.Builder(activity)
@@ -292,12 +312,19 @@ internal object PKVideoPlayer {
       }
 
       override fun onPlayerError(error: PlaybackException) {
-        Log.w(PKWEB_TAG, "stream playback failed: ${error.errorCodeName}")
+        val cause = error.cause
+        val status = (cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+        Log.w(PKWEB_TAG, "stream playback failed: ${error.errorCodeName}" + (status?.let { " HTTP $it" } ?: ""))
         val reason = when {
-          // Android refuses cleartext traffic for this app: such a stream can never start.
-          url.startsWith("http://") ->
-            if (french) "PKTube ne lit pas les flux servis en HTTP simple"
-            else "PKTube cannot play streams served over plain HTTP"
+          status == 401 || status == 403 ->
+            if (french) "Le site refuse ce flux (HTTP $status). Le lecteur du site peut le lire."
+            else "The site refused this stream (HTTP $status). The site player may play it."
+          status != null ->
+            if (french) "Flux indisponible (HTTP $status). Essayez le lecteur du site."
+            else "Stream unavailable (HTTP $status). Try the site player."
+          cause is ParserException ->
+            if (french) "Format de flux non pris en charge. Essayez le lecteur du site."
+            else "Unsupported stream format. Try the site player."
           french -> "Ce flux ne démarre pas seul. Essayez le lecteur du site."
           else -> "This stream cannot play separately. Try the site player."
         }

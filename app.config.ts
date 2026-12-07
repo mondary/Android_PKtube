@@ -57,6 +57,7 @@ module.exports = ({ config }: { config: ExpoConfig }) => {
     },
     plugins: [
       './plugins/withAndroidPlugin.ts',
+      './plugins/withCleartextTraffic.ts',
       './plugins/withIosPlugin.ts',
       './plugins/withAndroidUpdater.ts',
       'expo-router',

@@ -4,7 +4,7 @@ const unavailable = (name: string) => Promise.reject(new Error(`${name} is only 
 
 /* Keeps the imports valid on the other platforms, where the Firefox engine is absent. */
 class PKWebModule {
-  playVideo(_url: string, _referer: string): Promise<boolean> {
+  playVideo(_url: string, _referer: string, _userAgent: string, _cookies: string): Promise<boolean> {
     return unavailable('playVideo')
   }
   setFullscreenBars(_hidden: boolean): Promise<void> {

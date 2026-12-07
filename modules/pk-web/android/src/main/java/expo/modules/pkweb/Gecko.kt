@@ -134,8 +134,14 @@ internal object Gecko {
           val callback = synchronized(lock) { sender.session?.let(videoSessions::get) }
           val url = payload.optString("url")
           if (!url.startsWith("https://") && !url.startsWith("http://")) return@runCatching
+          // The player needs the context the page's own player would send.
+          val meta = JSONObject()
+            .put("title", payload.optString("title"))
+            .put("referer", payload.optString("pageUrl"))
+            .put("cookies", payload.optString("cookies"))
+            .put("userAgent", payload.optString("userAgent"))
           // Content scripts always carry their session; only background scripts would not.
-          callback?.invoke("video", url, payload.optString("title"))
+          callback?.invoke("video", url, meta.toString())
         }.onFailure { Log.w(PKWEB_TAG, "invalid video detector message", it) }
       }
       return GeckoResult.fromValue(true)

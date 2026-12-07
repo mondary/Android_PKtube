@@ -565,7 +565,17 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
             // A site player port: the url field carries its id, not an address.
             "site-player", "remove-player" -> mapOf("type" to type, "url" to detectedUrl, "title" to detectedTitle)
             "site-state" -> mapOf("type" to type, "url" to detectedUrl, "state" to detectedTitle)
-            else -> mapOf("type" to "video", "url" to detectedUrl, "title" to detectedTitle.ifBlank { "Video" })
+            else -> {
+              val meta = runCatching { org.json.JSONObject(detectedTitle) }.getOrNull()
+              mapOf(
+                "type" to "video",
+                "url" to detectedUrl,
+                "title" to meta?.optString("title").orEmpty().ifBlank { "Video" },
+                "referer" to meta?.optString("referer").orEmpty(),
+                "cookies" to meta?.optString("cookies").orEmpty(),
+                "userAgent" to meta?.optString("userAgent").orEmpty(),
+              )
+            }
           }
         )
       }

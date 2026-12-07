@@ -31,7 +31,14 @@ const EMPTY: PKWebState = {
   desktop: false,
 }
 
-type DetectedVideo = { url: string; title: string }
+type DetectedVideo = {
+  url: string
+  title: string
+  /** The frame that carried the stream, and the context its player would send. */
+  referer?: string
+  cookies?: string
+  userAgent?: string
+}
 type PlayerProgress = { current: number; duration: number }
 
 /** m:ss, or h:mm:ss for a long stream. */
@@ -640,7 +647,12 @@ function WebBrowserPage({ open }: { open: boolean }) {
                     closeWebBrowser()
                     updateUrl(toYouTubeWatchUrl(video.url))
                   } else {
-                    void PKWebModule.playVideo(video.url, state.url)
+                    void PKWebModule.playVideo(
+                      video.url,
+                      video.referer || state.url,
+                      video.userAgent || '',
+                      video.cookies || '',
+                    )
                       .then((started) => {
                         // The stream needs the site's session (cookies, DRM, MSE):
                         // fall back to the player the page already has.
@@ -735,7 +747,13 @@ function WebBrowserPage({ open }: { open: boolean }) {
                 }
                 if (message.type === 'download') showToast(t('web.downloadStarted'))
                 if (message.type === 'video' && message.url) {
-                  const found = { url: message.url, title: message.title || t('web.videoDetected') }
+                  const found = {
+                    url: message.url,
+                    title: message.title || t('web.videoDetected'),
+                    referer: message.referer,
+                    cookies: message.cookies,
+                    userAgent: message.userAgent,
+                  }
                   setTabs((current) =>
                     current.map((entry) => {
                       if (entry.id !== tab.id) return entry

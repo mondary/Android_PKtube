@@ -48,6 +48,9 @@ export type PKWebViewProps = {
       title?: string
       direction?: string
       state?: string
+      referer?: string
+      cookies?: string
+      userAgent?: string
     }
   }) => void
 }

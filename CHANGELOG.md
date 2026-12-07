@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.36]
+
+- Autorise la lecture des flux servis en HTTP simple, comme VLC ou Web Video Caster : Media3 les refusait à cause du réglage Android, pas du flux lui-même.
+- Envoie au flux les mêmes en-têtes que le lecteur du site : page d’origine (même dans une iframe), `Origin`, user-agent du navigateur et cookies visibles de la page.
+- Distingue les vrais refus : le message indique désormais le code HTTP (401/403, 404…) ou un format non pris en charge, au lieu d’un échec générique.
+
 ## [2026.12.35]
 
 - Quand le lecteur Android ne peut pas démarrer un flux (DRM, cookies, session protégée), PKTube ouvre automatiquement le lecteur du site au lieu de seulement afficher une erreur.
