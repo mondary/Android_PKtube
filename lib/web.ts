@@ -34,7 +34,14 @@ export const SUGGESTED_EXTENSIONS = [
   'darkreader',
 ]
 
+/** SponsorBlock, installed once on the first browser use so YouTube links skip their sponsor segments. */
+export const SPONSORBLOCK = {
+  id: 'sponsorBlocker@ajay.app',
+  url: 'https://addons.mozilla.org/firefox/downloads/latest/sponsorblock/latest.xpi',
+}
+
 const DISABLED_KEY = 'pktube.web.disabledExtensions'
+const SPONSORBLOCK_DEFAULT_KEY = 'pktube.web.sponsorBlockDefault'
 const STORE = 'https://addons.mozilla.org/api/v5/addons'
 const STORE_AGENT = 'PKTube/2026.12 (https://github.com/mondary/Android_PKtube)'
 
@@ -99,6 +106,28 @@ export async function ensureAdBlocker() {
   } catch {
     // Offline on first use: the next opening of the browser tries again.
     adBlockerRequested = false
+  }
+}
+
+let sponsorBlockRequested = false
+
+/**
+ * Installs SponsorBlock the first time the browser opens. The marker keeps a
+ * deliberate uninstall from being undone on the next launch, unlike uBlock
+ * which every install depends on.
+ */
+export async function ensureSponsorBlock() {
+  if (sponsorBlockRequested || !webBrowserSupported) return
+  sponsorBlockRequested = true
+  try {
+    if (await AsyncStorage.getItem(SPONSORBLOCK_DEFAULT_KEY)) return
+    if (await PKWebModule.ensureExtension(SPONSORBLOCK.url, SPONSORBLOCK.id)) {
+      showToast(i18next.t('web.sponsorBlockInstalled'))
+    }
+    await AsyncStorage.setItem(SPONSORBLOCK_DEFAULT_KEY, '1')
+  } catch {
+    // Offline on first use: the next opening of the browser tries again.
+    sponsorBlockRequested = false
   }
 }
 

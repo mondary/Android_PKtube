@@ -626,7 +626,9 @@
     "libraryImported_other": "{{count}} adresses importées",
     "libraryError": "Import impossible. Vérifiez l’adresse et le format du fichier.",
     "import": "Importer",
-    "closeServices": "Fermer le menu"
+    "closeServices": "Fermer le menu",
+    "sponsorBlockInstalled": "SponsorBlock a été installé",
+    "progress": "Position de lecture"
   },
   "pageLoadError": {
     "title": "Impossible de charger cette page",

@@ -633,7 +633,9 @@
     "libraryImported_other": "{{count}} addresses imported",
     "libraryError": "Import failed. Check the address and the file format.",
     "import": "Import",
-    "closeServices": "Close the menu"
+    "closeServices": "Close the menu",
+    "sponsorBlockInstalled": "SponsorBlock was installed",
+    "progress": "Playback position"
   },
   "pageLoadError": {
     "title": "Can't load this page",

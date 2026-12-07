@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.31]
+
+- Ajoute la barre de progression au lecteur du site, avec le temps écoulé et la durée, dans la même barre que la vitesse, la luminosité, le volume et le verrouillage. On la déplace au doigt pour avancer.
+- Ajoute la position et le choix de résolution (Auto, 1080p, 720p…) au lecteur Android.
+- Installe SponsorBlock au premier usage de PK Vidéocaster pour passer les séquences sponsorisées ; un retrait volontaire n’est pas annulé.
+
 ## [2026.12.30]
 
 - Rend le bouton de services déplaçable, mémorise sa position et le masque en plein écran et pendant le lecteur du site.

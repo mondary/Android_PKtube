@@ -1,0 +1,1 @@
+The site player gains a draggable progress bar with elapsed and total time, in the same bar as speed, brightness, volume and lock. The Android player gains a position bar and a resolution choice (Auto, 1080p, 720p...). SponsorBlock is installed on first use of PK Vidéocaster so sponsor segments are skipped.

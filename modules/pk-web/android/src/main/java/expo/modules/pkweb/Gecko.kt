@@ -102,9 +102,15 @@ internal object Gecko {
       }
       port.setDelegate(object : WebExtension.PortDelegate {
         override fun onPortMessage(message: Any, port: WebExtension.Port) {
-          if (message is String) {
-            val callback = synchronized(lock) { session?.let(videoSessions::get) }
-            callback?.invoke("site-player", id, message.take(180))
+          if (message !is String) return
+          val payload = runCatching { JSONObject(message) }.getOrNull()
+          val callback = synchronized(lock) { session?.let(videoSessions::get) }
+          when (payload?.optString("kind")) {
+            // The live position the controls draw their progress bar from.
+            "state" -> callback?.invoke("site-state", id, message)
+            "title" -> callback?.invoke("site-player", id, payload.optString("title").take(180))
+            // Content scripts from before the envelope only sent their title.
+            else -> callback?.invoke("site-player", id, message.take(180))
           }
         }
         override fun onDisconnect(port: WebExtension.Port) {

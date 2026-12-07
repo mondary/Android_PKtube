@@ -61,20 +61,58 @@
     try {
       const port = browser.runtime.connectNative(NATIVE_APP)
       players.set(video, port)
-      port.onDisconnect.addListener(() => players.delete(video))
+      // Only a player PKTube opened sends its position: a page can hold many
+      // videos and each open port would otherwise talk every half second.
+      let wanted = false
+      let lastState = 0
+      const sendState = (force = false) => {
+        if (!wanted || !video.isConnected) return
+        const now = Date.now()
+        if (!force && now - lastState < 450) return
+        lastState = now
+        try {
+          port.postMessage(JSON.stringify({
+            kind: 'state',
+            current: video.currentTime || 0,
+            duration: Number.isFinite(video.duration) ? video.duration : 0,
+            paused: video.paused,
+            buffered: video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0,
+          }))
+        } catch { /* the port is closing */ }
+      }
+      const timer = setInterval(() => sendState(), 500)
+      for (const name of ['play', 'pause', 'seeked', 'durationchange', 'ended']) {
+        video.addEventListener(name, () => sendState(true))
+      }
+      port.onDisconnect.addListener(() => {
+        clearInterval(timer)
+        players.delete(video)
+      })
       port.onMessage.addListener(({ action, value }) => {
         if (action === 'open') {
+          wanted = true
           video.scrollIntoView({ block: 'center' })
           if (video.paused) video.play().catch(() => {})
+          sendState(true)
         }
+        if (action === 'release') wanted = false
         if (action === 'pause') video.pause()
+        if (action === 'play') video.play().catch(() => {})
+        if (action === 'seek') {
+          const duration = Number.isFinite(video.duration) ? video.duration : 0
+          video.currentTime = Math.min(Math.max(0, value), duration || value)
+          sendState(true)
+        }
         if (action === 'speed') video.playbackRate = value
         if (action === 'volume') {
           video.muted = value === 0
           video.volume = value
         }
       })
-      port.postMessage(video.getAttribute('aria-label') || video.title || document.title || location.hostname)
+      port.postMessage(JSON.stringify({
+        kind: 'title',
+        title: video.getAttribute('aria-label') || video.title || document.title || location.hostname,
+      }))
     } catch { /* The next scan retries when the native delegate is ready. */ }
   }
   const scan = () => {

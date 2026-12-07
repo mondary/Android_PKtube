@@ -564,6 +564,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
             "scroll" -> mapOf("type" to "scroll", "direction" to detectedUrl)
             // A site player port: the url field carries its id, not an address.
             "site-player", "remove-player" -> mapOf("type" to type, "url" to detectedUrl, "title" to detectedTitle)
+            "site-state" -> mapOf("type" to type, "url" to detectedUrl, "state" to detectedTitle)
             else -> mapOf("type" to "video", "url" to detectedUrl, "title" to detectedTitle.ifBlank { "Video" })
           }
         )

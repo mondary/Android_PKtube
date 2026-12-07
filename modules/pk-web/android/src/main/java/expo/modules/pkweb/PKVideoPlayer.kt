@@ -5,6 +5,8 @@ import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -14,21 +16,35 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** m:ss, or h:mm:ss for a long stream. */
+private fun clock(ms: Long): String {
+  val total = (ms.coerceAtLeast(0) / 1000).toInt()
+  val hours = total / 3600
+  val minutes = (total % 3600) / 60
+  val seconds = total % 60
+  return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds) else "%d:%02d".format(minutes, seconds)
+}
+
 /** Full-screen player for the streams the browser detects; the page that hosted them is the referer. */
 internal object PKVideoPlayer {
+  private const val SEEK_STEPS = 1000
+
   fun show(activity: Activity, url: String, referer: String) {
     require(url.startsWith("https://") || url.startsWith("http://"))
     val french = Locale.getDefault().language == "fr"
@@ -37,7 +53,11 @@ internal object PKVideoPlayer {
       mapOf("Referer" to referer)
     } else emptyMap()
     val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(headers)
-    val player = ExoPlayer.Builder(activity).setMediaSourceFactory(DefaultMediaSourceFactory(activity).setDataSourceFactory(http)).build()
+    val trackSelector = DefaultTrackSelector(activity)
+    val player = ExoPlayer.Builder(activity)
+      .setTrackSelector(trackSelector)
+      .setMediaSourceFactory(DefaultMediaSourceFactory(activity).setDataSourceFactory(http))
+      .build()
     val view = PlayerView(activity).apply { this.player = player; setBackgroundColor(Color.BLACK) }
     val root = FrameLayout(activity).apply { addView(view) }
 
@@ -64,9 +84,38 @@ internal object PKVideoPlayer {
     fun action(label: String) = Button(activity).apply {
       text = label
       background = null
+      isAllCaps = false
       setTextColor(Color.WHITE)
       textSize = 18f
       setPadding(16, 8, 16, 8)
+    }
+    // The player keeps its own controls for the bottom sheet, and gains this
+    // row on top: the position bar and the rendition choices, with the speed.
+    val seek = SeekBar(activity).apply {
+      max = SEEK_STEPS
+      progress = 0
+      contentDescription = if (french) "Position de lecture" else "Playback position"
+      // The dialog theme carries no accent colour: tint the bar for a dark screen.
+      progressTintList = android.content.res.ColorStateList.valueOf(0xFF818CF8.toInt())
+      progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x40FFFFFF)
+      thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+    }
+    val elapsed = TextView(activity).apply {
+      setTextColor(Color.WHITE)
+      textSize = 12f
+      text = clock(0)
+    }
+    val total = TextView(activity).apply {
+      setTextColor(Color.WHITE)
+      textSize = 12f
+      text = clock(0)
+    }
+    val seekRow = LinearLayout(activity).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      addView(elapsed, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+      addView(seek, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+      addView(total, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
     val controls = LinearLayout(activity).apply {
       orientation = LinearLayout.HORIZONTAL
@@ -75,14 +124,78 @@ internal object PKVideoPlayer {
     var locked = false
     val lock = action("🔓")
     val speed = action("1×")
+    val quality = action("Auto")
     val close = action("✕")
+    var wantedHeight: Int? = null
+    var seeking = false
+
+    fun heights(): List<Int> = player.currentTracks.groups
+      .filter { it.type == C.TRACK_TYPE_VIDEO }
+      .flatMap { group ->
+        (0 until group.length).mapNotNull { index ->
+          if (group.isTrackSupported(index)) group.getTrackFormat(index).height.takeIf { it > 0 } else null
+        }
+      }
+      .distinct()
+      .sortedDescending()
+
+    fun applyQuality(height: Int?) {
+      wantedHeight = height
+      val parameters = trackSelector.buildUponParameters()
+      if (height == null) {
+        parameters.clearVideoSizeConstraints().setForceHighestSupportedBitrate(false)
+        quality.text = "Auto"
+      } else {
+        // A cap: the best rendition at or below that height is played.
+        parameters.setMaxVideoSize(Int.MAX_VALUE, height).setForceHighestSupportedBitrate(false)
+        quality.text = "${height}p"
+      }
+      trackSelector.setParameters(parameters)
+    }
+
+    quality.setOnClickListener {
+      val options = listOf<Int?>(null) + heights()
+      if (options.size <= 1) {
+        Toast.makeText(
+          activity,
+          if (french) "Une seule résolution disponible" else "Only one rendition available",
+          Toast.LENGTH_SHORT,
+        ).show()
+        return@setOnClickListener
+      }
+      val index = options.indexOf(wantedHeight)
+      applyQuality(options[(index + 1) % options.size])
+    }
+
+    seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+      override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+        if (!fromUser) return
+        seeking = true
+        val duration = player.duration
+        if (duration > 0) elapsed.text = clock(duration * value / SEEK_STEPS)
+      }
+
+      override fun onStartTrackingTouch(bar: SeekBar) {
+        seeking = true
+      }
+
+      override fun onStopTrackingTouch(bar: SeekBar) {
+        val duration = player.duration
+        if (duration > 0) player.seekTo(duration * bar.progress / SEEK_STEPS)
+        seeking = false
+      }
+    })
+
     lock.setOnClickListener {
       locked = !locked
       lock.text = if (locked) "🔒" else "🔓"
       view.useController = !locked
       // The hidden buttons keep their space so the lock stays under the same finger.
       speed.visibility = if (locked) View.INVISIBLE else View.VISIBLE
+      quality.visibility = if (locked) View.INVISIBLE else View.VISIBLE
       close.visibility = if (locked) View.INVISIBLE else View.VISIBLE
+      seek.isEnabled = !locked
+      seek.alpha = if (locked) 0.4f else 1f
     }
     speed.setOnClickListener {
       val rates = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
@@ -92,10 +205,33 @@ internal object PKVideoPlayer {
       speed.text = if (rate == rate.toInt().toFloat()) "${rate.toInt()}×" else "$rate×"
     }
     close.setOnClickListener { dialog.dismiss() }
+    controls.addView(quality)
     controls.addView(speed)
     controls.addView(lock)
     controls.addView(close)
-    root.addView(controls, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+    val panel = LinearLayout(activity).apply {
+      orientation = LinearLayout.VERTICAL
+      setBackgroundColor(0x99000000.toInt())
+      setPadding(12, 4, 12, 4)
+      addView(seekRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+      addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+    root.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+
+    // Keep the position and the time labels in step with the player.
+    val handler = Handler(Looper.getMainLooper())
+    val follow = object : Runnable {
+      override fun run() {
+        if (!dialog.isShowing) return
+        val duration = player.duration.coerceAtLeast(0)
+        if (!seeking && duration > 0) {
+          seek.progress = ((player.currentPosition.toDouble() / duration) * SEEK_STEPS).roundToInt().coerceIn(0, SEEK_STEPS)
+        }
+        elapsed.text = clock(player.currentPosition)
+        total.text = clock(duration)
+        handler.postDelayed(this, 500)
+      }
+    }
 
     // Left half: brightness. Right half: volume. A tap shows or hides the playback controls.
     val brightnessLabel = if (french) "Luminosité" else "Brightness"
@@ -148,6 +284,12 @@ internal object PKVideoPlayer {
       }
     }
     player.addListener(object : Player.Listener {
+      override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+        // A new rendition list can drop the one the user picked.
+        val wanted = wantedHeight
+        if (wanted != null && wanted !in heights()) applyQuality(null)
+      }
+
       override fun onPlayerError(error: PlaybackException) {
         Log.w(PKWEB_TAG, "stream playback failed: ${error.errorCodeName}")
         val reason = when {
@@ -163,8 +305,13 @@ internal object PKVideoPlayer {
       }
     })
     dialog.setContentView(root)
-    dialog.setOnDismissListener { view.player = null; player.release() }
+    dialog.setOnDismissListener {
+      handler.removeCallbacks(follow)
+      view.player = null
+      player.release()
+    }
     dialog.show()
+    handler.post(follow)
     dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
     player.setMediaItem(MediaItem.fromUri(url))
     player.prepare()

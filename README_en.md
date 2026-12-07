@@ -18,7 +18,8 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Live chat, original audio tracks, Shorts hiding and custom CSS.
 - The floating button opens six service icons in a fan; drag it anywhere and it keeps its place. In **PK Vidéocaster**, tap the count next to extensions to see tab previews. Favorite sites and page bookmarks remain separate, and a long press turns a saved page into a favorite site.
 - The home page's **+** button enters an address or imports a JSON/M3U library from a link (or pasted text) without adding it to the app.
-- During playback, tap **▶ → Play with the site player** to keep the site's session and controls, with playback speed, video brightness, volume and lock. The Android player remains available for compatible direct streams.
+- During playback, tap **▶ → Play with the site player** to keep the site's session and controls, with a progress bar, playback speed, video brightness, volume and lock. The Android player remains available for compatible direct streams, with its own position bar and resolution choice (Auto, 1080p, 720p...).
+- **SponsorBlock** is installed the first time the browser is used to skip sponsored segments; uBlock Origin blocks ads.
 - Supported sign-in fields use Android autofill. If a provider rejects the embedded browser, **Extensions → Open in system browser** lets you continue in a separate session.
 - Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history.
 - TV casting: on a video, open **⋮ → Cast with Web Video Caster** to hand its link to the Web Video Caster Android app.
