@@ -3,10 +3,9 @@ import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, TextI
 import { useValue } from '@legendapp/state/react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
-import PKWebModule from '@/modules/pk-web'
 import { updateUrl } from '@/states/ui'
 import { settings$, type FavoriteSite } from '@/states/settings'
-import { closeWebBrowser, isYouTubeSite, openWebBrowser } from '@/lib/web'
+import { closeWebBrowser, isYouTubeSite, openWebBrowser, playWebStream } from '@/lib/web'
 import { isDirectMedia, loadWebLibrary } from '@/lib/web-library'
 import { showToast } from '@/lib/toast'
 import { NouText } from '../NouText'
@@ -32,7 +31,7 @@ const open = (url: string) => {
 
 /** A stream file goes straight to the Android player; a page opens in the browser. */
 const openEntry = (url: string) => {
-  if (isDirectMedia(url)) void PKWebModule.playVideo(url, '').catch(() => showToast(t('web.playerError')))
+  if (isDirectMedia(url)) void playWebStream(url).catch(() => showToast(t('web.playerError')))
   else open(url)
 }
 

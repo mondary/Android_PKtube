@@ -63,6 +63,33 @@
   // Each port belongs to one element, including videos backed by a blob or
   // MediaSource. Playback stays in its original frame and login session.
   const players = new Map()
+  let fullscreenPlayer
+  let fullscreenBackground
+  const syncFullscreenPlayer = () => {
+    const element = document.fullscreenElement
+    // A site may paint the letterbox area with its normal (often white) background.
+    if (fullscreenBackground?.element !== element) {
+      if (fullscreenBackground) {
+        const { element, color, priority } = fullscreenBackground
+        if (color) element.style.setProperty('background-color', color, priority)
+        else element.style.removeProperty('background-color')
+      }
+      fullscreenBackground = element?.style ? {
+        element,
+        color: element.style.getPropertyValue('background-color'),
+        priority: element.style.getPropertyPriority('background-color'),
+      } : undefined
+      fullscreenBackground?.element.style.setProperty('background-color', 'black', 'important')
+    }
+    // A cross-origin iframe reports its own video. The parent only sees the iframe.
+    const candidates = [...players.keys()].filter(video => element?.contains(video) && video.isConnected)
+    const next = candidates.find(video => !video.paused) || candidates[0]
+    if (fullscreenPlayer === next) return
+    players.get(fullscreenPlayer)?.postMessage(JSON.stringify({ kind: 'fullscreen-exit' }))
+    fullscreenPlayer = next
+    if (next) players.get(next).postMessage(JSON.stringify({ kind: 'fullscreen' }))
+  }
+  document.addEventListener('fullscreenchange', syncFullscreenPlayer)
   const attach = (video) => {
     if (players.has(video) || players.size >= MAX_STREAMS || !(video.currentSrc || video.src || video.srcObject)) return
     try {
@@ -72,6 +99,15 @@
       // videos and each open port would otherwise talk every half second.
       let wanted = false
       let lastState = 0
+      let originalFit
+      let resumeAfterHandoff = false
+      const restoreFit = () => {
+        if (!originalFit) return
+        const [value, priority] = originalFit
+        if (value) video.style.setProperty('object-fit', value, priority)
+        else video.style.removeProperty('object-fit')
+        originalFit = undefined
+      }
       const sendState = (force = false) => {
         if (!wanted || !video.isConnected) return
         const now = Date.now()
@@ -83,26 +119,50 @@
             current: video.currentTime || 0,
             duration: Number.isFinite(video.duration) ? video.duration : 0,
             paused: video.paused,
-            buffered: video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0,
+            rate: video.playbackRate,
+            volume: video.muted ? 0 : video.volume,
           }))
         } catch { /* the port is closing */ }
       }
       const timer = setInterval(() => sendState(), 500)
-      for (const name of ['play', 'pause', 'seeked', 'durationchange', 'ended']) {
-        video.addEventListener(name, () => sendState(true))
+      const stateEvents = ['play', 'pause', 'seeked', 'durationchange', 'ended', 'ratechange', 'volumechange']
+      const onStateChange = () => sendState(true)
+      for (const name of stateEvents) {
+        video.addEventListener(name, onStateChange)
       }
       port.onDisconnect.addListener(() => {
         clearInterval(timer)
+        for (const name of stateEvents) video.removeEventListener(name, onStateChange)
+        restoreFit()
         players.delete(video)
       })
       port.onMessage.addListener(({ action, value }) => {
-        if (action === 'open') {
+        if (action === 'open' || action === 'attach') {
           wanted = true
-          video.scrollIntoView({ block: 'center' })
-          if (video.paused) video.play().catch(() => {})
+          if (action === 'open') {
+            if (!document.fullscreenElement) video.scrollIntoView({ block: 'center' })
+            if (video.paused) video.play().catch(() => {})
+          }
           sendState(true)
         }
-        if (action === 'release') wanted = false
+        if (action === 'release') {
+          wanted = false
+          restoreFit()
+        }
+        if (action === 'handoff') {
+          resumeAfterHandoff ||= !video.paused
+          video.pause()
+        }
+        if (action === 'return') {
+          if (resumeAfterHandoff) video.play().catch(() => {})
+        }
+        if (action === 'return' || action === 'finish-handoff') {
+          resumeAfterHandoff = false
+        }
+        if (action === 'resize') {
+          originalFit ??= [video.style.getPropertyValue('object-fit'), video.style.getPropertyPriority('object-fit')]
+          video.style.setProperty('object-fit', ['contain', 'cover', 'fill'][value] || 'contain', 'important')
+        }
         if (action === 'pause') video.pause()
         if (action === 'play') video.play().catch(() => {})
         if (action === 'seek') {
@@ -137,6 +197,7 @@
       report(video.src, true)
       for (const source of video.querySelectorAll('source[src]')) report(source.src, true)
     }
+    syncFullscreenPlayer()
     for (const frame of document.querySelectorAll('iframe[src]')) {
       if (isYouTube(frame.src) && /\/embed\/[^/?#]+/.test(frame.src)) report(frame.src, true)
     }

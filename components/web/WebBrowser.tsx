@@ -7,7 +7,7 @@ import PKWebModule, { PKWebView, type PKWebViewRef, type PKWebState } from '@/mo
 import { ui$, updateUrl } from '@/states/ui'
 import { settings$ } from '@/states/settings'
 import { retryNativeViewCall } from '@/lib/native-view-call'
-import { closeWebBrowser, ensureAdBlocker, ensureSponsorBlock, toWebAddress, WEB_HOME } from '@/lib/web'
+import { closeWebBrowser, ensureAdBlocker, ensureSponsorBlock, playWebStream, toWebAddress, VIDEO_RESIZE_MODES, WEB_HOME } from '@/lib/web'
 import { showToast } from '@/lib/toast'
 import { MaterialButton } from '../button/IconButtons'
 import { WebExtensions } from './WebExtensions'
@@ -18,7 +18,6 @@ import { t } from 'i18next'
 import { isAndroid } from '@/lib/utils'
 import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { setPlayerFullscreenAllowed } from '@/lib/split-view'
-import { StatusBar } from 'expo-status-bar'
 
 const EMPTY: PKWebState = {
   url: '',
@@ -39,7 +38,9 @@ type DetectedVideo = {
   cookies?: string
   userAgent?: string
 }
-type PlayerProgress = { current: number; duration: number }
+type PlayerProgress = { current: number; duration: number; paused: boolean }
+const INITIAL_PROGRESS = { current: 0, duration: 0, paused: true }
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 
 /** m:ss, or h:mm:ss for a long stream. */
 const clock = (seconds: number) => {
@@ -119,6 +120,7 @@ type BrowserTab = {
   state: PKWebState
   detectedVideos?: DetectedVideo[]
   players?: DetectedVideo[]
+  fullscreenPlayer?: string
   service?: string
 }
 
@@ -211,20 +213,21 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const [streamsOpen, setStreamsOpen] = useState(false)
   const [tabsOpen, setTabsOpen] = useState(false)
   const [previews, setPreviews] = useState<Record<string, string>>({})
-  const [sitePlayer, setSitePlayer] = useState('')
+  const [manualPlayer, setManualPlayer] = useState<{ tab: string; id: string }>()
   const [locked, setLocked] = useState(false)
   const [rate, setRate] = useState(1)
   const [volume, setVolume] = useState(1)
-  const [dim, setDim] = useState(0)
-  const [progress, setProgress] = useState<PlayerProgress>({ current: 0, duration: 0 })
+  const [progress, setProgress] = useState<PlayerProgress>(INITIAL_PROGRESS)
   const [brightness, setBrightness] = useState(1)
-  const [panel, setPanel] = useState<'none' | 'brightness' | 'volume'>('none')
+  const [panel, setPanel] = useState<'none' | 'brightness' | 'volume' | 'speed' | 'resize'>('none')
   const [collapsed, setCollapsed] = useState(false)
   const [touched, setTouched] = useState(0)
   const bump = () => setTouched(Date.now())
   const sitePlayerRef = useRef('')
   const seekingRef = useRef(false)
+  const nativePlayerOpen = useRef(false)
   const [chromeHidden, setChromeHidden] = useState(false)
+  const resizeMode = useValue(settings$.playerResizeMode)
 
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0]
   // The start page is the tab that has no address yet. Deriving it from the
@@ -235,7 +238,12 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const players = activeTab?.players ?? []
   const count = detectedVideos.length || players.length
   const state = activeTab?.state ?? EMPTY
+  const fullscreen = !!(state.fullscreen || activeTab?.fullscreenPlayer)
+  const manualId = manualPlayer?.tab === activeId ? manualPlayer.id : ''
+  const sitePlayer = activeTab?.fullscreenPlayer || manualId
+  const overlay = !!sitePlayer || fullscreen
   const stateRef = useRef(state)
+  const fullscreenRef = useRef(fullscreen)
   const tabIds = tabs.map((tab) => tab.id).join(',')
 
   // The browser owns the whole window: the layout drops its status and
@@ -252,8 +260,8 @@ function WebBrowserPage({ open }: { open: boolean }) {
 
   // A fullscreen page player gets the whole screen, system bars included.
   useEffect(() => {
-    void PKWebModule.setFullscreenBars(open && state.fullscreen).catch(() => undefined)
-  }, [open, state.fullscreen])
+    void PKWebModule.setFullscreenBars(open && fullscreen).catch(() => undefined)
+  }, [open, fullscreen])
   useEffect(() => () => {
     void PKWebModule.setFullscreenBars(false).catch(() => undefined)
   }, [])
@@ -262,13 +270,12 @@ function WebBrowserPage({ open }: { open: boolean }) {
   // have to be closed here, or closing the browser leaves them on screen.
   useEffect(() => {
     if (open) return
-    const id = sitePlayerRef.current
-    if (id) void refs.current[activeIdRef.current]?.controlVideo(id, 'release', 0).catch(() => false)
+    if (fullscreenRef.current) void refs.current[activeIdRef.current]?.exitFullscreen()
     setTabsOpen(false)
     setStreamsOpen(false)
-    setSitePlayer('')
+    setManualPlayer(undefined)
     setPanel('none')
-    setProgress({ current: 0, duration: 0 })
+    setProgress(INITIAL_PROGRESS)
   }, [open])
 
   useEffect(() => {
@@ -312,7 +319,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
 
   useEffect(() => {
     if (!open) return
-    setSitePlayer('')
+    setManualPlayer(undefined)
     setTabsOpen(false)
     // One tab per service: asking for one that is already open returns to it.
     const key = target || 'about:blank'
@@ -335,7 +342,12 @@ function WebBrowserPage({ open }: { open: boolean }) {
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!open) return false
-      if (sitePlayer) { setSitePlayer(''); return true }
+      if (fullscreenRef.current) {
+        setManualPlayer(undefined)
+        void refs.current[activeIdRef.current]?.exitFullscreen()
+        return true
+      }
+      if (sitePlayer) { setManualPlayer(undefined); return true }
       if (ui$.webExtensionsOpen.get()) {
         ui$.webExtensionsOpen.set(false)
         return true
@@ -345,10 +357,6 @@ function WebBrowserPage({ open }: { open: boolean }) {
         // The start page has no history of its own: Back leaves the tab.
         if (tabsRef.current.length > 1) closeTabRef.current(activeIdRef.current)
         else closeWebBrowser()
-        return true
-      }
-      if (current.fullscreen) {
-        void refs.current[activeIdRef.current]?.exitFullscreen()
         return true
       }
       if (current.canGoBack) {
@@ -449,56 +457,123 @@ function WebBrowserPage({ open }: { open: boolean }) {
     refs.current[activeId]?.controlVideo(id, action, value).catch(() => false)
 
   useEffect(() => {
-    sitePlayerRef.current = sitePlayer
-  }, [sitePlayer])
-
-  const openPlayer = async (id: string) => {
-    if (!await control(id, 'open')) { showToast(t('web.playerError')); return }
+    if (!open || !overlay) return
     setLocked(false)
-    setDim(0)
-    setRate(1)
-    setVolume(1)
-    setProgress({ current: 0, duration: 0 })
     setBrightness(1)
     setPanel('none')
     setCollapsed(false)
-    setSitePlayer(id)
+  }, [activeId, open, overlay, fullscreen])
+
+  useEffect(() => {
+    if (!open || !sitePlayer) return
+    const view = refs.current[activeId]
+    sitePlayerRef.current = sitePlayer
+    seekingRef.current = false
+    setRate(1)
+    setVolume(1)
+    setProgress(INITIAL_PROGRESS)
+    void view?.controlVideo(sitePlayer, 'attach', 0).catch(() => false)
+    return () => {
+      sitePlayerRef.current = ''
+      void view?.controlVideo(sitePlayer, 'release', 0).catch(() => false)
+    }
+  }, [activeId, open, sitePlayer])
+
+  useEffect(() => {
+    if (!open || !sitePlayer) return
+    void refs.current[activeId]?.controlVideo(sitePlayer, 'resize', VIDEO_RESIZE_MODES.indexOf(resizeMode)).catch(() => false)
+  }, [activeId, open, sitePlayer, resizeMode])
+
+  const openPlayer = async (id: string) => {
+    if (!await control(id, 'open')) { showToast(t('web.playerError')); return }
+    if (activeIdRef.current !== activeId || !ui$.webOpen.peek()) return
+    if (fullscreen && sitePlayer && sitePlayer !== id) {
+      void control(sitePlayer, 'pause')
+      void refs.current[activeId]?.exitFullscreen()
+    }
+    setManualPlayer({ tab: activeId, id })
+    setCollapsed(false)
+    bump()
     setStreamsOpen(false)
+  }
+
+  const playStream = async (video: DetectedVideo) => {
+    if (nativePlayerOpen.current) return
+    setStreamsOpen(false)
+    if (/^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i.test(video.url)) {
+      closeWebBrowser()
+      updateUrl(toYouTubeWatchUrl(video.url))
+      return
+    }
+
+    nativePlayerOpen.current = true
+    const handoff = sitePlayer || (players.length === 1 ? players[0].url : '')
+    try {
+      if (handoff) await control(handoff, 'handoff')
+      const result = await playWebStream(video.url, {
+        referer: video.referer || state.url,
+        userAgent: video.userAgent,
+        cookies: video.cookies,
+        canChooseStream: count > 1 || players.length > 0,
+      })
+      if (activeIdRef.current !== activeId || !ui$.webOpen.peek()) return
+      if (result.chooseStream) {
+        setStreamsOpen(true)
+      } else if (!result.started) {
+        if (handoff) {
+          showToast(t('web.playerFallback'))
+          await control(handoff, 'return')
+          setManualPlayer({ tab: activeId, id: handoff })
+          setCollapsed(false)
+          bump()
+        } else if (players.length) {
+          setStreamsOpen(true)
+        }
+      } else if (handoff) {
+        void control(handoff, 'finish-handoff')
+      }
+    } catch {
+      if (handoff) void control(handoff, 'return')
+      showToast(t('web.playerError'))
+    } finally {
+      nativePlayerOpen.current = false
+    }
   }
 
   // The panel covers the page's own controls; it folds away when left alone.
   useEffect(() => {
-    if (!sitePlayer || collapsed || locked || panel !== 'none') return
-    const timer = setTimeout(() => setCollapsed(true), 8000)
+    if (!overlay || collapsed || locked || panel !== 'none' || streamsOpen) return
+    if (sitePlayer && progress.paused) return
+    const timer = setTimeout(() => setCollapsed(true), 12000)
     return () => clearTimeout(timer)
-  }, [sitePlayer, collapsed, locked, panel, touched])
+  }, [overlay, sitePlayer, progress.paused, collapsed, locked, panel, streamsOpen, touched])
 
   const leavePlayer = () => {
-    if (state.fullscreen) void refs.current[activeId]?.exitFullscreen()
-    if (sitePlayer) void control(sitePlayer, 'release')
-    setSitePlayer('')
+    if (fullscreen) void refs.current[activeId]?.exitFullscreen()
+    setManualPlayer(undefined)
     setPanel('none')
-    setProgress({ current: 0, duration: 0 })
+    setProgress(INITIAL_PROGRESS)
   }
 
   useEffect(() => {
     stateRef.current = state
+    fullscreenRef.current = fullscreen
     homeRef.current = home
     tabsRef.current = tabs
     activeIdRef.current = activeId
     closeTabRef.current = closeTab
-  }, [state, tabs, activeId, closeTab, home])
+  }, [state, fullscreen, tabs, activeId, closeTab, home])
 
   return (
     <View
       className="flex-1 bg-white dark:bg-zinc-950"
       style={{
-        paddingTop: state.fullscreen ? 0 : insets.top,
-        paddingBottom: state.fullscreen ? 0 : insets.bottom,
+        backgroundColor: fullscreen ? '#000' : undefined,
+        paddingTop: fullscreen ? 0 : insets.top,
+        paddingBottom: fullscreen ? 0 : insets.bottom,
       }}
     >
-      <StatusBar hidden={open && state.fullscreen} />
-      {!state.fullscreen && !sitePlayer && !chromeHidden && (
+      {!overlay && !chromeHidden && (
         <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
           <MaterialButton
             name="arrow-back"
@@ -621,7 +696,8 @@ function WebBrowserPage({ open }: { open: boolean }) {
           </ScrollView>
         </View>
       </Modal>
-      <Modal visible={streamsOpen} transparent animationType="slide" onRequestClose={() => setStreamsOpen(false)}>
+      <Modal visible={streamsOpen} transparent statusBarTranslucent={fullscreen} navigationBarTranslucent={fullscreen}
+        animationType="slide" onRequestClose={() => setStreamsOpen(false)}>
         <View className="flex-1 justify-end bg-black/50">
           <View className="max-h-[70%] rounded-t-3xl bg-white p-4 dark:bg-zinc-900" style={{ paddingBottom: insets.bottom + 12 }}>
             <View className="flex-row items-center">
@@ -641,37 +717,11 @@ function WebBrowserPage({ open }: { open: boolean }) {
                 <NouText className="pb-1 text-xs text-zinc-500">{t('web.directStreamHint')}</NouText>
               )}
               {[...detectedVideos].reverse().map((video) => (
-                <Pressable key={video.url} className="border-b border-zinc-200 py-3 dark:border-zinc-800" onPress={() => {
-                  setStreamsOpen(false)
-                  if (/^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i.test(video.url)) {
-                    closeWebBrowser()
-                    updateUrl(toYouTubeWatchUrl(video.url))
-                  } else {
-                    void PKWebModule.playVideo(
-                      video.url,
-                      video.referer || state.url,
-                      video.userAgent || '',
-                      video.cookies || '',
-                      settings$.playerResizeMode.peek(),
-                    )
-                      .then((result) => {
-                        // Remember the display mode picked inside the player.
-                        if (result?.resizeMode && result.resizeMode !== settings$.playerResizeMode.peek()) {
-                          settings$.playerResizeMode.set(result.resizeMode as 'fit' | 'zoom' | 'fill')
-                        }
-                        // The stream needs the site's session (cookies, DRM, MSE):
-                        // fall back to the player the page already has.
-                        if (result?.started === false && players.length) {
-                          showToast(t('web.playerFallback'))
-                          void openPlayer(players[0].url)
-                        }
-                      })
-                      .catch(() => showToast(t('web.playerError')))
-                  }
-                }}>
+                <Pressable key={video.url} accessibilityRole="button"
+                  className="border-b border-zinc-200 py-3 dark:border-zinc-800" onPress={() => void playStream(video)}>
                   <View className="flex-row items-center gap-2">
                     <NouText className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                      {streamKind(video.url)}
+                       {streamKind(video.url)}
                     </NouText>
                     <NouText numberOfLines={1} className="flex-1 font-semibold">{video.title}</NouText>
                   </View>
@@ -700,7 +750,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
               ref={(instance) => {
                 refs.current[tab.id] = instance
               }}
-              style={{ flex: 1 }}
+               style={{ flex: 1 }}
               onNavigate={(event) => {
                 const next = event.nativeEvent
                 setTabs((current) =>
@@ -713,6 +763,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
                           // A document that starts loading replaces the page and its streams;
                           // an address change alone (in-page navigation) keeps them.
                           detectedVideos: next.loading && !entry.state.loading ? [] : entry.detectedVideos,
+                          fullscreenPlayer: next.loading && !entry.state.loading ? undefined : entry.fullscreenPlayer,
                         }
                       : entry,
                   ),
@@ -726,28 +777,43 @@ function WebBrowserPage({ open }: { open: boolean }) {
                   if (tab.id === activeIdRef.current && !homeRef.current) setChromeHidden(message.direction === 'down')
                   return
                 }
-                if (message.type === 'site-state' && message.state) {
-                  if (message.url === sitePlayerRef.current && !seekingRef.current) {
-                    try {
-                      const state = JSON.parse(message.state) as { current?: number; duration?: number }
-                      setProgress({
-                        current: Number(state.current) || 0,
-                        duration: Number(state.duration) || 0,
-                      })
-                    } catch { /* an older content script */ }
-                  }
-                  return
-                }
+                 if (message.type === 'site-state' && message.state) {
+                   if (tab.id === activeIdRef.current && message.url === sitePlayerRef.current) {
+                     try {
+                       const playback = JSON.parse(message.state) as Partial<PlayerProgress & { rate: number; volume: number }>
+                       setProgress(previous => ({
+                         current: seekingRef.current ? previous.current : Number(playback.current) || 0,
+                         duration: Number(playback.duration) || 0,
+                         paused: playback.paused ?? true,
+                       }))
+                       if (typeof playback.rate === 'number') setRate(playback.rate)
+                       if (typeof playback.volume === 'number') setVolume(playback.volume)
+                     } catch { /* an older content script */ }
+                   }
+                   return
+                 }
+                 if ((message.type === 'site-fullscreen' || message.type === 'site-fullscreen-exit') && message.url) {
+                   setTabs(current => current.map(entry => entry.id !== tab.id ? entry : {
+                     ...entry,
+                     fullscreenPlayer: message.type === 'site-fullscreen' ? message.url
+                       : entry.fullscreenPlayer === message.url ? undefined : entry.fullscreenPlayer,
+                   }))
+                   return
+                 }
                 if ((message.type === 'site-player' || message.type === 'remove-player') && message.url) {
                   const player = { url: message.url, title: message.title || t('web.sitePlayer') }
                   setTabs(current => current.map(entry => {
                     if (entry.id !== tab.id) return entry
                     const others = (entry.players ?? []).filter(p => p.url !== player.url)
-                    return { ...entry, players: message.type === 'site-player' ? [...others, player] : others }
+                     return message.type === 'site-player'
+                       ? { ...entry, players: [...others, player] }
+                       : {
+                           ...entry, players: others,
+                           fullscreenPlayer: entry.fullscreenPlayer === player.url ? undefined : entry.fullscreenPlayer,
+                         }
                   }))
                   if (message.type === 'remove-player') {
-                    setSitePlayer(current => current === player.url ? '' : current)
-                    setProgress({ current: 0, duration: 0 })
+                     setManualPlayer(current => current?.tab === tab.id && current.id === player.url ? undefined : current)
                   }
                 }
                 if (message.type === 'download') showToast(t('web.downloadStarted'))
@@ -786,11 +852,8 @@ function WebBrowserPage({ open }: { open: boolean }) {
           </View>
         ))}
       </View>
-      {open && <ServiceSelector hidden={!!sitePlayer || state.fullscreen || extensionsOpen} />}
-      {state.fullscreen && !sitePlayer && players.length > 0 &&
-        <MaterialButton style={{ position: 'absolute', top: insets.top, right: 8, backgroundColor: '#27272a', borderRadius: 22 }}
-          name="tune" color="white" accessibilityLabel={t('web.sitePlayer')} onPress={() => setStreamsOpen(true)} />}
-      {!!sitePlayer && <>
+       {open && <ServiceSelector hidden={overlay || extensionsOpen} />}
+       {overlay && <>
         <View
           pointerEvents={locked ? 'auto' : 'none'}
           style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(1 - brightness) * 0.9})` }]}
@@ -806,8 +869,8 @@ function WebBrowserPage({ open }: { open: boolean }) {
             accessibilityLabel={t('web.controlsShow')}
             style={{
               position: 'absolute',
-              right: 8,
-              bottom: state.fullscreen ? 8 : insets.bottom + 8,
+               right: fullscreen ? insets.right + 8 : 8,
+               bottom: fullscreen ? 8 : insets.bottom + 8,
               width: 44,
               height: 44,
               borderRadius: 22,
@@ -821,15 +884,15 @@ function WebBrowserPage({ open }: { open: boolean }) {
         ) : (
         <View style={{
           position: 'absolute',
-          left: 8,
-          right: 8,
-          bottom: state.fullscreen ? 8 : insets.bottom + 8,
+           left: fullscreen ? insets.left + 8 : 8,
+           right: fullscreen ? insets.right + 8 : 8,
+           bottom: fullscreen ? 8 : insets.bottom + 8,
           backgroundColor: '#27272aF2',
           borderRadius: 14,
           paddingHorizontal: 10,
           paddingVertical: 4,
         }}>
-          {!locked && panel !== 'none' && (
+           {!locked && sitePlayer && (panel === 'brightness' || panel === 'volume') && (
             <View className="flex-row items-center gap-2 px-1">
               <MaterialIcons
                 name={panel === 'brightness' ? 'brightness-6' : volume === 0 ? 'volume-off' : 'volume-up'}
@@ -853,8 +916,30 @@ function WebBrowserPage({ open }: { open: boolean }) {
               </NouText>
             </View>
           )}
-          {!locked && (
-            <View className="flex-row items-center">
+           {!locked && sitePlayer && (panel === 'speed' || panel === 'resize') && (
+             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>
+               {panel === 'speed' ? PLAYBACK_RATES.map(option => (
+                 <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: rate === option }}
+                   className="min-h-11 justify-center rounded px-2"
+                   style={{ backgroundColor: rate === option ? '#4338ca' : undefined }}
+                   onPress={() => { bump(); setRate(option); setPanel('none'); void control(sitePlayer, 'speed', option) }}>
+                   <NouText style={{ color: 'white' }}>{option}×</NouText>
+                 </Pressable>
+               )) : VIDEO_RESIZE_MODES.map(option => (
+                 <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: resizeMode === option }}
+                   className="min-h-11 justify-center rounded px-2"
+                   style={{ backgroundColor: resizeMode === option ? '#4338ca' : undefined }}
+                   onPress={() => { bump(); settings$.playerResizeMode.set(option); setPanel('none') }}>
+                   <NouText style={{ color: 'white' }}>{t(`settings.playerResize.${option}`)}</NouText>
+                 </Pressable>
+               ))}
+             </ScrollView>
+           )}
+           {!locked && sitePlayer && (
+             <View className="flex-row items-center">
+               <MaterialButton name={progress.paused ? 'play-arrow' : 'pause'} color="white"
+                 accessibilityLabel={t(progress.paused ? 'web.play' : 'web.pause')}
+                 onPress={() => { bump(); void control(sitePlayer, progress.paused ? 'play' : 'pause') }} />
               <NouText style={{ color: 'white', width: 36 }} className="text-[10px]">{clock(progress.current)}</NouText>
               <SeekBar
                 current={progress.current}
@@ -874,13 +959,15 @@ function WebBrowserPage({ open }: { open: boolean }) {
               </NouText>
             </View>
           )}
-          <View className="flex-row items-center justify-end">
-            {!locked && <>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('web.speed')} className="h-9 min-w-11 items-center justify-center"
-                onPress={() => {
-                  const next = [0.5, 0.75, 1, 1.25, 1.5, 2].find(n => n > rate) ?? 0.5
-                  bump(); setRate(next); void control(sitePlayer, 'speed', next)
-                }}><NouText style={{ color: 'white' }}>{rate}×</NouText></Pressable>
+           <View className="flex-row flex-wrap items-center justify-end">
+             {!locked && sitePlayer && <>
+               <Pressable accessibilityRole="button" accessibilityLabel={t('web.speed')} className="h-9 min-w-11 items-center justify-center"
+                 onPress={() => { bump(); setPanel(panel === 'speed' ? 'none' : 'speed') }}>
+                 <NouText style={{ color: 'white' }}>{rate}×</NouText>
+               </Pressable>
+               <MaterialButton name="aspect-ratio" color={panel === 'resize' ? '#c7d2fe' : 'white'}
+                 accessibilityLabel={t('settings.playerResize.label')}
+                 onPress={() => { bump(); setPanel(panel === 'resize' ? 'none' : 'resize') }} />
               <MaterialButton
                 name="brightness-6"
                 color={panel === 'brightness' ? '#c7d2fe' : 'white'}
@@ -899,12 +986,16 @@ function WebBrowserPage({ open }: { open: boolean }) {
                   setPanel(panel === 'volume' ? 'none' : 'volume')
                 }}
               />
-              <MaterialButton name="unfold-less" color="white" accessibilityLabel={t('web.controlsHide')}
-                onPress={() => { bump(); setCollapsed(true) }} />
+             </>}
+             {!locked && <>
+               {count > 0 && <MaterialButton name="video-library" color="white" accessibilityLabel={t('web.streamsCount', { count })}
+                 onPress={() => { bump(); setPanel('none'); setStreamsOpen(true) }} />}
+               <MaterialButton name="unfold-less" color="white" accessibilityLabel={t('web.controlsHide')}
+                 onPress={() => { bump(); setCollapsed(true) }} />
               <MaterialButton name="close" color="white" accessibilityLabel={t('web.closeMenu')} onPress={leavePlayer} />
             </>}
-            <MaterialButton name={locked ? 'lock' : 'lock-open'} color="white" accessibilityLabel={t(locked ? 'web.unlock' : 'web.lock')}
-              onPress={() => { bump(); setLocked(!locked) }} />
+             {!!sitePlayer && <MaterialButton name={locked ? 'lock' : 'lock-open'} color="white" accessibilityLabel={t(locked ? 'web.unlock' : 'web.lock')}
+               onPress={() => { bump(); setPanel('none'); setLocked(!locked) }} />}
           </View>
         </View>
         )}

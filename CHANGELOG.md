@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.39]
+
+- Rend le plein écran du navigateur immersif pour supprimer la bande claire sous la vidéo et affiche automatiquement les commandes PK repliables.
+- Ajoute au lecteur du site la lecture/pause, le choix du cadrage et un accès aux flux détectés. Le menu de vitesse propose jusqu’à 2×.
+- Le lecteur Android propose des menus de vitesse, de qualité et de cadrage, et permet de revenir au choix du flux. Il indique le chargement et revient au navigateur si le flux reste bloqué au démarrage.
+
 ## [2026.12.38]
 
 - Ajoute le choix du format d’image du lecteur Android : **Ajusté** (toute l’image), **Rempli** (recadrée plein écran) ou **Étiré**, depuis le lecteur et depuis les réglages. Le choix est conservé.

@@ -1,6 +1,9 @@
 package expo.modules.pkweb
 
 import android.content.Context
+import android.os.Build
+import android.view.Window
+import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -14,6 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class PKWebModule : Module() {
+  private var immersiveWindow: Window? = null
+  private var previousCutoutMode = 0
+  private var previousNavigationContrast = false
+
   private fun context(): Context =
     appContext.reactContext?.applicationContext ?: throw IllegalStateException("Application context is unavailable")
 
@@ -22,13 +29,15 @@ class PKWebModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("PKWeb")
 
-    AsyncFunction("playVideo") Coroutine { url: String, referer: String, userAgent: String, cookies: String, resizeMode: String ->
+    AsyncFunction("playVideo") Coroutine { url: String, referer: String, userAgent: String, cookies: String, resizeMode: String, canChooseStream: Boolean ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
       withContext(Dispatchers.Main) {
         suspendCancellableCoroutine<Map<String, Any>> { continuation ->
           try {
-            PKVideoPlayer.show(activity, url, referer, userAgent, cookies, resizeMode) { started, mode ->
-              if (continuation.isActive) continuation.resume(mapOf("started" to started, "resizeMode" to mode))
+            PKVideoPlayer.show(activity, url, referer, userAgent, cookies, resizeMode, canChooseStream) { started, mode, chooseStream ->
+              if (continuation.isActive) continuation.resume(mapOf(
+                "started" to started, "resizeMode" to mode, "chooseStream" to chooseStream,
+              ))
             }
           } catch (error: Exception) {
             if (continuation.isActive) continuation.resumeWithException(error)
@@ -41,14 +50,30 @@ class PKWebModule : Module() {
     // navigation bar, a swipe brings them back.
     AsyncFunction("setFullscreenBars") Coroutine { hidden: Boolean ->
       onMain {
-        val window = appContext.currentActivity?.window ?: return@onMain
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (hidden) {
+          val window = appContext.currentActivity?.window ?: return@onMain
+          if (immersiveWindow !== window) {
+            restoreFullscreenWindow()
+            immersiveWindow = window
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+              previousCutoutMode = window.attributes.layoutInDisplayCutoutMode
+              window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                  WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+              }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+              previousNavigationContrast = window.isNavigationBarContrastEnforced
+              window.isNavigationBarContrastEnforced = false
+            }
+          }
+          val controller = WindowCompat.getInsetsController(window, window.decorView)
           controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
           controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
-          controller.show(WindowInsetsCompat.Type.systemBars())
+          restoreFullscreenWindow()
         }
       }
     }
@@ -91,6 +116,21 @@ class PKWebModule : Module() {
       AsyncFunction("setDesktopMode") Coroutine { view: PKWebView, enabled: Boolean ->
         onMain { view.setDesktopMode(enabled) }
       }
+    }
+  }
+
+  private fun restoreFullscreenWindow() {
+    val window = immersiveWindow ?: return
+    immersiveWindow = null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = previousCutoutMode }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      window.isNavigationBarContrastEnforced = previousNavigationContrast
+    }
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+      show(WindowInsetsCompat.Type.systemBars())
     }
   }
 }

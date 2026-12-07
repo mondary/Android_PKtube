@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.DownloadManager
 import android.app.Dialog
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -235,7 +236,9 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
 
     override fun onFullScreen(session: GeckoSession, value: Boolean) {
       post {
+        if (closed || session !== this@PKWebView.session) return@post
         fullscreen = value
+        setBackgroundColor(if (value) Color.BLACK else Color.TRANSPARENT)
         publish()
       }
     }
@@ -563,7 +566,8 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
           when (type) {
             "scroll" -> mapOf("type" to "scroll", "direction" to detectedUrl)
             // A site player port: the url field carries its id, not an address.
-            "site-player", "remove-player" -> mapOf("type" to type, "url" to detectedUrl, "title" to detectedTitle)
+            "site-player", "remove-player", "site-fullscreen", "site-fullscreen-exit" ->
+              mapOf("type" to type, "url" to detectedUrl, "title" to detectedTitle)
             "site-state" -> mapOf("type" to type, "url" to detectedUrl, "state" to detectedTitle)
             else -> {
               val meta = runCatching { org.json.JSONObject(detectedTitle) }.getOrNull()

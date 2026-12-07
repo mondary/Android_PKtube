@@ -567,6 +567,8 @@
   "web": {
     "services": "Choose a service",
     "closeMenu": "Close controls",
+    "play": "Play",
+    "pause": "Pause",
     "openTabs_one": "{{count}} open tab",
     "openTabs_other": "{{count}} open tabs",
     "sitePlayer": "Play with the site player",

@@ -108,6 +108,8 @@ internal object Gecko {
           when (payload?.optString("kind")) {
             // The live position the controls draw their progress bar from.
             "state" -> callback?.invoke("site-state", id, message)
+            "fullscreen" -> callback?.invoke("site-fullscreen", id, "")
+            "fullscreen-exit" -> callback?.invoke("site-fullscreen-exit", id, "")
             "title" -> callback?.invoke("site-player", id, payload.optString("title").take(180))
             // Content scripts from before the envelope only sent their title.
             else -> callback?.invoke("site-player", id, message.take(180))

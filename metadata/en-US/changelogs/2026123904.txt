@@ -1,0 +1,1 @@
+Browser fullscreen uses the whole screen and automatically shows collapsible PK controls. Choose playback speed, picture fit or a detected stream. The Android player offers speed, quality and picture menus, can return to stream selection, and returns to the browser if playback stalls at startup.
