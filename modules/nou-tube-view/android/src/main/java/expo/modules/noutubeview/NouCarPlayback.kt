@@ -11,7 +11,7 @@ import org.json.JSONArray
 /** Plays in the service, so choosing a track never has to open a phone activity. */
 internal class NouCarPlayback(
   context: Context,
-  private val progress: (playing: Boolean, position: Long, duration: Long) -> Unit,
+  private val progress: (playing: Boolean, position: Long, duration: Long, liked: Boolean) -> Unit,
   private val failed: () -> Unit,
 ) {
   private val view = context.createCarWebView(autoplay = true)
@@ -61,6 +61,43 @@ internal class NouCarPlayback(
   fun seekBy(seconds: Long) = videoCommand("video.currentTime = Math.max(0, video.currentTime + $seconds)")
   fun setRate(rate: Double) = videoCommand("video.playbackRate = $rate")
 
+  /* The car has no like button of its own: the page's is clicked from here and
+   * the state it reports back is what the session draws. The selector list
+   * follows YouTube's renames, and aria-pressed is the state the site keeps. */
+  fun toggleLike(onResult: (Boolean) -> Unit) {
+    view.evaluateJavascript(
+      """
+        (() => {
+          const selectors = ['like-button-view-model button', 'ytm-like-button-renderer button',
+            '#like-button button', 'segmented-like-dislike-button-view-model button'];
+          const find = () => {
+            for (const selector of selectors) {
+              const button = document.querySelector(selector);
+              if (button) return button;
+            }
+            return null;
+          };
+          const state = (button) => {
+            if (!button) return false;
+            const label = (button.getAttribute('aria-label') || '').toLowerCase();
+            return button.getAttribute('aria-pressed') === 'true' ||
+              label.includes('unlike') || label.includes("n'aime") || label.includes('n’aime');
+          };
+          const button = find();
+          if (!button) return null;
+          const before = state(button);
+          button.click();
+          return !before;
+        })()
+      """.trimIndent(),
+    ) { json ->
+      when (json?.trim('"')) {
+        "true" -> onResult(true)
+        "false" -> onResult(false)
+      }
+    }
+  }
+
   private fun videoCommand(command: String) {
     view.evaluateJavascript("(() => { const video = document.querySelector('#movie_player video, video'); if (video) { $command; } })()", null)
   }
@@ -93,7 +130,19 @@ internal class NouCarPlayback(
             } catch (error) { /* an older player without the volume API */ }
           }
           return [!video.paused && !video.ended, Math.floor(video.currentTime),
-            Number.isFinite(video.duration) ? Math.floor(video.duration) : 0];
+            Number.isFinite(video.duration) ? Math.floor(video.duration) : 0,
+            (() => {
+              const selectors = ['like-button-view-model button', 'ytm-like-button-renderer button',
+                '#like-button button', 'segmented-like-dislike-button-view-model button'];
+              for (const selector of selectors) {
+                const button = document.querySelector(selector);
+                if (!button) continue;
+                const label = (button.getAttribute('aria-label') || '').toLowerCase();
+                return button.getAttribute('aria-pressed') === 'true' ||
+                  label.includes('unlike') || label.includes("n'aime") || label.includes('n’aime');
+              }
+              return false;
+            })()];
         })()
       """.trimIndent(),
     ) { json ->
@@ -105,7 +154,9 @@ internal class NouCarPlayback(
           started = true
           handler.removeCallbacks(startTimeout)
         }
-        if (started || !wantsPlayback) progress(playing, state.optLong(1), state.optLong(2))
+        if (started || !wantsPlayback) {
+          progress(playing, state.optLong(1), state.optLong(2), state.optBoolean(3))
+        }
       }
       handler.postDelayed(tick, 1_000L)
     }

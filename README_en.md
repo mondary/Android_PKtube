@@ -23,7 +23,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Open a compatible direct stream in the Android player to switch sources without leaving the player. Use the player buttons to choose speed, picture fit (**Fit**, **Fill** or **Stretch**) and quality. **Data saver** uses the lowest bitrate offered by the source. Swipe on the left for brightness and on the right for volume.
 - **SponsorBlock** is installed the first time the browser is used to skip sponsored segments; uBlock Origin blocks ads.
 - Supported sign-in fields use Android autofill. If a provider rejects the embedded browser, **Extensions → Open in system browser** lets you continue in a separate session.
-- Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history. The sound pauses for a prompt or a call, then resumes. A video started from the car plays on the phone YouTube page while the app is still open, so its sound takes the same route.
+- Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history. The sound pauses for a prompt or a call, then resumes. A video started from the car plays on the phone YouTube page while the app is still open, so its sound takes the same route. The **Like** and **1×** (back to normal speed) buttons are available on the car screen.
 - TV casting: on a video, open **⋮ → Cast with Web Video Caster** to hand its link to the Web Video Caster Android app.
 
 ## NouTube screenshots

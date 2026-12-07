@@ -13,6 +13,8 @@ declare class NouTubeViewModule extends NativeModule {
   /* Point the media notification and the system media controls at this view.
    * Only meaningful with more than one view alive (see lib/split-view.ts). */
   claimMediaSession(): Promise<void>
+  /* Fills or empties the car's like button (see content/like.ts). */
+  setLiked?(value: boolean): Promise<void>
   fetchFeed(url: string): Promise<{ ok: boolean; status: number; statusText: string; body: string }>
   setSettings(settings: {
     proxyEnabled?: boolean
@@ -27,6 +29,7 @@ declare class NouTubeViewModule extends NativeModule {
     showMediaNotificationForwardButton?: boolean
     showMediaNotificationSpeedButton?: boolean
     showMediaNotificationCloseButton?: boolean
+    showMediaNotificationLikeButton?: boolean
     playbackRate?: number
     blockAds?: boolean
     forceLandscape?: boolean

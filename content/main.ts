@@ -28,6 +28,7 @@ import { installGesturesV9 } from './gestures-v9'
 import { installFullscreenToolbarV9 } from './fullscreen-toolbar-v9'
 import { installCadrageV2 } from './cadrage-v2'
 import { installAdSkipFallback } from './ad-skip-fallback'
+import { installLike, toggleLike } from './like'
 
 // The app tells this page when its fullscreen is allowed: a video left loaded
 // behind PK Vidéocaster must not take the screen back when the phone rotates.
@@ -82,6 +83,8 @@ try {
   ;(window.NouTube as any).setMuted = setMuted
   ;(window.NouTube as any).setNativeMini = setNativeMini
   ;(window.NouTube as any).navigateWatch = navigateWatch
+  ;(window.NouTube as any).toggleLike = toggleLike
+  guard('like', installLike)
   guard('clipboard', interceptClipboard)
   guard('watch navigation', installWatchNavigation)
   guard('split view', installSplitView)

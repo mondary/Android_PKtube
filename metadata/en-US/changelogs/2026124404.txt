@@ -1,0 +1,1 @@
+In the car, a Like button follows the video state (filled when liked) and likes it without touching the phone. In the car, the speed button is enabled and a 1x button appears as soon as the speed is not normal, so a podcast at 1.5x followed by a song goes back to 1x in one tap. The Like button is also in the Android notification.

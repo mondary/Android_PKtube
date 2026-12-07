@@ -48,10 +48,13 @@ class NouSettings : Record {
   val showMediaNotificationForwardButton: Boolean = true
 
   @Field
-  val showMediaNotificationSpeedButton: Boolean = false
+  val showMediaNotificationSpeedButton: Boolean = true
 
   @Field
   val showMediaNotificationCloseButton: Boolean = false
+
+  @Field
+  val showMediaNotificationLikeButton: Boolean = true
 
   @Field
   val playbackRate: Double = 1.0
@@ -83,8 +86,9 @@ object NouMediaButtons {
   var showNext = true
   var showRewind = true
   var showForward = true
-  var showSpeed = false
+  var showSpeed = true
   var showClose = false
+  var showLike = true
   // Kept in sync from JS so the speed button can pick the next rate without an
   // eval round-trip; the page stays the source of truth.
   var playbackRate = 1.0
@@ -99,6 +103,7 @@ object NouMediaButtons {
       showForward != settings.showMediaNotificationForwardButton ||
       showSpeed != settings.showMediaNotificationSpeedButton ||
       showClose != settings.showMediaNotificationCloseButton ||
+      showLike != settings.showMediaNotificationLikeButton ||
       (settings.showMediaNotificationSpeedButton && playbackRate != settings.playbackRate)
     showPrev = settings.showMediaNotificationPrevButton
     showNext = settings.showMediaNotificationNextButton
@@ -106,6 +111,7 @@ object NouMediaButtons {
     showForward = settings.showMediaNotificationForwardButton
     showSpeed = settings.showMediaNotificationSpeedButton
     showClose = settings.showMediaNotificationCloseButton
+    showLike = settings.showMediaNotificationLikeButton
     playbackRate = settings.playbackRate
     return changed
   }

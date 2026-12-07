@@ -16,6 +16,7 @@ export const syncNativeSettings = () => {
     showMediaNotificationForwardButton: settings.showMediaNotificationForwardButton,
     showMediaNotificationSpeedButton: settings.showMediaNotificationSpeedButton,
     showMediaNotificationCloseButton: settings.showMediaNotificationCloseButton,
+    showMediaNotificationLikeButton: settings.showMediaNotificationLikeButton,
     playbackRate: settings.playbackRate,
     blockAds: settings.blockAds,
     forceLandscape: settings.forceLandscape,

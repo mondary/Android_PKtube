@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.44]
+
+- En voiture, un bouton **J’aime** suit l’état de la vidéo (cœur plein quand elle est aimée) et permet de l’aimer sans toucher au téléphone.
+- En voiture, le bouton de vitesse est activé et un bouton **1×** apparaît dès que la vitesse n’est pas normale : un podcast en 1,5× suivi d’une musique se remet à 1 en un appui.
+- Le bouton J’aime est aussi dans la notification Android.
+
 ## [2026.12.43]
 
 - En voiture, une vidéo lancée depuis l’écran de la voiture joue désormais sur la page YouTube du téléphone quand l’application est encore ouverte : le son emprunte le même chemin que la lecture au téléphone, qui sort correctement, et la voiture continue de contrôler lecture, position et vitesse. Le lecteur caché reste le repli quand l’application n’est plus disponible.

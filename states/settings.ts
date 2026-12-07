@@ -111,6 +111,9 @@ export interface SettingsSnapshot {
   showMediaNotificationForwardButton: boolean
   showMediaNotificationSpeedButton: boolean
   showMediaNotificationCloseButton: boolean
+  // 2026.12.44 draws the like (car included) and keeps the speed button on.
+  showMediaNotificationLikeButton: boolean
+  pkMediaButtonsV1: boolean
   userAgent: string
   desktopMode: boolean
   desktopModeYT: boolean
@@ -244,10 +247,22 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     data.showMediaNotificationForwardButton = true
   }
   if (typeof data.showMediaNotificationSpeedButton !== 'boolean') {
-    data.showMediaNotificationSpeedButton = false
+    data.showMediaNotificationSpeedButton = true
   }
   if (typeof data.showMediaNotificationCloseButton !== 'boolean') {
     data.showMediaNotificationCloseButton = false
+  }
+  if (typeof data.showMediaNotificationLikeButton !== 'boolean') {
+    data.showMediaNotificationLikeButton = true
+  }
+  // The car gained a speed button and a like button: both were unreachable
+  // before (they had no settings screen), so switch them on once. A later
+  // change made on purpose is kept.
+  if (!(data as { pkMediaButtonsV1?: boolean }).pkMediaButtonsV1) {
+    const stores = data as unknown as Store
+    stores.pkMediaButtonsV1 = true
+    stores.showMediaNotificationSpeedButton = true
+    stores.showMediaNotificationLikeButton = true
   }
   if (typeof data.blockAds !== 'boolean') {
     data.blockAds = true
@@ -387,6 +402,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   pkOptionsV2: true,
   pkHomeSitesV1: true,
   pkStreamSitesV1: true,
+  pkMediaButtonsV1: true,
   hideMixPlaylist: Boolean(value?.hideMixPlaylist),
   keepHistory: typeof value?.keepHistory === 'boolean' ? value.keepHistory : true,
   replaceWatchNavigation: Boolean(value?.replaceWatchNavigation),
@@ -458,8 +474,11 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
     typeof value?.showMediaNotificationRewindButton === 'boolean' ? value.showMediaNotificationRewindButton : true,
   showMediaNotificationForwardButton:
     typeof value?.showMediaNotificationForwardButton === 'boolean' ? value.showMediaNotificationForwardButton : true,
-  showMediaNotificationSpeedButton: Boolean(value?.showMediaNotificationSpeedButton),
+  showMediaNotificationSpeedButton:
+    typeof value?.showMediaNotificationSpeedButton === 'boolean' ? value.showMediaNotificationSpeedButton : true,
   showMediaNotificationCloseButton: Boolean(value?.showMediaNotificationCloseButton),
+  showMediaNotificationLikeButton:
+    typeof value?.showMediaNotificationLikeButton === 'boolean' ? value.showMediaNotificationLikeButton : true,
   userAgent: typeof value?.userAgent === 'string' ? value.userAgent : '',
   desktopMode: Boolean(value?.desktopMode),
   desktopModeYT: Boolean(value?.desktopModeYT),
@@ -503,6 +522,7 @@ export const settings$ = observable<Store>({
   pkMiniPlayerV1: true,
   pkHomeSitesV1: true,
   pkStreamSitesV1: true,
+  pkMediaButtonsV1: true,
   favoriteSites: defaultFavoriteSites,
   webBookmarks: [],
   webFabPosition: { x: 1, y: 1 },
@@ -549,8 +569,9 @@ export const settings$ = observable<Store>({
   showMediaNotificationNextButton: true,
   showMediaNotificationRewindButton: true,
   showMediaNotificationForwardButton: true,
-  showMediaNotificationSpeedButton: false,
+  showMediaNotificationSpeedButton: true,
   showMediaNotificationCloseButton: false,
+  showMediaNotificationLikeButton: true,
   userAgent: '',
   desktopMode: false,
   desktopModeYT: false,

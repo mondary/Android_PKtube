@@ -47,6 +47,10 @@ import org.json.JSONObject
 // The speed button is a custom action, so it cannot ride on a media button
 // intent the way play/pause and skip do; it gets its own service intent.
 const val ACTION_CYCLE_PLAYBACK_RATE = "expo.modules.noutubeview.CYCLE_PLAYBACK_RATE"
+// The car's like button and its "back to normal speed" button are custom
+// actions, so they ride their own service intents like the speed cycle does.
+const val ACTION_TOGGLE_LIKE = "expo.modules.noutubeview.TOGGLE_LIKE"
+const val ACTION_SET_NORMAL_RATE = "expo.modules.noutubeview.SET_NORMAL_RATE"
 private const val CAR_TAG = "NouService"
 private const val ROOT_ID = "root"
 private const val WATCH_LATER_ID = "watch-later"
@@ -116,6 +120,8 @@ class NouService : MediaBrowserServiceCompat() {
   @Volatile private var carPlayback: NouCarPlayback? = null
   private var carItem: NouCarItem? = null
   private var carDuration = 0L
+  // What the like button draws, kept from the page that plays.
+  private var liked = false
   private val mainHandler = Handler(Looper.getMainLooper())
   private var sleepTimerDeadlineMs: Long? = null
   private var sleepTimerRunnable: Runnable? = null
@@ -306,6 +312,12 @@ class NouService : MediaBrowserServiceCompat() {
     if (intent?.action == ACTION_CYCLE_PLAYBACK_RATE && mediaSession != null) {
       cyclePlaybackRate()
     }
+    if (intent?.action == ACTION_TOGGLE_LIKE && mediaSession != null) {
+      toggleLike()
+    }
+    if (intent?.action == ACTION_SET_NORMAL_RATE && mediaSession != null) {
+      setNormalRate()
+    }
     // The car or the phone binds again when it needs this service.
     return START_NOT_STICKY
   }
@@ -424,7 +436,8 @@ class NouService : MediaBrowserServiceCompat() {
   private fun playCarOnHiddenView(item: NouCarItem) {
     val player = try {
       carPlayback ?: NouCarPlayback(this,
-        progress = { playing, position, duration ->
+        progress = { playing, position, duration, likedNow ->
+          if (likedNow != liked) setLiked(likedNow)
           if (duration != carDuration) {
             carDuration = duration
             carItem?.let { publishCarMetadata(it, duration) }
@@ -512,6 +525,8 @@ class NouService : MediaBrowserServiceCompat() {
           "Rewind" -> seekPlayback(-10)
           "Forward" -> seekPlayback(30)
           "Speed" -> cyclePlaybackRate()
+          "NormalSpeed" -> setNormalRate()
+          "Like" -> toggleLike()
           "Close" -> {
             onStop()
           }
@@ -538,6 +553,31 @@ class NouService : MediaBrowserServiceCompat() {
     val player = carPlayback
     if (player != null) player.setRate(next) else phoneCommand("NouTube.setPlaybackRate($next)")
     refreshNotification()
+  }
+
+  // One tap back to 1×: a podcast speed otherwise follows into the next song.
+  private fun setNormalRate() {
+    NouMediaButtons.playbackRate = 1.0
+    val player = carPlayback
+    if (player != null) player.setRate(1.0) else phoneCommand("NouTube.setPlaybackRate(1)")
+    refreshNotification()
+  }
+
+  /* Liked state reported by the page (phone) or the hidden player. The session
+   * rebuild is what redraws the like button, filled or outlined. */
+  fun setLiked(value: Boolean) {
+    if (liked == value) return
+    liked = value
+    refreshNotification()
+  }
+
+  private fun toggleLike() {
+    val player = carPlayback
+    if (player != null) {
+      player.toggleLike { likedNow -> setLiked(likedNow) }
+    } else {
+      phoneCommand("NouTube.toggleLike()")
+    }
   }
 
   fun getContentIntent(): PendingIntent {
@@ -596,6 +636,18 @@ class NouService : MediaBrowserServiceCompat() {
       Intent(this, NouService::class.java).setAction(ACTION_CYCLE_PLAYBACK_RATE),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
+    val likeActionIntent = PendingIntent.getService(
+      this,
+      2,
+      Intent(this, NouService::class.java).setAction(ACTION_TOGGLE_LIKE),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val normalSpeedActionIntent = PendingIntent.getService(
+      this,
+      3,
+      Intent(this, NouService::class.java).setAction(ACTION_SET_NORMAL_RATE),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     val statePlaying = mediaSession?.getController()?.getPlaybackState()?.state == PlaybackStateCompat.STATE_PLAYING
     val builder = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -631,6 +683,12 @@ class NouService : MediaBrowserServiceCompat() {
     // None of them goes in the compact view, so they need no index; the order
     // is the settings order, which is the order they get dropped in when there
     // are more buttons on than the shade will draw.
+    if (NouMediaButtons.showLike) {
+      builder.addAction(if (liked) R.drawable.liked else R.drawable.like, if (liked) "Liked" else "Like", likeActionIntent)
+    }
+    if (NouMediaButtons.showSpeed && NouMediaButtons.playbackRate != 1.0) {
+      builder.addAction(R.drawable.speed_1x, "1×", normalSpeedActionIntent)
+    }
     if (NouMediaButtons.showRewind) {
       builder.addAction(R.drawable.rewind, "Rewind", rewindActionIntent)
     }
@@ -663,6 +721,21 @@ class NouService : MediaBrowserServiceCompat() {
       // slots, the custom actions below fill what is left, and on a Pixel that
       // is four buttons in total next to the seek bar. So the order here is the
       // settings order, and whatever does not fit falls off the end.
+      if (NouMediaButtons.showLike) {
+        builder.addCustomAction(
+          PlaybackStateCompat.CustomAction.Builder(
+            "Like",
+            if (liked) "Liked" else "Like",
+            if (liked) R.drawable.liked else R.drawable.like,
+          ).build()
+        )
+      }
+      // Only while it can do something: a "1×" button at 1× would be a dead slot.
+      if (NouMediaButtons.showSpeed && NouMediaButtons.playbackRate != 1.0) {
+        builder.addCustomAction(
+          PlaybackStateCompat.CustomAction.Builder("NormalSpeed", "1×", R.drawable.speed_1x).build()
+        )
+      }
       if (NouMediaButtons.showRewind) {
         builder.addCustomAction(
           PlaybackStateCompat.CustomAction.Builder("Rewind", "Rewind", R.drawable.rewind).build()

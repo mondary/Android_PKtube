@@ -508,6 +508,11 @@ class NouTubeViewModule : Module() {
       AsyncFunction("claimMediaSession") { view: NouTubeView ->
         view.claimMediaSession()
       }
+
+      // Draws the car's like button from what the page reports.
+      AsyncFunction("setLiked") { value: Boolean ->
+        nouController.service?.setLiked(value)
+      }
     }
   }
 

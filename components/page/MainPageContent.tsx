@@ -836,6 +836,12 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
             if (data?.playing) unmutePlayer()
           }
           break
+        case 'like-state':
+          // Draws the car's like button, filled or outlined.
+          if (typeof data?.liked === 'boolean') {
+            void (NouTubeViewModule as { setLiked?: (value: boolean) => Promise<void> }).setLiked?.(data.liked)
+          }
+          break
         case 'playback-rate':
           if (typeof data?.playbackRate == 'number' && Number.isFinite(data.playbackRate)) {
             settings$.playbackRate.set(data.playbackRate)
