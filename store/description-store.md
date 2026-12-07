@@ -18,16 +18,16 @@
 
 ## Description longue
 
-**FR** — PKTube réunit trois usages dans une seule application Android : YouTube sans publicité avec lecture en arrière-plan, téléchargements et bibliothèque locale ; PK Vidéocaster, un vrai navigateur (Firefox/Gecko) avec uBlock Origin, un accueil streaming pour les sites favoris, onglets conservés et import de bibliothèques JSON/M3U ; et un lecteur universel pour les flux HLS, DASH et MP4, avec vitesse, qualité (Auto, Éco), zoom de 0 à 100 % et gestes de luminosité et de volume. Un seul mini-lecteur suit la vidéo d’une app à l’autre : il flotte au-dessus de PK Vidéocaster, reprend sa place sur YouTube et se contrôle depuis Android Auto, avec le like et le retour à 1× sur l’écran de la voiture. Sans compte obligatoire, sans publicité, avec des mises à jour intégrées.
+**FR** — PKTube réunit trois usages dans une seule application Android : YouTube sans publicité avec lecture en arrière-plan, téléchargements et bibliothèque locale ; PK Vidéocaster, un vrai navigateur (Firefox/Gecko) avec uBlock Origin, un accueil streaming pour les sites favoris, l’envoi Chromecast des flux directs, onglets conservés et import de bibliothèques JSON/M3U ; et un lecteur universel pour les flux HLS, DASH et MP4, avec vitesse, qualité (Auto, Éco), zoom de 0 à 100 % et gestes de luminosité et de volume. Un seul mini-lecteur suit la vidéo d’une app à l’autre : il flotte au-dessus de PK Vidéocaster, reprend sa place sur YouTube et se contrôle depuis Android Auto, avec le like et le retour à 1× sur l’écran de la voiture. Sans compte obligatoire, sans publicité, avec des mises à jour intégrées.
 
-**EN** — PKTube brings three uses together in one Android app: ad-free YouTube with background playback, downloads and a local library; PK Vidéocaster, a real browser (Firefox/Gecko) with uBlock Origin, a streaming home for favourite sites, kept tabs and JSON/M3U library import; and a universal player for HLS, DASH and MP4 streams, with speed, quality (Auto, Eco), 0–100% zoom and brightness/volume gestures. One mini player follows the video across apps: it floats over PK Vidéocaster, takes its place back on YouTube and is controlled from Android Auto, with like and back-to-1× on the car screen. No account required, no ads, built-in updates.
+**EN** — PKTube brings three uses together in one Android app: ad-free YouTube with background playback, downloads and a local library; PK Vidéocaster, a real browser (Firefox/Gecko) with uBlock Origin, a streaming home for favourite sites, Chromecast for direct streams, kept tabs and JSON/M3U library import; and a universal player for HLS, DASH and MP4 streams, with speed, quality (Auto, Eco), 0–100% zoom and brightness/volume gestures. One mini player follows the video across apps: it floats over PK Vidéocaster, takes its place back on YouTube and is controlled from Android Auto, with like and back-to-1× on the car screen. No account required, no ads, built-in updates.
 
 ## Points clés (landing)
 
 1. Zéro publicité sur YouTube ; uBlock Origin et SponsorBlock dans le navigateur.
 2. Hors connexion : téléchargements, bibliothèque, historique et flux RSS locaux.
 3. Un seul mini-lecteur, d’une app à l’autre.
-4. PK Vidéocaster : accueil streaming, favoris, onglets conservés, import JSON/M3U.
+4. PK Vidéocaster : accueil streaming, favoris, Chromecast, onglets conservés, import JSON/M3U.
 5. Lecteur universel : sources, vitesse, qualité, cadrage, gestes.
 6. Android Auto : recherche, playlists, like, vitesse et 1×.
 

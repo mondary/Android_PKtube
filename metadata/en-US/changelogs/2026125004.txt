@@ -1,0 +1,1 @@
+Stream sheet: a Chromecast icon sends a direct stream to a Cast device, next to playback in the Android player and in the site player. The device picker opens on the first cast, then the stream loads on the receiver. The FOSS build stays without Google Play Services and does not show the option.

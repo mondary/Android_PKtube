@@ -35,6 +35,12 @@ export type VideoPlayerResult = {
   zoom: number
 }
 
+export type CastResult = {
+  started: boolean
+  /** chooser: the device picker is open; connected: the media was sent. */
+  reason: 'connected' | 'chooser' | 'unsupported' | 'unavailable'
+}
+
 export type InstalledExtension = {
   id: string
   name: string

@@ -8,7 +8,7 @@ import { ui$, updateUrl } from '@/states/ui'
 import { settings$ } from '@/states/settings'
 import { retryNativeViewCall } from '@/lib/native-view-call'
 import {
-  closeWebBrowser, ensureAdBlocker, ensureSponsorBlock, leaveWebBrowser, playWebStream, readWebTabs, toWebAddress,
+  castWebStream, closeWebBrowser, ensureAdBlocker, ensureSponsorBlock, leaveWebBrowser, playWebStream, readWebTabs, toWebAddress,
   VIDEO_RESIZE_MODES, WEB_HOME, writeWebTabs,
 } from '@/lib/web'
 import { pausePlayer, setPlayerFullscreenAllowed } from '@/lib/split-view'
@@ -252,6 +252,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const bookmarks = useValue(settings$.webBookmarks)
   const insets = useSafeAreaInsets()
   const scheme = useColorScheme()
+  const castSupported = PKWebModule.castSupported === true
   const chromeColor = scheme === 'dark' ? '#09090b' : '#fff'
   const miniPosition = useValue(settings$.miniPlayerPosition)
   const nextId = useRef(2)
@@ -989,17 +990,32 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
               {!!detectedVideos.length && (
                 <NouText className="pb-1 text-xs text-zinc-500">{t('web.directStreamHint')}</NouText>
               )}
+              {!!detectedVideos.length && castSupported && (
+                <NouText className="pb-1 text-xs text-zinc-500">{t('web.castHint')}</NouText>
+              )}
               {[...detectedVideos].reverse().map((video) => (
-                <Pressable key={video.url} accessibilityRole="button"
-                  className="border-b border-zinc-200 py-3 dark:border-zinc-800" onPress={() => void playStream(video)}>
-                  <View className="flex-row items-center gap-2">
-                    <NouText className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                      {streamKind(video.url)}
-                    </NouText>
-                    <NouText numberOfLines={1} className="flex-1 font-semibold">{video.title}</NouText>
-                  </View>
-                  <NouText numberOfLines={1} className="text-xs text-zinc-500">{video.url}</NouText>
-                </Pressable>
+                <View key={video.url} className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
+                  <Pressable accessibilityRole="button" className="flex-1 py-3" onPress={() => void playStream(video)}>
+                    <View className="flex-row items-center gap-2">
+                      <NouText className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                        {streamKind(video.url)}
+                      </NouText>
+                      <NouText numberOfLines={1} className="flex-1 font-semibold">{video.title}</NouText>
+                    </View>
+                    <NouText numberOfLines={1} className="text-xs text-zinc-500">{video.url}</NouText>
+                  </Pressable>
+                  {castSupported ? (
+                    <Pressable
+                      onPress={() => void castWebStream(video)}
+                      hitSlop={8}
+                      className="ml-2 h-10 w-10 items-center justify-center rounded-full bg-zinc-100 active:bg-zinc-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
+                      accessibilityRole="button"
+                      accessibilityLabel={t('web.cast')}
+                    >
+                      <MaterialIcons name="cast" size={18} color={scheme === 'dark' ? '#e4e4e7' : '#3f3f46'} />
+                    </Pressable>
+                  ) : null}
+                </View>
               ))}
             </ScrollView>
           </View>

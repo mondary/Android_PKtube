@@ -660,7 +660,13 @@
     "emptyHeroTitle": "Add your first source",
     "emptyHeroHint": "A streaming site, a playlist or a direct stream.",
     "longPressHint": "Long-press a source to manage it.",
-    "libraryEmptyHint": "A JSON or M3U list, imported from a URL."
+    "libraryEmptyHint": "A JSON or M3U list, imported from a URL.",
+    "cast": "Cast to Chromecast",
+    "castChooseDevice": "Choose a Chromecast device.",
+    "castStarted": "Playing on Chromecast.",
+    "castUnsupported": "This format cannot be cast.",
+    "castUnavailable": "Chromecast is not available on this device.",
+    "castHint": "The Chromecast icon sends the stream to a Cast device."
   },
   "pageLoadError": {
     "title": "Can't load this page",

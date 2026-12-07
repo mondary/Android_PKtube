@@ -1,11 +1,16 @@
-import type { ExtensionUpdate, InstalledExtension, VideoPlayerResult, VideoSource } from './PKWeb.types'
+import type { CastResult, ExtensionUpdate, InstalledExtension, VideoPlayerResult, VideoSource } from './PKWeb.types'
 
 const unavailable = (name: string) => Promise.reject(new Error(`${name} is only available on Android`))
 
 /* Keeps the imports valid on the other platforms, where the Firefox engine is absent. */
 class PKWebModule {
+  castSupported = false
+
   playVideo(_sources: VideoSource[], _initialIndex: number, _zoom: number): Promise<VideoPlayerResult> {
     return unavailable('playVideo')
+  }
+  castVideo(_url: string, _title: string): Promise<CastResult> {
+    return Promise.resolve({ started: false, reason: 'unavailable' })
   }
   setFullscreenBars(_hidden: boolean): Promise<void> {
     return Promise.resolve()

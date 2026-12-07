@@ -17,6 +17,19 @@ export async function playWebStream(sources: VideoSource[], initialIndex = 0) {
   return result
 }
 
+/** Sends a detected stream to a Cast device; the phone player is untouched. */
+export async function castWebStream(video: { url: string; title: string }) {
+  const result = await PKWebModule.castVideo(video.url, video.title)
+  if (result.started) {
+    showToast(i18next.t(result.reason === 'chooser' ? 'web.castChooseDevice' : 'web.castStarted'))
+  } else if (result.reason === 'unsupported') {
+    showToast(i18next.t('web.castUnsupported'))
+  } else {
+    showToast(i18next.t('web.castUnavailable'))
+  }
+  return result
+}
+
 /** YouTube pages belong to the app's own player, not the Gecko browser. */
 export const isYouTubeSite = (url: string) => {
   try {

@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.50]
+
+- Feuille des flux : une icône **Chromecast** envoie un flux direct sur un appareil Cast, à côté de la lecture dans le lecteur Android et du lecteur du site. Le choix de l’appareil s’ouvre au premier envoi, puis le flux est chargé sur le récepteur.
+- Le build **FOSS** reste sans Google Play Services : l’option n’y apparaît pas.
+
 ## [2026.12.49]
 
 - Accueil **PK Vidéocaster** repensé comme un accueil de streaming : carrousel de favoris en grand format avec les boutons **Ouvrir** et **Détails**, pastilles de navigation, favicon et nom de chaque source.

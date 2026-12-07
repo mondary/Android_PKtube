@@ -1,0 +1,120 @@
+package expo.modules.pkweb
+
+import android.app.Activity
+import android.content.Context
+import androidx.mediarouter.app.MediaRouteChooserDialog
+import com.google.android.gms.cast.CastMediaControlIntent
+import com.google.android.gms.cast.MediaInfo
+import com.google.android.gms.cast.MediaLoadOptions
+import com.google.android.gms.cast.MediaMetadata
+import com.google.android.gms.cast.framework.CastContext
+import com.google.android.gms.cast.framework.CastOptions
+import com.google.android.gms.cast.framework.CastSession
+import com.google.android.gms.cast.framework.OptionsProvider
+import com.google.android.gms.cast.framework.Session
+import com.google.android.gms.cast.framework.SessionManagerListener
+import com.google.android.gms.cast.framework.SessionProvider
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+
+/** Cast options for the default media receiver: no receiver of our own to host. */
+class PKCastOptionsProvider : OptionsProvider {
+  override fun getCastOptions(context: Context): CastOptions =
+    CastOptions.Builder()
+      .setReceiverApplicationId(CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID)
+      .build()
+
+  override fun getAdditionalSessionProviders(context: Context): List<SessionProvider>? = null
+}
+
+/**
+ * Chromecast support, full flavour only. The stream URL is handed to the
+ * receiver, so a source that needs the page's cookies or referer will not play
+ * there: the browser player stays the fallback.
+ */
+object PKCast {
+  const val supported = true
+
+  private data class Pending(val url: String, val mime: String, val title: String)
+
+  private var pending: Pending? = null
+  private var listener: SessionManagerListener<CastSession>? = null
+
+  fun cast(activity: Activity, url: String, title: String): Map<String, Any> {
+    val mime = mimeType(url) ?: return mapOf("started" to false, "reason" to "unsupported")
+    // Without Play Services, CastContext would block the main thread for
+    // several seconds before failing: answer straight away instead.
+    if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity) != ConnectionResult.SUCCESS) {
+      return mapOf("started" to false, "reason" to "unavailable")
+    }
+    val context = try {
+      CastContext.getSharedInstance(activity)
+    } catch (error: Exception) {
+      return mapOf("started" to false, "reason" to "unavailable")
+    }
+    val session = context.sessionManager.currentCastSession
+    if (session != null && session.isConnected) {
+      load(session, Pending(url, mime, title))
+      return mapOf("started" to true, "reason" to "connected")
+    }
+    pending = Pending(url, mime, title)
+    ensureListener(context)
+    // The chooser lists the Cast devices; the session listener loads the media
+    // as soon as the receiver connects.
+    val dialog = MediaRouteChooserDialog(activity)
+    dialog.routeSelector = context.mergedSelector
+      ?: return mapOf("started" to false, "reason" to "unavailable")
+    dialog.show()
+    return mapOf("started" to true, "reason" to "chooser")
+  }
+
+  private fun ensureListener(context: CastContext) {
+    if (listener != null) return
+    val created = object : SessionManagerListener<CastSession> {
+      override fun onSessionStarting(session: CastSession) = Unit
+      override fun onSessionStarted(session: CastSession, sessionId: String) = resume(session)
+      override fun onSessionStartFailed(session: CastSession, error: Int) { pending = null }
+      override fun onSessionEnding(session: CastSession) = Unit
+      override fun onSessionEnded(session: CastSession, error: Int) { pending = null }
+      override fun onSessionResuming(session: CastSession, sessionId: String) = Unit
+      override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = resume(session)
+      override fun onSessionResumeFailed(session: CastSession, error: Int) { pending = null }
+      override fun onSessionSuspended(session: CastSession, reason: Int) = Unit
+    }
+    listener = created
+    context.sessionManager.addSessionManagerListener(created, CastSession::class.java)
+  }
+
+  private fun resume(session: CastSession) {
+    val job = pending ?: return
+    pending = null
+    load(session, job)
+  }
+
+  private fun load(session: CastSession, job: Pending) {
+    val client = session.remoteMediaClient ?: return
+    val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE).apply {
+      putString(MediaMetadata.KEY_TITLE, job.title)
+    }
+    val media = MediaInfo.Builder(job.url)
+      .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+      .setContentType(job.mime)
+      .setMetadata(metadata)
+      .build()
+    client.load(media, MediaLoadOptions.Builder().setAutoplay(true).build())
+  }
+
+  private fun mimeType(url: String): String? {
+    val path = url.substringBefore('#').substringBefore('?').lowercase()
+    return when {
+      path.endsWith(".m3u8") -> "application/x-mpegURL"
+      path.endsWith(".mpd") -> "application/dash+xml"
+      path.endsWith(".mp4") || path.endsWith(".m4v") -> "video/mp4"
+      path.endsWith(".webm") -> "video/webm"
+      path.endsWith(".mkv") -> "video/x-matroska"
+      path.endsWith(".mp3") -> "audio/mpeg"
+      path.endsWith(".m4a") || path.endsWith(".aac") -> "audio/mp4"
+      else -> null
+    }
+  }
+}

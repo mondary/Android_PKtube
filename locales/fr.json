@@ -653,7 +653,13 @@
     "emptyHeroTitle": "Ajoutez votre première source",
     "emptyHeroHint": "Un site de streaming, une playlist ou un flux direct.",
     "longPressHint": "Appui long sur une source pour la gérer.",
-    "libraryEmptyHint": "Une liste JSON ou M3U, importée depuis une adresse."
+    "libraryEmptyHint": "Une liste JSON ou M3U, importée depuis une adresse.",
+    "cast": "Caster sur Chromecast",
+    "castChooseDevice": "Choisissez un appareil Chromecast.",
+    "castStarted": "Lecture sur Chromecast.",
+    "castUnsupported": "Ce format ne peut pas être casté.",
+    "castUnavailable": "Chromecast n’est pas disponible sur cet appareil.",
+    "castHint": "L’icône Chromecast envoie le flux sur un appareil Cast."
   },
   "pageLoadError": {
     "title": "Impossible de charger cette page",

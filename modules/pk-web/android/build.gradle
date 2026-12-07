@@ -51,4 +51,6 @@ dependencies {
     exclude group: "org.jetbrains.kotlin"
   }
   implementation 'androidx.appcompat:appcompat:1.7.0'
+  // Chromecast: full flavour only, the FOSS build has no Google Play Services.
+  fullImplementation "com.google.android.gms:play-services-cast-framework:22.3.1"
 }

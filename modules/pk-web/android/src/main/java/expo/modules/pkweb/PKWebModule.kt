@@ -39,6 +39,8 @@ class PKWebModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("PKWeb")
 
+    Constant("castSupported") { PKCast.supported }
+
     AsyncFunction("playVideo") Coroutine { sources: List<PKVideoSource>, initialIndex: Int, zoom: Int ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
       withContext(Dispatchers.Main) {
@@ -54,6 +56,12 @@ class PKWebModule : Module() {
           }
         }
       }
+    }
+
+    // The detected stream goes to the Cast device; the phone keeps its own player.
+    AsyncFunction("castVideo") Coroutine { url: String, title: String ->
+      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
+      onMain { PKCast.cast(activity, url, title) }
     }
 
     // A page player in fullscreen gets the whole screen: no status or
