@@ -907,6 +907,12 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             className="h-11 w-11 items-center justify-center">
             <NouText className="min-w-6 rounded-md border border-zinc-500 text-center text-sm font-bold">{tabs.length}</NouText>
           </Pressable>
+          <MaterialButton
+            name="close"
+            onPress={leaveWebBrowser}
+            accessibilityLabel={t('web.close')}
+            style={{ width: 40 }}
+          />
         </View>
       )}
       <Modal visible={tabsOpen} onRequestClose={() => setTabsOpen(false)}>

@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.51]
+
+- Navigateur : une **croix** ferme PK Vidéocaster depuis n’importe quelle page, à côté du compteur d’onglets. Si une vidéo joue, elle passe dans le mini-lecteur au lieu de s’arrêter.
+
 ## [2026.12.50]
 
 - Feuille des flux : une icône **Chromecast** envoie un flux direct sur un appareil Cast, à côté de la lecture dans le lecteur Android et du lecteur du site. Le choix de l’appareil s’ouvre au premier envoi, puis le flux est chargé sur le récepteur.

@@ -1,0 +1,1 @@
+Browser: a close cross in the toolbar leaves PK Vidéocaster from any page, next to the tab count. A playing video moves to the mini player instead of stopping.
