@@ -1,0 +1,1 @@
+Fixes the white YouTube home: the page counted as loaded as soon as its header appeared, even with no video, so it was never retried. The app now checks that the feed really holds cards or a message, then reloads the document itself. A deliberately empty home and the history-off or sign-in messages are left alone.

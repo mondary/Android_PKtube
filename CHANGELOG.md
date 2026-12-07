@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.32]
+
+- Corrige l’accueil YouTube blanc : la page était jugée chargée dès que son en-tête s’affichait, même sans aucune vidéo, donc aucune relance n’avait lieu. L’application vérifie maintenant que le fil contient réellement des cartes ou un message, puis recharge le document comme le faisait le contournement manuel.
+- Un accueil volontairement vide (option « Masquer le fil d’accueil ») et les messages d’historique désactivé ou de connexion ne déclenchent aucune relance.
+
 ## [2026.12.31]
 
 - Ajoute la barre de progression au lecteur du site, avec le temps écoulé et la durée, dans la même barre que la vitesse, la luminosité, le volume et le verrouillage. On la déplace au doigt pour avancer.

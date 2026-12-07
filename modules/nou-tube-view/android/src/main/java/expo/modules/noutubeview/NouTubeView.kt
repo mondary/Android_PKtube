@@ -129,7 +129,8 @@ private fun isYouTubeHome(uri: Uri): Boolean =
     (uri.path.isNullOrEmpty() || uri.path == "/")
 
 // An empty recommendation feed, sign-in prompt or consent page can be valid.
-// Only retry a blank document, or a shell with no visible text, media or controls.
+// A feed that never arrived is not: the header and tabs still render in that
+// case, so the page cannot be judged by its text alone.
 private val BLANK_HOME_JS = """
   (() => {
     if (location.protocol !== 'https:' ||
@@ -137,23 +138,24 @@ private val BLANK_HOME_JS = """
         location.pathname !== '/') return null;
     const body = document.body;
     if (!body) return true;
+    // An empty home is what the user asked for: never fight that style.
     if (window.NouTube?.getUserStyles?.()?.builtins?.['hide-home-feed']?.enabled) return false;
     for (const prompt of body.querySelectorAll('ytm-consent-bump-v2-renderer, [role="dialog"], dialog[open]')) {
       if (prompt.getBoundingClientRect().height > 1 && getComputedStyle(prompt).visibility === 'visible' &&
           prompt.innerText.trim()) return false;
     }
-    // The bottom tabs and toolbar can still render when the browse feed did not.
-    // A rendered sign-in prompt or empty-state message inside the feed is valid.
-    const content = location.hostname === 'm.youtube.com' && body.querySelector('ytm-app')
-      ? body.querySelector('[role="dialog"]:not([hidden]), ytm-browse:not([hidden]), ytm-tabbed-search-results-renderer, ytm-rich-grid-renderer')
-      : body;
-    if (!content) return true;
-    if (content.getClientRects().length && content.innerText.trim()) return false;
-    return !Array.from(content.querySelectorAll('img[src]:not([src=""]), video, iframe, input, a[href]')).some(element => {
-      const { width, height } = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-      return width > 1 && height > 1 && style.visibility === 'visible' && style.opacity !== '0';
-    });
+    const feed = body.querySelector('ytm-browse:not([hidden]), ytd-browse[page-subtype="home"]');
+    if (!feed) return true;
+    // A card is the only proof the feed itself arrived; the chrome renders even
+    // when the browse response never did.
+    if (feed.querySelector('ytm-rich-item-renderer, ytm-video-with-context-renderer, ytm-compact-video-renderer, ytm-grid-video-renderer, ytd-rich-item-renderer, ytd-video-renderer')) {
+      return false;
+    }
+    // A signed-out or history-off home is empty but renders a message. Its
+    // absence is what tells a stalled feed from a legitimately empty one.
+    const notice = feed.querySelector('ytm-rich-section-renderer, ytm-background-promo-renderer, ytm-message-renderer, ytm-search-bar-entry-point-view-model, ytm-sign-in-promo-renderer, ytd-background-promo-renderer, ytd-message-renderer');
+    if (notice && notice.getBoundingClientRect().height > 1 && notice.innerText.trim()) return false;
+    return true;
   })()
 """.trimIndent()
 
@@ -369,7 +371,8 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   private val retryHandler = Handler(Looper.getMainLooper())
   private val homeCheckHandler = Handler(Looper.getMainLooper())
   private var homeCheckGeneration = 0
-  private var homeReloadAttempted = false
+  // 0: nothing tried yet, 1: document reloaded, 2: router refresh, 3: error shown.
+  private var homeRecoveryStep = 0
   private var hasRequestedNavigation = false
   internal var recoverBlankHome = false
   private val windowTrackingHandler = Handler(Looper.getMainLooper())
@@ -593,15 +596,15 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   fun reloadPage() {
     val url = webView.url.orEmpty()
     val uri = Uri.parse(url)
-    homeReloadAttempted = false
+    homeRecoveryStep = 0
     if (recoverBlankHome && isYouTubeHome(uri) && uri.host == "m.youtube.com") {
-      refreshMobileHome(url)
+      refreshMobileHome(url, reloadOnFailure = true)
     } else {
       webView.reload()
     }
   }
 
-  private fun refreshMobileHome(url: String) {
+  private fun refreshMobileHome(url: String, reloadOnFailure: Boolean) {
     cancelHomeCheck()
     val generation = homeCheckGeneration
     CoroutineScope(Dispatchers.Main.immediate).launch {
@@ -614,8 +617,9 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
       swipeRefreshLayout.isRefreshing = false
       if (refreshed) {
         hasLoadError = false
-      } else {
-        // A document that never started may not have a router to recover it.
+      } else if (reloadOnFailure) {
+        // A user refresh always ends in a real document load when the router
+        // cannot recover the page by itself.
         webView.loadUrl(url, mapOf("Cache-Control" to "no-cache"))
       }
       checkHomeAfterNavigation(url)
@@ -626,7 +630,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     cancelHomeCheck()
     val uri = Uri.parse(url)
     if (!recoverBlankHome || !isYouTubeHome(uri)) {
-      homeReloadAttempted = false
+      homeRecoveryStep = 0
       return
     }
 
@@ -636,23 +640,28 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
       val recover = Runnable {
         if (generation != homeCheckGeneration || !isAttachedToWindow || isWindowInBackground) return@Runnable
         cancelHomeCheck()
-        if (!homeReloadAttempted) {
-          homeReloadAttempted = true
-          if (uri.host == "m.youtube.com" && webView.url?.let { Uri.parse(it).host } == uri.host) {
-            refreshMobileHome(url)
-          } else {
-            // A stalled renderer may never even send onPageStarted for the retry.
-            checkHomeAfterNavigation(url)
-            if (webView.url == url) webView.reload() else webView.loadUrl(url)
+        when (homeRecoveryStep) {
+          0 -> {
+            // What actually fixed the white home: a real document load. The
+            // page's own router can stay stuck after a stalled first load.
+            homeRecoveryStep = 1
+            webView.loadUrl(url, mapOf("Cache-Control" to "no-cache"))
           }
-        } else {
-          swipeRefreshLayout.isRefreshing = false
-          if (!loadErrorShown) {
-            loadErrorShown = true
-            emit("load-error", mapOf("url" to url, "reason" to "blank-home", "canReload" to true))
+          1 -> {
+            // The document reloaded but the feed is still missing: ask the
+            // router to fetch the home browse response again.
+            homeRecoveryStep = 2
+            refreshMobileHome(url, reloadOnFailure = false)
           }
-          // A slow SPA can paint after the retry without another navigation.
-          if (loadErrorProbes++ < 3) checkHomeAfterNavigation(url) else cancelHomeCheck()
+          else -> {
+            swipeRefreshLayout.isRefreshing = false
+            if (!loadErrorShown) {
+              loadErrorShown = true
+              emit("load-error", mapOf("url" to url, "reason" to "blank-home", "canReload" to true))
+            }
+            // A slow SPA can paint after the retry without another navigation.
+            if (loadErrorProbes++ < 3) checkHomeAfterNavigation(url) else cancelHomeCheck()
+          }
         }
       }
       // Even if the renderer never answers the JS probe, the native timer can
@@ -664,7 +673,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
           recover.run()
         } else if (result == "false") {
           cancelHomeCheck()
-          homeReloadAttempted = false
+          homeRecoveryStep = 0
           if (loadErrorShown) {
             loadErrorShown = false
             emit("load-error-cleared", mapOf<String, Any>())
@@ -1080,7 +1089,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   // as starting.
   fun loadUrl(url: String, startScript: String?) {
     hasRequestedNavigation = true
-    homeReloadAttempted = false
+    homeRecoveryStep = 0
     retryHandler.removeCallbacksAndMessages(null)
     loadRetryCount = 0
     loadRetryUrl = null
