@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.35]
+
+- Quand le lecteur Android ne peut pas démarrer un flux (DRM, cookies, session protégée), PKTube ouvre automatiquement le lecteur du site au lieu de seulement afficher une erreur.
+- La surimpression du lecteur du site se replie en une pastille après quelques secondes, pour laisser accès aux commandes d’origine (sous-titres, qualité). Un bouton permet de la replier tout de suite.
+- Rappelle dans la liste des flux que les flux protégés se lisent avec le lecteur du site.
+
 ## [2026.12.34]
 
 - Empêche la dernière vidéo YouTube de reprendre l’écran quand le téléphone passe en paysage alors que PK Vidéocaster est ouvert.

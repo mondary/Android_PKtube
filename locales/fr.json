@@ -628,7 +628,11 @@
     "import": "Importer",
     "closeServices": "Fermer le menu",
     "sponsorBlockInstalled": "SponsorBlock a été installé",
-    "progress": "Position de lecture"
+    "progress": "Position de lecture",
+    "playerFallback": "Flux non lisible ici — ouverture du lecteur du site",
+    "controlsHide": "Réduire les contrôles",
+    "controlsShow": "Afficher les contrôles PK",
+    "directStreamHint": "Un flux qui ne démarre pas ici se lit avec le lecteur du site (session protégée)."
   },
   "pageLoadError": {
     "title": "Impossible de charger cette page",

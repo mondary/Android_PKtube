@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -20,9 +23,17 @@ class PKWebModule : Module() {
     Name("PKWeb")
 
     AsyncFunction("playVideo") Coroutine { url: String, referer: String ->
-      onMain {
-        val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
-        PKVideoPlayer.show(activity, url, referer)
+      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
+      withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine<Boolean> { continuation ->
+          try {
+            PKVideoPlayer.show(activity, url, referer) { started ->
+              if (continuation.isActive) continuation.resume(started)
+            }
+          } catch (error: Exception) {
+            if (continuation.isActive) continuation.resumeWithException(error)
+          }
+        }
       }
     }
 

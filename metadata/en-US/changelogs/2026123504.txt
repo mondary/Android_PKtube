@@ -1,0 +1,1 @@
+A stream the Android player cannot start (DRM, cookies, protected session) now opens the site player automatically instead of only showing an error. The site player overlay folds into a small pill after a few seconds, leaving the page controls (subtitles, quality) accessible, and a button folds it immediately. The stream list explains the protected-stream fallback.

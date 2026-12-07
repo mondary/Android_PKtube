@@ -212,6 +212,9 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const [progress, setProgress] = useState<PlayerProgress>({ current: 0, duration: 0 })
   const [brightness, setBrightness] = useState(1)
   const [panel, setPanel] = useState<'none' | 'brightness' | 'volume'>('none')
+  const [collapsed, setCollapsed] = useState(false)
+  const [touched, setTouched] = useState(0)
+  const bump = () => setTouched(Date.now())
   const sitePlayerRef = useRef('')
   const seekingRef = useRef(false)
   const [chromeHidden, setChromeHidden] = useState(false)
@@ -451,9 +454,17 @@ function WebBrowserPage({ open }: { open: boolean }) {
     setProgress({ current: 0, duration: 0 })
     setBrightness(1)
     setPanel('none')
+    setCollapsed(false)
     setSitePlayer(id)
     setStreamsOpen(false)
   }
+
+  // The panel covers the page's own controls; it folds away when left alone.
+  useEffect(() => {
+    if (!sitePlayer || collapsed || locked || panel !== 'none') return
+    const timer = setTimeout(() => setCollapsed(true), 8000)
+    return () => clearTimeout(timer)
+  }, [sitePlayer, collapsed, locked, panel, touched])
 
   const leavePlayer = () => {
     if (state.fullscreen) void refs.current[activeId]?.exitFullscreen()
@@ -619,6 +630,9 @@ function WebBrowserPage({ open }: { open: boolean }) {
                 <NouText numberOfLines={1} className="text-sm">{player.title}</NouText>
               </Pressable>)}
               {!!detectedVideos.length && <NouText className="pt-3 font-semibold">{t('web.directStreams')}</NouText>}
+              {!!detectedVideos.length && (
+                <NouText className="pb-1 text-xs text-zinc-500">{t('web.directStreamHint')}</NouText>
+              )}
               {[...detectedVideos].reverse().map((video) => (
                 <Pressable key={video.url} className="border-b border-zinc-200 py-3 dark:border-zinc-800" onPress={() => {
                   setStreamsOpen(false)
@@ -626,7 +640,16 @@ function WebBrowserPage({ open }: { open: boolean }) {
                     closeWebBrowser()
                     updateUrl(toYouTubeWatchUrl(video.url))
                   } else {
-                    void PKWebModule.playVideo(video.url, state.url).catch(() => showToast(t('web.playerError')))
+                    void PKWebModule.playVideo(video.url, state.url)
+                      .then((started) => {
+                        // The stream needs the site's session (cookies, DRM, MSE):
+                        // fall back to the player the page already has.
+                        if (started === false && players.length) {
+                          showToast(t('web.playerFallback'))
+                          void openPlayer(players[0].url)
+                        }
+                      })
+                      .catch(() => showToast(t('web.playerError')))
                   }
                 }}>
                   <View className="flex-row items-center gap-2">
@@ -750,6 +773,29 @@ function WebBrowserPage({ open }: { open: boolean }) {
           style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(1 - brightness) * 0.9})` }]}
           onStartShouldSetResponder={() => locked}
         />
+        {collapsed && !locked ? (
+          <Pressable
+            onPress={() => {
+              setCollapsed(false)
+              bump()
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('web.controlsShow')}
+            style={{
+              position: 'absolute',
+              right: 8,
+              bottom: state.fullscreen ? 8 : insets.bottom + 8,
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: '#27272aE6',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MaterialIcons name="unfold-more" size={22} color="white" />
+          </Pressable>
+        ) : (
         <View style={{
           position: 'absolute',
           left: 8,
@@ -794,7 +840,10 @@ function WebBrowserPage({ open }: { open: boolean }) {
                   // The bar follows the finger; only the release moves the video.
                   seekingRef.current = !committed
                   setProgress((state) => ({ ...state, current: value }))
-                  if (committed) void control(sitePlayer, 'seek', value)
+                  if (committed) {
+                    bump()
+                    void control(sitePlayer, 'seek', value)
+                  }
                 }}
               />
               <NouText style={{ color: 'white', width: 36, textAlign: 'right' }} className="text-[10px]">
@@ -807,26 +856,35 @@ function WebBrowserPage({ open }: { open: boolean }) {
               <Pressable accessibilityRole="button" accessibilityLabel={t('web.speed')} className="h-9 min-w-11 items-center justify-center"
                 onPress={() => {
                   const next = [0.5, 0.75, 1, 1.25, 1.5, 2].find(n => n > rate) ?? 0.5
-                  setRate(next); void control(sitePlayer, 'speed', next)
+                  bump(); setRate(next); void control(sitePlayer, 'speed', next)
                 }}><NouText style={{ color: 'white' }}>{rate}×</NouText></Pressable>
               <MaterialButton
                 name="brightness-6"
                 color={panel === 'brightness' ? '#c7d2fe' : 'white'}
                 accessibilityLabel={t('web.brightness')}
-                onPress={() => setPanel(panel === 'brightness' ? 'none' : 'brightness')}
+                onPress={() => {
+                  bump()
+                  setPanel(panel === 'brightness' ? 'none' : 'brightness')
+                }}
               />
               <MaterialButton
                 name={volume === 0 ? 'volume-off' : 'volume-up'}
                 color={panel === 'volume' ? '#c7d2fe' : 'white'}
                 accessibilityLabel={t('web.volume')}
-                onPress={() => setPanel(panel === 'volume' ? 'none' : 'volume')}
+                onPress={() => {
+                  bump()
+                  setPanel(panel === 'volume' ? 'none' : 'volume')
+                }}
               />
+              <MaterialButton name="unfold-less" color="white" accessibilityLabel={t('web.controlsHide')}
+                onPress={() => { bump(); setCollapsed(true) }} />
               <MaterialButton name="close" color="white" accessibilityLabel={t('web.closeMenu')} onPress={leavePlayer} />
             </>}
             <MaterialButton name={locked ? 'lock' : 'lock-open'} color="white" accessibilityLabel={t(locked ? 'web.unlock' : 'web.lock')}
-              onPress={() => setLocked(!locked)} />
+              onPress={() => { bump(); setLocked(!locked) }} />
           </View>
         </View>
+        )}
       </>}
     </View>
   )

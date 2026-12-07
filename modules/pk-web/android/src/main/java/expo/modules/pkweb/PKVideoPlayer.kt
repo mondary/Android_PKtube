@@ -45,8 +45,9 @@ private fun clock(ms: Long): String {
 internal object PKVideoPlayer {
   private const val SEEK_STEPS = 1000
 
-  fun show(activity: Activity, url: String, referer: String) {
+  fun show(activity: Activity, url: String, referer: String, onClosed: (Boolean) -> Unit) {
     require(url.startsWith("https://") || url.startsWith("http://"))
+    var failed = false
     val french = Locale.getDefault().language == "fr"
     val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
     val headers = if (referer.startsWith("https://") || referer.startsWith("http://")) {
@@ -300,6 +301,7 @@ internal object PKVideoPlayer {
           french -> "Ce flux ne démarre pas seul. Essayez le lecteur du site."
           else -> "This stream cannot play separately. Try the site player."
         }
+        failed = true
         Toast.makeText(activity, reason, Toast.LENGTH_LONG).show()
         dialog.dismiss()
       }
@@ -309,6 +311,8 @@ internal object PKVideoPlayer {
       handler.removeCallbacks(follow)
       view.player = null
       player.release()
+      // false means the stream never started: the caller can offer the site player.
+      onClosed(!failed)
     }
     dialog.show()
     handler.post(follow)
