@@ -72,6 +72,8 @@ export const webBrowserSupported = isAndroid
 export function openWebBrowser(url: string = '') {
   if (!webBrowserSupported) return false
   ui$.webExtensionsOpen.set(false)
+  // Asking for a page brings back a browser that had shrunk to its mini player.
+  ui$.webMini.set(false)
   ui$.webUrl.set(url)
   ui$.webHomeOpen.set(!url)
   ui$.webOpen.set(true)
@@ -81,7 +83,42 @@ export function openWebBrowser(url: string = '') {
 
 export function closeWebBrowser() {
   ui$.webOpen.set(false)
+  ui$.webMini.set(false)
   ui$.webExtensionsOpen.set(false)
+}
+
+/**
+ * Leaves the browser for another service. A video the page is still playing
+ * follows in the corner mini player; without one the browser simply closes.
+ */
+export function leaveWebBrowser() {
+  if (ui$.webMiniReady.peek()) ui$.webMini.set(true)
+  else closeWebBrowser()
+}
+
+const TABS_KEY = 'pktube.web.tabs'
+
+/** What is kept of a tab between launches: its address and title. The page loads again. */
+export type SavedWebTab = { id: string; url: string; title: string }
+
+export async function readWebTabs(): Promise<{ tabs: SavedWebTab[]; activeUrl: string }> {
+  try {
+    const saved = JSON.parse((await AsyncStorage.getItem(TABS_KEY)) || 'null') as { tabs?: unknown; activeUrl?: unknown } | null
+    const tabs = Array.isArray(saved?.tabs)
+      ? (saved.tabs as unknown[]).filter((tab): tab is SavedWebTab => {
+        const item = tab as Partial<SavedWebTab> | null
+        return typeof item?.id === 'string' && typeof item.url === 'string' && /^https?:\/\//i.test(item.url)
+      })
+      : []
+    return { tabs: tabs.slice(-8), activeUrl: typeof saved?.activeUrl === 'string' ? saved.activeUrl : '' }
+  } catch {
+    return { tabs: [], activeUrl: '' }
+  }
+}
+
+/** `activeUrl` is the page that was in front; tabs come back with fresh ids. */
+export function writeWebTabs(tabs: SavedWebTab[], activeUrl: string) {
+  AsyncStorage.setItem(TABS_KEY, JSON.stringify({ tabs: tabs.slice(-8), activeUrl })).catch(() => undefined)
 }
 
 /** An address, a bare domain or plain words to search for. */

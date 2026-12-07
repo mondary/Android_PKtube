@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.41]
+
+- Un seul mini-lecteur pour toute l’application : une vidéo YouTube continue dans un coin au-dessus de PK Vidéocaster, et une vidéo du navigateur y continue quand on revient sur YouTube. Les deux ne s’affichent jamais ensemble : l’autre vidéo se met en pause et reprend sa place quand la première est fermée.
+- Les onglets de PK Vidéocaster sont conservés d’une session à l’autre.
+- Le lecteur Android garde une seule barre en haut, comme le lecteur YouTube : vitesse, qualité (**Auto**, **Éco**, résolutions), cadrage et flux, en boutons directs.
+- Les commandes PK s’affichent aussi sur une vidéo en plein écran hébergée dans un cadre d’un autre site, et un bouton les réduit en mini-lecteur.
+
 ## [2026.12.40]
 
 - Masque les commandes YouTube derrière PK Vidéocaster et rend sa barre d’adresse opaque, sous la barre d’état Android.

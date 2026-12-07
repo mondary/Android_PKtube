@@ -68,6 +68,12 @@ interface Store {
   updateModalOpen: boolean
   // PKTube's own web browser: the page to show and whether its screens are open.
   webOpen: boolean
+  // The browser keeps its tab but shrinks into the corner mini player, over the YouTube page.
+  webMini: boolean
+  // A video of the page is playing in a place the mini player can show.
+  webMiniReady: boolean
+  // PKTube's controls are laid over a video of the browser: the service switcher steps aside.
+  webOverlay: boolean
   // The browser paints the whole window (no inset stripes) while it is open.
   webImmersive: boolean
   webUrl: string
@@ -132,6 +138,9 @@ export const ui$ = observable<Store>({
   toolsModalUrl: '',
   updateModalOpen: false,
   webOpen: false,
+  webMini: false,
+  webMiniReady: false,
+  webOverlay: false,
   webImmersive: false,
   webUrl: '',
   webRequest: 0,

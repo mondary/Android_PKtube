@@ -2,7 +2,9 @@ import React, { useMemo, useRef, useState } from 'react'
 import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import { useValue } from '@legendapp/state/react'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { settings$ } from '@/states/settings'
+import { ui$ } from '@/states/ui'
 import { closePlayer, showPlayer } from '@/lib/split-view'
 
 const MARGIN = 12
@@ -45,11 +47,16 @@ export const PlayerFrame: React.FC<{
   // webview container, which the toolbar has already inset.
   const [area, setArea] = useState({ width: 0, height: 0 })
   const position = useValue(settings$.miniPlayerPosition)
+  // While the browser covers the window the container reaches behind the
+  // navigation bar, which the corner has to stay out of.
+  const immersive = useValue(ui$.webImmersive)
+  const navigationBar = useSafeAreaInsets().bottom
+  const bottomInset = immersive ? navigationBar : 0
   const boxWidth = Math.min(area.width * WIDTH_RATIO, MAX_WIDTH)
   const boxHeight = Math.round((boxWidth * 9) / 16)
   // The room the box's top-left corner can move in, inside the margins.
   const rangeX = Math.max(0, area.width - boxWidth - MARGIN * 2)
-  const rangeY = Math.max(0, area.height - boxHeight - MARGIN * 2)
+  const rangeY = Math.max(0, area.height - bottomInset - boxHeight - MARGIN * 2)
 
   // Where the box sits before any drag: wherever the user last dropped it.
   const base = useMemo(

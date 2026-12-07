@@ -109,11 +109,15 @@
         originalFit = undefined
       }
       const sendState = (force = false) => {
-        if (!wanted || !video.isConnected) return
+        if (!video.isConnected) return
+        // Only a player PKTube attached its controls to, or one that is
+        // playing, reports: a page can hold many idle videos.
+        if (!wanted && video.paused) return
         const now = Date.now()
         if (!force && now - lastState < 450) return
         lastState = now
         try {
+          const box = video.getBoundingClientRect()
           port.postMessage(JSON.stringify({
             kind: 'state',
             current: video.currentTime || 0,
@@ -121,6 +125,12 @@
             paused: video.paused,
             rate: video.playbackRate,
             volume: video.muted ? 0 : video.volume,
+            // Where the picture sits on the page and its own shape, for the
+            // corner player. A frame reports its position inside itself, so
+            // it also says whether it is the top document.
+            rect: [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)],
+            pixels: video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0,
+            top: window.top === window,
           }))
         } catch { /* the port is closing */ }
       }

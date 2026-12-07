@@ -26,7 +26,6 @@ import { PlaybackQualityModal } from '../modal/PlaybackQualityModal'
 import { ToolsModal } from '../modal/ToolsModal'
 import { UpdateModal } from '../modal/UpdateModal'
 import { ShareModal } from '../modal/ShareModal'
-import { WebBrowser } from '../web/WebBrowser'
 import { useLocales } from 'expo-localization'
 import { changeLanguage, t as i18nextT } from 'i18next'
 import NouTubeViewModule from '@/modules/nou-tube-view'
@@ -133,7 +132,6 @@ export const MainPage: React.FC<{ contentJs: string }> = ({ contentJs }) => {
           <ToolsModal />
           <UpdateModal />
           <ShareModal />
-          <WebBrowser />
           {nIf(isWeb, <ShortcutsModal />)}
           {nIf(!isWeb, <TranslationCard />)}
           <UndoToast />

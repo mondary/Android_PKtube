@@ -1,0 +1,1 @@
+One mini player for the whole app: a YouTube video keeps playing in a corner over PK Vidéocaster, and a browser video keeps playing there when you return to YouTube. Never both at once. Browser tabs are kept between sessions. The Android player has a single top bar like the YouTube player: speed, quality (Auto, Data saver, resolutions), picture fit and stream as direct buttons.

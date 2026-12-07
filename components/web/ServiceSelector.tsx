@@ -5,7 +5,7 @@ import { useValue } from '@legendapp/state/react'
 import Icon from '@react-native-vector-icons/material-design-icons'
 import { t } from 'i18next'
 import { settings$ } from '@/states/settings'
-import { closeWebBrowser, openWebBrowser } from '@/lib/web'
+import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
 import { NouText } from '../NouText'
 
@@ -116,7 +116,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
               onPress={() => {
                 setExpanded(false)
                 if (service.name === 'YouTube' || service.name === 'Music') {
-                  closeWebBrowser()
+                  leaveWebBrowser()
                   openServiceHome(service.url)
                 } else {
                   openWebBrowser(service.url)

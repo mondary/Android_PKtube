@@ -11,6 +11,7 @@ import { EmbedVideoModal } from '@/components/modal/EmbedVideoModal'
 import NouTubeViewModule, { NouTubeView } from '@/modules/nou-tube-view'
 import { AppState, StyleSheet, View } from 'react-native'
 import { setPageUrl } from '@/lib/page'
+import { closeWebBrowser } from '@/lib/web'
 import { advanceQueue, trackQueuePlaying } from '@/lib/queue'
 import { getLastPlaying } from '@/lib/last-playing'
 import { normalizeUrl } from '@/lib/url'
@@ -48,12 +49,16 @@ import { useDesktopMode } from '@/lib/hooks/useDesktopMode'
 import { SettingsModal } from '../modal/SettingsModal'
 import { PlayerFrame } from './PlayerFrame'
 import { GoogleLoginNotice } from './GoogleLoginNotice'
+import { WebBrowser } from '../web/WebBrowser'
+import { ServiceSelector } from '../web/ServiceSelector'
 import {
   closePlayer,
+  hidePlayer,
   isSplitWatchEnabled,
   isWatchUrl,
   openInPlayer,
   openInBrowse,
+  parkPlayer,
   reapplyPlayerMode,
   setPlayerFullscreenAllowed,
   setBrowseWebview,
@@ -61,6 +66,7 @@ import {
   setSplitPageUrl,
   syncBrowseMute,
   syncForegroundWebview,
+  unparkPlayer,
   warmPlayerWebview,
 } from '@/lib/split-view'
 
@@ -477,6 +483,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   const headerShown = useValue(ui$.headerShown)
   const pictureInPicture = useValue(ui$.pictureInPicture)
   const webOpen = useValue(ui$.webOpen)
+  // Shrunk to its mini player, the browser is a corner of the YouTube page, not a page of its own.
+  const webMini = useValue(ui$.webMini)
+  const webShown = webOpen && !webMini
   const pullToRefreshEnabled = useValue(settings$.pullToRefreshEnabled)
   const defaultZoom = useValue(settings$.defaultZoom)
   const customUserAgent = useValue(settings$.userAgent)
@@ -545,7 +554,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   // Native has no vertical sidebar layout, so the toolbar overlays the page in
   // portrait and landscape alike.
   const nativeHeaderOverlays = !isWeb && (autoHideHeader || hideToolbarWhenScrolled || nativeDoubleTapHeader)
-  const nativeHeaderInset = nativeHeaderOverlays && headerShown && !pictureInPicture ? headerHeight : 0
+  const nativeHeaderInset = nativeHeaderOverlays && headerShown && !pictureInPicture && !webShown ? headerHeight : 0
+  const webOverlay = useValue(ui$.webOverlay)
+  const webExtensionsOpen = useValue(ui$.webExtensionsOpen)
 
   useEffect(() => {
     if (isWeb) {
@@ -1044,6 +1055,22 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
     syncForegroundWebview()
   }, [playerMode])
 
+  // One corner, one video. The browser either covers the screen, with the
+  // YouTube video floating over it in the corner, or holds that corner with a
+  // video of its own while the YouTube video waits out of sight, paused. A
+  // YouTube video asked for in full takes the screen back and stops the other.
+  useEffect(() => {
+    if (!playerUrl) return
+    if (webMini) {
+      if (playerMode === 'full') closeWebBrowser()
+      else if (playerMode === 'mini') parkPlayer()
+    } else if (webShown) {
+      if (playerMode === 'full') hidePlayer()
+    } else if (playerMode === 'hidden') {
+      unparkPlayer()
+    }
+  }, [webMini, webShown, playerUrl, playerMode])
+
   // The player's error belongs to the video that failed. A new one starting --
   // or the player being torn down, which destroys the webview that raised it --
   // leaves nothing to clear it: the replacement view starts out with no error
@@ -1274,16 +1301,13 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   return (
     <>
       <View
-        style={webOpen ? { opacity: 0 } : undefined}
-        pointerEvents={webOpen ? 'none' : 'auto'}
-        importantForAccessibility={webOpen ? 'no-hide-descendants' : 'auto'}
         className={clsx(
           'flex-1 h-full overflow-hidden',
           isWeb && 'lg:flex-row',
           headerPosition === 'bottom' && 'flex-col-reverse',
         )}
       >
-        {nIf(!pictureInPicture, <NouHeader getNoutube={getNoutube} />)}
+        {nIf(!pictureInPicture && !webShown, <NouHeader getNoutube={getNoutube} />)}
         {nIf(isWeb, <SettingsModal />)}
         {isWeb ? (
           <View className="relative flex-1 min-h-0">
@@ -1303,7 +1327,11 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
         ) : (
           <WebviewContainer headerPosition={headerPosition} nativeHeaderInset={nativeHeaderInset}>
             <GoogleLoginNotice url={splitWatchView ? browsePageUrl : currentPageUrl} />
-            <View style={{ flex: 1 }} pointerEvents={playerFull ? 'none' : 'auto'}>
+            <View
+              style={{ flex: 1 }}
+              pointerEvents={playerFull ? 'none' : 'auto'}
+              importantForAccessibility={webShown ? 'no-hide-descendants' : 'auto'}
+            >
               <NouTubeView
                 ref={nativeRef}
                 style={{
@@ -1319,6 +1347,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
                 onMessage={onNativeMessage}
               />
             </View>
+            {/* Between the browsing page and the player, so that a page of the
+                browser covers the page but the mini player floats over it. */}
+            {isAndroid && <WebBrowser />}
             {/* One player webview in three presentations -- covering the app,
                 shrunk into the mini player, or waiting offscreen. It is never
                 unmounted between them, which is what keeps the video playing
@@ -1336,7 +1367,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
               </PlayerFrame>,
             )}
             {nIf(
-              loadError && !pictureInPicture,
+              loadError && !pictureInPicture && !webShown,
               // Above the player, which covers everything below it while shown.
               <View style={[StyleSheet.absoluteFill, { zIndex: 2 }]} pointerEvents="box-none">
                 <PageLoadError
@@ -1377,6 +1408,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
             onClose={() => ui$.embedVideoId.set('')}
           />,
         )}
+        {/* The service switcher belongs to whatever is on screen: the YouTube
+            page, or the browser's mini player floating over it. */}
+        {isAndroid && !pictureInPicture && <ServiceSelector hidden={webShown && (webOverlay || webExtensionsOpen)} />}
       </View>
     </>
   )

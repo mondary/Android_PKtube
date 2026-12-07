@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme } from 'react-native'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -7,17 +7,19 @@ import PKWebModule, { PKWebView, type PKWebViewRef, type PKWebState } from '@/mo
 import { ui$, updateUrl } from '@/states/ui'
 import { settings$ } from '@/states/settings'
 import { retryNativeViewCall } from '@/lib/native-view-call'
-import { closeWebBrowser, ensureAdBlocker, ensureSponsorBlock, playWebStream, toWebAddress, VIDEO_RESIZE_MODES, WEB_HOME } from '@/lib/web'
+import {
+  closeWebBrowser, ensureAdBlocker, ensureSponsorBlock, leaveWebBrowser, playWebStream, readWebTabs, toWebAddress,
+  VIDEO_RESIZE_MODES, WEB_HOME, writeWebTabs,
+} from '@/lib/web'
+import { pausePlayer, setPlayerFullscreenAllowed } from '@/lib/split-view'
 import { showToast } from '@/lib/toast'
 import { MaterialButton } from '../button/IconButtons'
 import { WebExtensions } from './WebExtensions'
 import { WebHome } from './WebHome'
-import { ServiceSelector } from './ServiceSelector'
 import { NouText } from '../NouText'
 import { t } from 'i18next'
 import { isAndroid } from '@/lib/utils'
 import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
-import { setPlayerFullscreenAllowed } from '@/lib/split-view'
 
 const EMPTY: PKWebState = {
   url: '',
@@ -38,10 +40,29 @@ type DetectedVideo = {
   cookies?: string
   userAgent?: string
 }
-type PlayerProgress = { current: number; duration: number; paused: boolean }
-const INITIAL_PROGRESS = { current: 0, duration: 0, paused: true }
+/** x, y, width, height of a box, in the page's own pixels. */
+type Rect = [number, number, number, number]
+/** What a page player last reported about itself. */
+type Playback = {
+  tab: string
+  current: number
+  duration: number
+  paused: boolean
+  rate?: number
+  volume?: number
+  /** Where the picture sits on the page, and its width over its height. */
+  rect?: Rect
+  pixels?: number
+  /** False in an iframe: its position is then relative to the frame, not the page. */
+  top?: boolean
+  at: number
+}
+const INITIAL_PROGRESS = { tab: '', current: 0, duration: 0, paused: true, at: 0 }
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 const YOUTUBE_VIDEO = /^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i
+const MINI_MARGIN = 12
+const MINI_MAX_WIDTH = 260
+const MINI_WIDTH_RATIO = 0.58
 
 /** m:ss, or h:mm:ss for a long stream. */
 const clock = (seconds: number) => {
@@ -180,19 +201,51 @@ function ValueSlider({ value, onChange, label }: { value: number; onChange: (val
   )
 }
 
-export const WebBrowser = () => {
-  const open = useValue(ui$.webOpen)
-  const visited = useValue(ui$.webRequest) > 0
-  if (!isAndroid) return null
-  return <>
-    {(visited || open) && <View style={[StyleSheet.absoluteFill, { display: open ? 'flex' : 'none', zIndex: 11 }]}>
-      <WebBrowserPage open={open} />
-    </View>}
-    {!open && <ServiceSelector />}
-  </>
+const miniButton = {
+  position: 'absolute' as const,
+  top: 6,
+  width: 28,
+  height: 28,
+  borderRadius: 999,
+  backgroundColor: 'rgba(0,0,0,0.62)',
+  alignItems: 'center' as const,
+  justifyContent: 'center' as const,
 }
 
-function WebBrowserPage({ open }: { open: boolean }) {
+export const WebBrowser = () => {
+  const open = useValue(ui$.webOpen)
+  const mini = useValue(ui$.webMini)
+  const visited = useValue(ui$.webRequest) > 0
+  // The room the mini player moves in, measured on the container so that it
+  // matches the YouTube mini player's.
+  const [area, setArea] = useState({ width: 0, height: 0 })
+  // The page keeps the size it had while the browser covered the screen: the
+  // corner player is a cropped, scaled view of that same page, so the site
+  // never has to lay itself out again to be shrunk.
+  const [pageSize, setPageSize] = useState({ width: 0, height: 0 })
+  if (!isAndroid) return null
+  return (visited || open) ? (
+    <View
+      style={[StyleSheet.absoluteFill, { display: open ? 'flex' : 'none' }]}
+      pointerEvents={mini ? 'box-none' : 'auto'}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout
+        setArea((current) => (current.width === width && current.height === height ? current : { width, height }))
+        if (!mini) setPageSize((current) => (current.width === width && current.height === height ? current : { width, height }))
+      }}
+    >
+      <WebBrowserPage open={open} mini={mini} area={area} pageSize={pageSize} />
+    </View>
+  ) : null
+}
+
+function WebBrowserPage({ open, mini, area, pageSize }: {
+  open: boolean
+  mini: boolean
+  /** The container the page is laid out in, and the size it keeps while shrunk. */
+  area: { width: number; height: number }
+  pageSize: { width: number; height: number }
+}) {
   const request = useValue(ui$.webRequest)
   const target = useValue(ui$.webUrl)
   const extensionsOpen = useValue(ui$.webExtensionsOpen)
@@ -200,10 +253,13 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const insets = useSafeAreaInsets()
   const scheme = useColorScheme()
   const chromeColor = scheme === 'dark' ? '#09090b' : '#fff'
+  const miniPosition = useValue(settings$.miniPlayerPosition)
   const nextId = useRef(2)
   const activeIdRef = useRef('1')
   const editingRef = useRef(false)
   const loadedIds = useRef(new Set<string>())
+  const restored = useRef(false)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const refs = useRef<Record<string, PKWebViewRef | null>>({})
   const tabsRef = useRef<BrowserTab[]>([])
   const closeTabRef = useRef<(id: string) => void>(() => undefined)
@@ -216,10 +272,14 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const [tabsOpen, setTabsOpen] = useState(false)
   const [previews, setPreviews] = useState<Record<string, string>>({})
   const [manualPlayer, setManualPlayer] = useState<{ tab: string; id: string }>()
+  // Every page player of every tab, by port. Only one that plays, or that PKTube
+  // attached its controls to, ever reports.
+  const [playback, setPlayback] = useState<Record<string, Playback>>({})
+  // The player the mini player shows, fixed when the browser shrinks.
+  const [miniPlayer, setMiniPlayer] = useState('')
   const [locked, setLocked] = useState(false)
   const [rate, setRate] = useState(1)
   const [volume, setVolume] = useState(1)
-  const [progress, setProgress] = useState<PlayerProgress>(INITIAL_PROGRESS)
   const [brightness, setBrightness] = useState(1)
   const [panel, setPanel] = useState<'none' | 'brightness' | 'volume' | 'speed' | 'resize'>('none')
   const [collapsed, setCollapsed] = useState(false)
@@ -230,6 +290,11 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const nativePlayerOpen = useRef(false)
   const [chromeHidden, setChromeHidden] = useState(false)
   const resizeMode = useValue(settings$.playerResizeMode)
+  // The YouTube video floats over the browser in the corner on the right:
+  // the controls give it that corner.
+  const playerMode = useValue(ui$.playerMode)
+  const playerUrl = useValue(ui$.playerUrl)
+  const ytMini = playerMode === 'mini' && !!playerUrl
 
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0]
   // The start page is the tab that has no address yet. Deriving it from the
@@ -240,45 +305,137 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const players = activeTab?.players ?? []
   const count = detectedVideos.length || players.length
   const state = activeTab?.state ?? EMPTY
-  const fullscreen = !!(state.fullscreen || activeTab?.fullscreenPlayer)
+  const fullscreenPlayer = activeTab?.fullscreenPlayer
+  // The most recently playing player of this tab: in fullscreen the page hands
+  // it its controls, even when the video sits in another site's iframe.
+  const playingId = useMemo(() => Object.entries(playback)
+    .filter(([, item]) => item.tab === activeId && !item.paused)
+    .sort((a, b) => b[1].at - a[1].at)[0]?.[0] ?? '', [playback, activeId])
+  // Chosen once per fullscreen: a paused video is no longer "playing", but the
+  // controls have to stay on it.
+  const [fullscreenVideo, setFullscreenVideo] = useState('')
   const manualId = manualPlayer?.tab === activeId ? manualPlayer.id : ''
-  const sitePlayer = activeTab?.fullscreenPlayer || manualId
+  const fullscreen = !!(state.fullscreen || fullscreenPlayer)
+  const sitePlayer = fullscreenPlayer || manualId || (state.fullscreen ? (fullscreenVideo || playingId) : '')
+  useEffect(() => {
+    if (!fullscreen) { setFullscreenVideo(''); return }
+    if (playingId) setFullscreenVideo(playingId)
+  }, [fullscreen, playingId])
   const overlay = !!sitePlayer || fullscreen
+  const progress = playback[sitePlayer] ?? INITIAL_PROGRESS
+  // A video can follow into the corner when the page is in fullscreen (the
+  // picture fills the view) or when the player is in the page itself.
+  const miniReady = !!playingId && (fullscreen || playback[playingId]?.top === true)
   const stateRef = useRef(state)
   const fullscreenRef = useRef(fullscreen)
+  const playingRef = useRef(playingId)
   const tabIds = tabs.map((tab) => tab.id).join(',')
+
+  // Tabs survive a restart: only addresses and titles are kept, the pages load again.
+  useEffect(() => {
+    let alive = true
+    void readWebTabs().then((saved) => {
+      if (!alive) return
+      restored.current = true
+      const live = tabsRef.current.filter((tab) => tab.url !== 'about:blank')
+      // Fresh ids: the live tabs already own theirs.
+      const brought = saved.tabs
+        .filter((entry) => !live.some((tab) => tab.url === entry.url))
+        .map((entry, index) => ({
+          id: `r${index}`,
+          url: entry.url,
+          state: { ...EMPTY, url: entry.url, title: entry.title },
+        }))
+      nextId.current = Math.max(nextId.current, ...live.map((tab) => (Number(tab.id) || 0) + 1))
+      if (!brought.length) return
+      const kept = live.length > 0
+      const next = [...brought, ...(kept ? live : [])]
+      setTabs(next)
+      if (kept) return
+      const last = next.find((tab) => tab.url === saved.activeUrl) ?? next[next.length - 1]
+      ui$.webHomeOpen.set(false)
+      setActiveId(last.id)
+      setAddress(last.url)
+    })
+    return () => { alive = false }
+  }, [])
+
+  useEffect(() => {
+    if (!restored.current) return
+    clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => {
+      const current = tabsRef.current
+      const active = current.find((tab) => tab.id === activeIdRef.current)
+      writeWebTabs(
+        current
+          .filter((tab) => /^https?:\/\//i.test(tab.url))
+          .map((tab) => ({ id: tab.id, url: tab.url, title: tab.state.title })),
+        active && /^https?:\/\//i.test(active.url) ? active.url : '',
+      )
+    }, 400)
+  }, [tabs, activeId])
 
   // The browser owns the whole window: the layout drops its status and
   // navigation-bar stripes so a fullscreen video leaves no white strip.
   useEffect(() => {
-    ui$.webImmersive.set(open)
+    ui$.webImmersive.set(open && !mini)
     // A video behind the browser must not take the screen on rotation.
-    setPlayerFullscreenAllowed(!open)
+    setPlayerFullscreenAllowed(!open || mini)
     return () => {
       ui$.webImmersive.set(false)
       setPlayerFullscreenAllowed(true)
     }
-  }, [open])
+  }, [open, mini])
 
   // A fullscreen page player gets the whole screen, system bars included.
   useEffect(() => {
-    void PKWebModule.setFullscreenBars(open && fullscreen).catch(() => undefined)
-  }, [open, fullscreen])
+    void PKWebModule.setFullscreenBars(open && !mini && fullscreen).catch(() => undefined)
+  }, [open, mini, fullscreen])
   useEffect(() => () => {
     void PKWebModule.setFullscreenBars(false).catch(() => undefined)
   }, [])
 
-  // The tab panel and the stream sheet are separate windows on Android: they
-  // have to be closed here, or closing the browser leaves them on screen.
+  // Leaving the browser for good stops its video: one plays at a time.
   useEffect(() => {
     if (open) return
-    if (fullscreenRef.current) void refs.current[activeIdRef.current]?.exitFullscreen()
+    const view = refs.current[activeIdRef.current]
+    if (fullscreenRef.current) void view?.exitFullscreen()
+    const id = sitePlayerRef.current || playingRef.current
+    if (id) void view?.controlVideo(id, 'pause', 0).catch(() => false)
     setTabsOpen(false)
     setStreamsOpen(false)
     setManualPlayer(undefined)
     setPanel('none')
-    setProgress(INITIAL_PROGRESS)
+    setMiniPlayer('')
+    setPlayback({})
   }, [open])
+
+  // The tab panel and the stream sheet are separate windows on Android: they
+  // have to be closed when the browser stops covering the screen.
+  useEffect(() => {
+    if (!mini) return
+    setTabsOpen(false)
+    setStreamsOpen(false)
+    setPanel('none')
+    setMiniPlayer(playingRef.current)
+  }, [mini])
+
+  useEffect(() => {
+    if (ui$.webMiniReady.get() !== miniReady) ui$.webMiniReady.set(miniReady)
+  }, [miniReady])
+
+  useEffect(() => {
+    if (ui$.webOverlay.get() !== overlay) ui$.webOverlay.set(overlay)
+  }, [overlay])
+
+  useEffect(() => {
+    playingRef.current = playingId
+  }, [playingId])
+
+  // The YouTube video and a page video never talk over each other.
+  useEffect(() => {
+    if (playingId && ui$.playerUrl.peek()) pausePlayer()
+  }, [playingId])
 
   useEffect(() => {
     if (home) setChromeHidden(false)
@@ -341,9 +498,11 @@ function WebBrowserPage({ open }: { open: boolean }) {
   }, [request, open, target])
 
   // Back goes up the active tab's history; at its start it closes that tab.
+  // From the mini player it closes the browser.
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!open) return false
+      if (mini) { closeWebBrowser(); return true }
       if (fullscreenRef.current) {
         setManualPlayer(undefined)
         void refs.current[activeIdRef.current]?.exitFullscreen()
@@ -358,7 +517,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
       if (home) {
         // The start page has no history of its own: Back leaves the tab.
         if (tabsRef.current.length > 1) closeTabRef.current(activeIdRef.current)
-        else closeWebBrowser()
+        else leaveWebBrowser()
         return true
       }
       if (current.canGoBack) {
@@ -369,11 +528,11 @@ function WebBrowserPage({ open }: { open: boolean }) {
         closeTabRef.current(activeIdRef.current)
         return true
       }
-      closeWebBrowser()
+      leaveWebBrowser()
       return true
     })
     return () => subscription.remove()
-  }, [open, home, sitePlayer])
+  }, [open, home, sitePlayer, mini])
 
   const go = (value: string) => {
     const url = toWebAddress(value)
@@ -473,7 +632,6 @@ function WebBrowserPage({ open }: { open: boolean }) {
     seekingRef.current = false
     setRate(1)
     setVolume(1)
-    setProgress(INITIAL_PROGRESS)
     void view?.controlVideo(sitePlayer, 'attach', 0).catch(() => false)
     return () => {
       sitePlayerRef.current = ''
@@ -556,7 +714,6 @@ function WebBrowserPage({ open }: { open: boolean }) {
     if (fullscreen) void refs.current[activeId]?.exitFullscreen()
     setManualPlayer(undefined)
     setPanel('none')
-    setProgress(INITIAL_PROGRESS)
   }
 
   useEffect(() => {
@@ -568,24 +725,129 @@ function WebBrowserPage({ open }: { open: boolean }) {
     closeTabRef.current = closeTab
   }, [state, fullscreen, tabs, activeId, closeTab, home])
 
+  // ── The corner mini player ────────────────────────────────────────────────
+  // The page is not rebuilt for the corner: it keeps its full size and the
+  // frame shows the part of it the video occupies, scaled down. A fullscreen
+  // video fills the view, so that part is the band of the screen with the
+  // video's own shape; a player in the page reports where it sits.
+  const shown = playback[miniPlayer]
+  const pageWidth = pageSize.width || area.width
+  const pageHeight = pageSize.height || area.height
+  const crop: Rect = (() => {
+    if (!fullscreen) {
+      const box = shown?.rect
+      if (box && box[2] > 0 && box[3] > 0 && shown?.top) {
+        return [insets.left + box[0], insets.top + box[1], box[2], box[3]]
+      }
+      return [0, 0, pageWidth, pageHeight]
+    }
+    const shape = shown?.pixels && shown.pixels > 0 ? shown.pixels : pageWidth / pageHeight
+    if (shape >= pageWidth / pageHeight) {
+      const height = pageWidth / shape
+      return [0, (pageHeight - height) / 2, pageWidth, height]
+    }
+    const width = pageHeight * shape
+    return [(pageWidth - width) / 2, 0, width, pageHeight]
+  })()
+  let boxWidth = Math.min(area.width * MINI_WIDTH_RATIO, MINI_MAX_WIDTH)
+  let boxHeight = boxWidth * crop[3] / crop[2]
+  const boxMaxHeight = area.height * 0.5
+  if (boxHeight > boxMaxHeight) {
+    boxHeight = boxMaxHeight
+    boxWidth = boxHeight * crop[2] / crop[3]
+  }
+  const scale = crop[2] > 0 ? boxWidth / crop[2] : 1
+  // The room the box's top-left corner can move in, inside the margins.
+  const rangeX = Math.max(0, area.width - boxWidth - MINI_MARGIN * 2)
+  const rangeY = Math.max(0, area.height - boxHeight - MINI_MARGIN * 2)
+  const base = useMemo(
+    () => ({
+      x: MINI_MARGIN + (miniPosition?.x ?? 1) * rangeX,
+      y: MINI_MARGIN + (miniPosition?.y ?? 1) * rangeY,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- box and room are derived from area
+    [miniPosition, rangeX, rangeY, boxWidth, boxHeight],
+  )
+  const frameRef = useRef<React.ComponentRef<typeof View>>(null)
+
+  const clampToArea = (dx: number, dy: number) => ({
+    left: Math.min(MINI_MARGIN + rangeX, Math.max(MINI_MARGIN, base.x + dx)),
+    top: Math.min(MINI_MARGIN + rangeY, Math.max(MINI_MARGIN, base.y + dy)),
+  })
+
+  // Stay wherever the box was let go, kept inside the margins.
+  const drop = (dx: number, dy: number) => {
+    const { left, top } = clampToArea(dx, dy)
+    settings$.miniPlayerPosition.set({
+      x: rangeX ? (left - MINI_MARGIN) / rangeX : 1,
+      y: rangeY ? (top - MINI_MARGIN) / rangeY : 1,
+    })
+  }
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        // Capture, not the bubbling variant: the expand Pressable covers the
+        // whole box and claims the responder on touch down.
+        onMoveShouldSetPanResponderCapture: (_evt, gesture) =>
+          mini && (Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6),
+        onPanResponderMove: (_evt, gesture) => {
+          frameRef.current?.setNativeProps({ style: clampToArea(gesture.dx, gesture.dy) })
+        },
+        // Keep the drag: the webview inside would otherwise take the touch
+        // back on Android and end it early.
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderRelease: (_evt, gesture) => drop(gesture.dx, gesture.dy),
+        // Ended by the system anyway: still stay where the box got to.
+        onPanResponderTerminate: (_evt, gesture) => drop(gesture.dx, gesture.dy),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clampToArea and drop close over base and the room
+    [base, rangeX, rangeY, mini],
+  )
+
+  const pageStyle = mini ? {
+    position: 'absolute' as const,
+    left: 0,
+    top: 0,
+    width: pageWidth,
+    height: pageHeight,
+    transformOrigin: 'top left' as const,
+    transform: [{ translateX: -crop[0] * scale }, { translateY: -crop[1] * scale }, { scale }],
+  } : { flex: 1 }
+  const frameStyle = mini ? {
+    position: 'absolute' as const,
+    left: base.x,
+    top: base.y,
+    width: boxWidth,
+    height: boxHeight,
+    zIndex: 1,
+    borderRadius: 8,
+    overflow: 'hidden' as const,
+    backgroundColor: '#000',
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.42,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 8 },
+  } : { flex: 1 }
+  const pagePadding = {
+    backgroundColor: fullscreen ? '#000' : chromeColor,
+    paddingTop: fullscreen ? 0 : insets.top,
+    paddingBottom: fullscreen ? 0 : insets.bottom,
+    paddingLeft: fullscreen ? 0 : insets.left,
+    paddingRight: fullscreen ? 0 : insets.right,
+  }
+
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: fullscreen ? '#000' : chromeColor,
-        paddingTop: fullscreen ? 0 : insets.top,
-        paddingBottom: fullscreen ? 0 : insets.bottom,
-        paddingLeft: fullscreen ? 0 : insets.left,
-        paddingRight: fullscreen ? 0 : insets.right,
-      }}
-    >
+    <View ref={frameRef} style={frameStyle} {...(mini ? panResponder.panHandlers : {})}>
+     <View pointerEvents={mini ? 'none' : 'auto'} style={[pageStyle, pagePadding]}>
       {!overlay && !chromeHidden && (
         <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800" style={{ backgroundColor: chromeColor }}>
           <MaterialButton
             name="arrow-back"
             onPress={() => {
               if (!home && state.canGoBack) void refs.current[activeId]?.goBack()
-              else closeWebBrowser()
+              else leaveWebBrowser()
             }}
             accessibilityLabel={t('web.back')}
           />
@@ -647,7 +909,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
             <MaterialButton name="arrow-back" accessibilityLabel={t('web.back')} onPress={() => setTabsOpen(false)} />
             <NouText className="flex-1 text-lg font-bold">{t('web.openTabs', { count: tabs.length })}</NouText>
             <MaterialButton name="add" onPress={addTab} accessibilityLabel={t('web.newTab')} />
-            <MaterialButton name="close" onPress={closeWebBrowser} accessibilityLabel={t('web.close')} />
+            <MaterialButton name="close" onPress={leaveWebBrowser} accessibilityLabel={t('web.close')} />
           </View>
           <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', padding: 6 }}>
             {tabs.map(tab => {
@@ -727,7 +989,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
                   className="border-b border-zinc-200 py-3 dark:border-zinc-800" onPress={() => void playStream(video)}>
                   <View className="flex-row items-center gap-2">
                     <NouText className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                       {streamKind(video.url)}
+                      {streamKind(video.url)}
                     </NouText>
                     <NouText numberOfLines={1} className="flex-1 font-semibold">{video.title}</NouText>
                   </View>
@@ -756,7 +1018,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
               ref={(instance) => {
                 refs.current[tab.id] = instance
               }}
-               style={{ flex: 1 }}
+              style={{ flex: 1 }}
               onNavigate={(event) => {
                 const next = event.nativeEvent
                 setTabs((current) =>
@@ -774,8 +1036,8 @@ function WebBrowserPage({ open }: { open: boolean }) {
                       : entry,
                   ),
                 )
-                 if (tab.id === activeIdRef.current && !editingRef.current && !homeRef.current) setAddress(next.url)
-                 if (tab.id === activeIdRef.current && next.loading) setChromeHidden(false)
+                if (tab.id === activeIdRef.current && !editingRef.current && !homeRef.current) setAddress(next.url)
+                if (tab.id === activeIdRef.current && next.loading) setChromeHidden(false)
               }}
               onMessage={(event) => {
                 const message = event.nativeEvent
@@ -783,43 +1045,68 @@ function WebBrowserPage({ open }: { open: boolean }) {
                   if (tab.id === activeIdRef.current && !homeRef.current) setChromeHidden(message.direction === 'down')
                   return
                 }
-                 if (message.type === 'site-state' && message.state) {
-                   if (tab.id === activeIdRef.current && message.url === sitePlayerRef.current) {
-                     try {
-                       const playback = JSON.parse(message.state) as Partial<PlayerProgress & { rate: number; volume: number }>
-                       setProgress(previous => ({
-                         current: seekingRef.current ? previous.current : Number(playback.current) || 0,
-                         duration: Number(playback.duration) || 0,
-                         paused: playback.paused ?? true,
-                       }))
-                       if (typeof playback.rate === 'number') setRate(playback.rate)
-                       if (typeof playback.volume === 'number') setVolume(playback.volume)
-                     } catch { /* an older content script */ }
-                   }
-                   return
-                 }
-                 if ((message.type === 'site-fullscreen' || message.type === 'site-fullscreen-exit') && message.url) {
-                   setTabs(current => current.map(entry => entry.id !== tab.id ? entry : {
-                     ...entry,
-                     fullscreenPlayer: message.type === 'site-fullscreen' ? message.url
-                       : entry.fullscreenPlayer === message.url ? undefined : entry.fullscreenPlayer,
-                   }))
-                   return
-                 }
+                if (message.type === 'site-state' && message.state && message.url) {
+                  const id = message.url
+                  try {
+                    const incoming = JSON.parse(message.state) as Partial<Playback>
+                    const box = Array.isArray(incoming.rect) && incoming.rect.length === 4
+                      ? (incoming.rect.map(Number) as Rect)
+                      : undefined
+                    setPlayback((current) => {
+                      const previous = current[id]
+                      // The bar follows the finger: a report must not pull it back.
+                      const keepCurrent = seekingRef.current && id === sitePlayerRef.current
+                      return {
+                        ...current,
+                        [id]: {
+                          tab: tab.id,
+                          current: keepCurrent ? (previous?.current ?? 0) : Number(incoming.current) || 0,
+                          duration: Number(incoming.duration) || 0,
+                          paused: incoming.paused ?? previous?.paused ?? true,
+                          rate: typeof incoming.rate === 'number' ? incoming.rate : previous?.rate,
+                          volume: typeof incoming.volume === 'number' ? incoming.volume : previous?.volume,
+                          rect: box ?? previous?.rect,
+                          pixels: typeof incoming.pixels === 'number' ? incoming.pixels : previous?.pixels,
+                          top: typeof incoming.top === 'boolean' ? incoming.top : previous?.top,
+                          at: Date.now(),
+                        },
+                      }
+                    })
+                    if (id === sitePlayerRef.current) {
+                      if (typeof incoming.rate === 'number') setRate(incoming.rate)
+                      if (typeof incoming.volume === 'number') setVolume(incoming.volume)
+                    }
+                  } catch { /* an older content script */ }
+                  return
+                }
+                if ((message.type === 'site-fullscreen' || message.type === 'site-fullscreen-exit') && message.url) {
+                  setTabs(current => current.map(entry => entry.id !== tab.id ? entry : {
+                    ...entry,
+                    fullscreenPlayer: message.type === 'site-fullscreen' ? message.url
+                      : entry.fullscreenPlayer === message.url ? undefined : entry.fullscreenPlayer,
+                  }))
+                  return
+                }
                 if ((message.type === 'site-player' || message.type === 'remove-player') && message.url) {
                   const player = { url: message.url, title: message.title || t('web.sitePlayer') }
                   setTabs(current => current.map(entry => {
                     if (entry.id !== tab.id) return entry
                     const others = (entry.players ?? []).filter(p => p.url !== player.url)
-                     return message.type === 'site-player'
-                       ? { ...entry, players: [...others, player] }
-                       : {
-                           ...entry, players: others,
-                           fullscreenPlayer: entry.fullscreenPlayer === player.url ? undefined : entry.fullscreenPlayer,
-                         }
+                    return message.type === 'site-player'
+                      ? { ...entry, players: [...others, player] }
+                      : {
+                          ...entry, players: others,
+                          fullscreenPlayer: entry.fullscreenPlayer === player.url ? undefined : entry.fullscreenPlayer,
+                        }
                   }))
                   if (message.type === 'remove-player') {
-                     setManualPlayer(current => current?.tab === tab.id && current.id === player.url ? undefined : current)
+                    setManualPlayer(current => current?.tab === tab.id && current.id === player.url ? undefined : current)
+                    setPlayback(current => {
+                      if (!(player.url in current)) return current
+                      const next = { ...current }
+                      delete next[player.url]
+                      return next
+                    })
                   }
                 }
                 if (message.type === 'download') showToast(t('web.downloadStarted'))
@@ -842,7 +1129,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
                 }
               }}
             />
-            {tab.id === activeId && state.loading && state.progress < 100 ? (
+            {!mini && tab.id === activeId && state.loading && state.progress < 100 ? (
               <View className="absolute left-0 right-0 top-0 h-0.5 bg-zinc-200 dark:bg-zinc-800">
                 <View className="h-full bg-red-600" style={{ width: `${Math.max(4, state.progress)}%` }} />
               </View>
@@ -858,8 +1145,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
           </View>
         ))}
       </View>
-       {open && <ServiceSelector hidden={overlay || extensionsOpen} />}
-       {overlay && <>
+      {overlay && !mini && <>
         <View
           pointerEvents={locked ? 'auto' : 'none'}
           style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(1 - brightness) * 0.9})` }]}
@@ -875,7 +1161,8 @@ function WebBrowserPage({ open }: { open: boolean }) {
             accessibilityLabel={t('web.controlsShow')}
             style={{
               position: 'absolute',
-               right: fullscreen ? insets.right + 8 : 8,
+              left: ytMini ? (fullscreen ? insets.left + 8 : 8) : undefined,
+              right: ytMini ? undefined : (fullscreen ? insets.right + 8 : 8),
                bottom: fullscreen ? 8 : insets.bottom + 8,
               width: 44,
               height: 44,
@@ -891,14 +1178,14 @@ function WebBrowserPage({ open }: { open: boolean }) {
         <View style={{
           position: 'absolute',
            left: fullscreen ? insets.left + 8 : 8,
-           right: fullscreen ? insets.right + 8 : 8,
+           right: ytMini ? MINI_MAX_WIDTH + MINI_MARGIN * 2 + 8 : (fullscreen ? insets.right + 8 : 8),
            bottom: fullscreen ? 8 : insets.bottom + 8,
           backgroundColor: '#27272aF2',
           borderRadius: 14,
           paddingHorizontal: 10,
           paddingVertical: 4,
         }}>
-           {!locked && sitePlayer && (panel === 'brightness' || panel === 'volume') && (
+          {!locked && sitePlayer && (panel === 'brightness' || panel === 'volume') && (
             <View className="flex-row items-center gap-2 px-1">
               <MaterialIcons
                 name={panel === 'brightness' ? 'brightness-6' : volume === 0 ? 'volume-off' : 'volume-up'}
@@ -946,25 +1233,30 @@ function WebBrowserPage({ open }: { open: boolean }) {
                <MaterialButton name={progress.paused ? 'play-arrow' : 'pause'} color="white"
                  accessibilityLabel={t(progress.paused ? 'web.play' : 'web.pause')}
                  onPress={() => { bump(); void control(sitePlayer, progress.paused ? 'play' : 'pause') }} />
-              <NouText style={{ color: 'white', width: 36 }} className="text-[10px]">{clock(progress.current)}</NouText>
-              <SeekBar
-                current={progress.current}
-                duration={progress.duration}
-                onScrub={(value, committed) => {
-                  // The bar follows the finger; only the release moves the video.
-                  seekingRef.current = !committed
-                  setProgress((state) => ({ ...state, current: value }))
-                  if (committed) {
-                    bump()
-                    void control(sitePlayer, 'seek', value)
-                  }
-                }}
-              />
-              <NouText style={{ color: 'white', width: 36, textAlign: 'right' }} className="text-[10px]">
+               <NouText style={{ color: 'white', width: 36 }} className="text-[10px]">{clock(progress.current)}</NouText>
+               <SeekBar
+                 current={progress.current}
+                 duration={progress.duration}
+                 onScrub={(value, committed) => {
+                   // The bar follows the finger; only the release moves the video.
+                   seekingRef.current = !committed
+                   const id = sitePlayer
+                   if (!committed) {
+                     setPlayback((current) => ({
+                       ...current,
+                       [id]: { ...(current[id] ?? INITIAL_PROGRESS), tab: activeId, current: value, at: Date.now() },
+                     }))
+                   } else if (id) {
+                     bump()
+                     void control(id, 'seek', value)
+                   }
+                 }}
+               />
+               <NouText style={{ color: 'white', width: 36, textAlign: 'right' }} className="text-[10px]">
                 {clock(progress.duration)}
-              </NouText>
-            </View>
-          )}
+               </NouText>
+             </View>
+           )}
            <View className="flex-row flex-wrap items-center justify-end">
              {!locked && sitePlayer && <>
                <Pressable accessibilityRole="button" accessibilityLabel={t('web.speed')} className="h-9 min-w-11 items-center justify-center"
@@ -974,37 +1266,54 @@ function WebBrowserPage({ open }: { open: boolean }) {
                <MaterialButton name="aspect-ratio" color={panel === 'resize' ? '#c7d2fe' : 'white'}
                  accessibilityLabel={t('settings.playerResize.label')}
                  onPress={() => { bump(); setPanel(panel === 'resize' ? 'none' : 'resize') }} />
-              <MaterialButton
-                name="brightness-6"
-                color={panel === 'brightness' ? '#c7d2fe' : 'white'}
-                accessibilityLabel={t('web.brightness')}
-                onPress={() => {
-                  bump()
-                  setPanel(panel === 'brightness' ? 'none' : 'brightness')
-                }}
-              />
-              <MaterialButton
-                name={volume === 0 ? 'volume-off' : 'volume-up'}
-                color={panel === 'volume' ? '#c7d2fe' : 'white'}
-                accessibilityLabel={t('web.volume')}
-                onPress={() => {
-                  bump()
-                  setPanel(panel === 'volume' ? 'none' : 'volume')
-                }}
-              />
+               <MaterialButton
+                 name="brightness-6"
+                 color={panel === 'brightness' ? '#c7d2fe' : 'white'}
+                 accessibilityLabel={t('web.brightness')}
+                 onPress={() => {
+                   bump()
+                   setPanel(panel === 'brightness' ? 'none' : 'brightness')
+                 }}
+               />
+               <MaterialButton
+                 name={volume === 0 ? 'volume-off' : 'volume-up'}
+                 color={panel === 'volume' ? '#c7d2fe' : 'white'}
+                 accessibilityLabel={t('web.volume')}
+                 onPress={() => {
+                   bump()
+                   setPanel(panel === 'volume' ? 'none' : 'volume')
+                 }}
+               />
              </>}
              {!locked && <>
                {count > 0 && <MaterialButton name="video-library" color="white" accessibilityLabel={t('web.streamsCount', { count })}
                  onPress={() => { bump(); setPanel('none'); setStreamsOpen(true) }} />}
+               <MaterialButton name="picture-in-picture-alt" color="white" disabled={!miniReady} accessibilityLabel={t('web.minimize')}
+                 onPress={() => { setPanel('none'); leaveWebBrowser() }} />
                <MaterialButton name="unfold-less" color="white" accessibilityLabel={t('web.controlsHide')}
                  onPress={() => { bump(); setCollapsed(true) }} />
-              <MaterialButton name="close" color="white" accessibilityLabel={t('web.closeMenu')} onPress={leavePlayer} />
-            </>}
-             {!!sitePlayer && <MaterialButton name={locked ? 'lock' : 'lock-open'} color="white" accessibilityLabel={t(locked ? 'web.unlock' : 'web.lock')}
-               onPress={() => { bump(); setPanel('none'); setLocked(!locked) }} />}
+             <MaterialButton name="close" color="white" accessibilityLabel={t('web.closeMenu')} onPress={leavePlayer} />
+           </>}
+            {!!sitePlayer && <MaterialButton name={locked ? 'lock' : 'lock-open'} color="white" accessibilityLabel={t(locked ? 'web.unlock' : 'web.lock')}
+              onPress={() => { bump(); setPanel('none'); setLocked(!locked) }} />}
           </View>
         </View>
         )}
+      </>}
+     </View>
+      {mini && <>
+        {/* Over the page, so the site never sees these taps. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => ui$.webMini.set(false)}
+          accessibilityRole="button" accessibilityLabel={t('web.expandVideo')} />
+        {!!sitePlayer && (
+          <Pressable style={[miniButton, { left: 6 }]} onPress={() => void control(sitePlayer, progress.paused ? 'play' : 'pause')}
+            accessibilityRole="button" accessibilityLabel={t(progress.paused ? 'web.play' : 'web.pause')}>
+            <MaterialIcons name={progress.paused ? 'play-arrow' : 'pause'} size={18} color="#fff" />
+          </Pressable>
+        )}
+        <Pressable style={[miniButton, { right: 6 }]} onPress={closeWebBrowser} accessibilityRole="button" accessibilityLabel={t('web.close')}>
+          <MaterialIcons name="close" size={18} color="#fff" />
+        </Pressable>
       </>}
     </View>
   )

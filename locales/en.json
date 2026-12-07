@@ -648,7 +648,9 @@
     "playerFallback": "Stream cannot play here — opening the site player",
     "controlsHide": "Hide the controls",
     "controlsShow": "Show PK controls",
-    "directStreamHint": "A stream that does not start here plays with the site player (protected session)."
+    "directStreamHint": "A stream that does not start here plays with the site player (protected session).",
+    "minimize": "Shrink to mini player",
+    "expandVideo": "Expand video"
   },
   "pageLoadError": {
     "title": "Can't load this page",

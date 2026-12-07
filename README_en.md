@@ -18,6 +18,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Live chat, original audio tracks, Shorts hiding and custom CSS.
 - The floating button opens six service icons in a fan; drag it anywhere and it keeps its place. In **PK Vidéocaster**, tap the count next to extensions to see tab previews. Favorite sites and page bookmarks remain separate, and a long press turns a saved page into a favorite site.
 - The home page's **+** button enters an address or imports a JSON/M3U library from a link (or pasted text) without adding it to the app.
+- **One mini player for the whole app**: a YouTube video keeps playing in a corner while you open another service, and a browser video keeps playing there when you return to YouTube. Tap the mini player to expand it, tap its cross to close it. PK Vidéocaster tabs are kept between sessions.
 - In fullscreen, PK controls appear automatically over the site player and fold away to reveal the site's controls. They offer play/pause, speed (up to 2×), picture fit, brightness, volume and access to detected streams.
 - Open a compatible direct stream in the Android player to switch sources without leaving the player. Use the player buttons to choose speed, picture fit (**Fit**, **Fill** or **Stretch**) and quality. **Data saver** uses the lowest bitrate offered by the source. Swipe on the left for brightness and on the right for volume.
 - **SponsorBlock** is installed the first time the browser is used to skip sponsored segments; uBlock Origin blocks ads.

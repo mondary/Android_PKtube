@@ -5,6 +5,7 @@ import { isAndroid } from './utils'
 import { isWatchUrl } from './split-watch-url'
 import { retryNativeViewCall } from './native-view-call'
 import { watchLoadUrl } from './watch-load-url'
+import { leaveWebBrowser } from './web'
 
 export { isWatchUrl } from './split-watch-url'
 
@@ -134,7 +135,26 @@ export function showPlayer() {
   if (!ui$.playerUrl.get()) {
     return
   }
+  // The video takes the screen back from the browser, which steps aside.
+  if (ui$.webOpen.get()) leaveWebBrowser()
   applyPlayerMode('full')
+}
+
+/* Only one video is ever in the corner. While the browser's own video holds
+   the mini player, the YouTube video waits out of sight, paused, and returns
+   to the corner once that video is closed. */
+export function parkPlayer() {
+  if (!ui$.playerUrl.get()) {
+    return
+  }
+  pausePlayer()
+  applyPlayerMode('hidden')
+}
+
+export function unparkPlayer() {
+  if (ui$.playerUrl.get() && ui$.playerMode.get() === 'hidden') {
+    applyPlayerMode('mini')
+  }
 }
 
 /* Leaving the video shrinks it into the mini player, still playing. The split

@@ -3,6 +3,7 @@ package expo.modules.pkweb
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -13,20 +14,20 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updatePadding
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -44,20 +45,11 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** m:ss, or h:mm:ss for a long stream. */
-private fun clock(ms: Long): String {
-  val total = (ms.coerceAtLeast(0) / 1000).toInt()
-  val hours = total / 3600
-  val minutes = (total % 3600) / 60
-  val seconds = total % 60
-  return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds) else "%d:%02d".format(minutes, seconds)
-}
-
 /** Full-screen player for the streams the browser detects; the page that hosted them is the referer. */
 internal object PKVideoPlayer {
-  private const val SEEK_STEPS = 1000
   private const val LOWEST_BITRATE = 0
   private val RESIZE_MODES = listOf("fit", "zoom", "fill")
+  private val RATES = listOf(0.5f, 1f, 1.25f, 1.5f, 2f)
 
   private fun resizeFor(mode: String): Int = when (mode) {
     "zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
@@ -69,6 +61,11 @@ internal object PKVideoPlayer {
     "zoom" -> if (french) "Rempli" else "Fill"
     "fill" -> if (french) "Étiré" else "Stretch"
     else -> if (french) "Ajusté" else "Fit"
+  }
+
+  private fun rateLabel(rate: Float, french: Boolean): String {
+    val number = if (rate == rate.toInt().toFloat()) rate.toInt().toString() else rate.toString()
+    return (if (french) number.replace('.', ',') else number) + "×"
   }
 
   // The engine's own user agent is not a browser's: many sites answer it with a 403.
@@ -103,10 +100,11 @@ internal object PKVideoPlayer {
       addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }
 
-    // Gesture readout: the icon, the value and a vertical level, as in the
-    // player the user asked to match.
     val density = activity.resources.displayMetrics.density
     fun Int.dp() = (this * density).roundToInt()
+
+    // Gesture readout: the icon, the value and a vertical level, as in the
+    // player the user asked to match.
     val hudIcon = TextView(activity).apply { setTextColor(Color.WHITE); textSize = 24f }
     val hudValue = TextView(activity).apply {
       setTextColor(Color.WHITE)
@@ -146,241 +144,21 @@ internal object PKVideoPlayer {
       hud.postDelayed(hideHud, 1_200)
     }
 
-    fun action(label: String) = Button(activity).apply {
-      text = label
-      background = null
-      isAllCaps = false
-      setTextColor(Color.WHITE)
-      textSize = 14f
-      minimumWidth = 0
-      minWidth = 0
-      setPadding(4.dp(), 0, 4.dp(), 0)
-    }
-    // The player keeps its own transport controls. These settings live above the video.
-    val seek = SeekBar(activity).apply {
-      max = SEEK_STEPS
-      progress = 0
-      contentDescription = if (french) "Position de lecture" else "Playback position"
-      // The dialog theme carries no accent colour: tint the bar for a dark screen.
-      progressTintList = android.content.res.ColorStateList.valueOf(0xFF818CF8.toInt())
-      progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x40FFFFFF)
-      thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-    }
-    val elapsed = TextView(activity).apply {
-      setTextColor(Color.WHITE)
-      textSize = 12f
-      text = clock(0)
-    }
-    val total = TextView(activity).apply {
-      setTextColor(Color.WHITE)
-      textSize = 12f
-      text = clock(0)
-    }
-    val seekRow = LinearLayout(activity).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      addView(elapsed, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-      addView(seek, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-      addView(total, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-    }
-    val controls = LinearLayout(activity).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.END
-    }
-    var locked = false
-    val lock = action("🔓")
-    val speed = action("1×")
-    val quality = action("Auto")
-    val resize = action(resizeLabel(resizeName, french))
-    val close = action("✕")
-    val streams = action(if (french) "Flux" else "Streams")
-    val options = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-    var expanded: Button? = null
-    fun hideOptions() {
-      expanded?.isSelected = false
-      expanded = null
-      options.removeAllViews()
-    }
-
-    fun choices(trigger: Button, title: String, labels: List<String>, current: Int, note: String? = null, select: (Int) -> Unit) {
-      if (expanded === trigger) { hideOptions(); return }
-      hideOptions()
-      expanded = trigger
-      trigger.isSelected = true
-      fun caption(value: String, prominent: Boolean) = TextView(activity).apply {
-        text = value
-        textSize = if (prominent) 15f else 13f
-        setTextColor(if (prominent) Color.WHITE else 0xFFD4D4D8.toInt())
-        setPadding(8.dp(), 6.dp(), 8.dp(), 6.dp())
-      }
-      options.addView(caption(title, true))
-      val grid = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-      val columns = minOf(4, labels.size)
-      labels.chunked(columns).forEachIndexed { rowIndex, labelsInRow ->
-        val row = LinearLayout(activity)
-        labelsInRow.forEachIndexed { column, label ->
-          val index = rowIndex * columns + column
-          val button = action(label).apply {
-            isSelected = index == current
-            fun backgroundWith(color: Int, outline: Int) = GradientDrawable().apply {
-              cornerRadius = 9.dp().toFloat()
-              setColor(color)
-              setStroke(1.dp(), outline)
-            }
-            val color = if (isSelected) 0xFF4338CA.toInt() else 0xFF27272A.toInt()
-            val outline = if (isSelected) 0xFFA5B4FC.toInt() else 0xFF52525B.toInt()
-            background = StateListDrawable().apply {
-              addState(intArrayOf(android.R.attr.state_focused), backgroundWith(color, Color.WHITE))
-              addState(intArrayOf(android.R.attr.state_pressed), backgroundWith(0xFF3730A3.toInt(), Color.WHITE))
-              addState(intArrayOf(), backgroundWith(color, outline))
-            }
-            setOnClickListener { hideOptions(); select(index) }
-          }
-          row.addView(button, LinearLayout.LayoutParams(0, 46.dp(), 1f).apply { setMargins(3.dp(), 3.dp(), 3.dp(), 3.dp()) })
-        }
-        grid.addView(row)
-      }
-      val gridHeight = 52.dp() * ((labels.size + columns - 1) / columns)
-      options.addView(ScrollView(activity).apply { addView(grid) }, LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, minOf(gridHeight, 168.dp(), root.height.coerceAtLeast(144.dp()) / 3),
-      ))
-      note?.let { options.addView(caption(it, false)) }
-    }
-
-    val activeResizeLabel = if (french) "Format d’image" else "Display mode"
-    resize.contentDescription = "$activeResizeLabel : ${resize.text}"
-    close.contentDescription = if (french) "Fermer le lecteur" else "Close player"
-    quality.contentDescription = if (french) "Qualité : Auto" else "Quality: Auto"
-    speed.contentDescription = if (french) "Vitesse : 1×" else "Speed: 1×"
-    var wantedHeight: Int? = null
-    var seeking = false
-
-    fun videoFormats(): List<Format> = player.currentTracks.groups
-      .filter { it.type == C.TRACK_TYPE_VIDEO }
-      .flatMap { group ->
-        (0 until group.length).mapNotNull { index ->
-          if (group.isTrackSupported(index)) group.getTrackFormat(index) else null
-        }
-      }
-    fun heights() = videoFormats().map { it.height }.filter { it > 0 }.distinct().sorted()
-    val economy = if (french) "Éco" else "Data saver"
-    val qualityTitle = if (french) "Qualité vidéo" else "Video quality"
-
-    fun qualityLabel(height: Int?) = when (height) {
-      null -> "Auto"
-      LOWEST_BITRATE -> economy
-      else -> "${height}p"
-    }
-
-    fun applyQuality(height: Int?) {
-      wantedHeight = height
-      val parameters = trackSelector.buildUponParameters()
-        .clearVideoSizeConstraints()
-        .setForceHighestSupportedBitrate(false)
-        .setForceLowestBitrate(height == LOWEST_BITRATE)
-      val cap = if (height == LOWEST_BITRATE) heights().firstOrNull() else height
-      cap?.let { parameters.setMaxVideoSize(Int.MAX_VALUE, it) }
-      trackSelector.setParameters(parameters)
-      quality.text = qualityLabel(height)
-      quality.contentDescription = "$qualityTitle : ${quality.text}"
-    }
-
-    resize.setOnClickListener {
-      choices(resize, activeResizeLabel, RESIZE_MODES.map { resizeLabel(it, french) }, RESIZE_MODES.indexOf(resizeName)) { index ->
-        resizeName = RESIZE_MODES[index]
-        view.resizeMode = resizeFor(resizeName)
-        resize.text = resizeLabel(resizeName, french)
-        resize.contentDescription = "$activeResizeLabel : ${resize.text}"
-      }
-    }
-
-    quality.setOnClickListener {
-      val formats = videoFormats()
-      val multipleRenditions = formats.distinctBy { it.height to it.bitrate }.size > 1
-      val renditions = listOf<Int?>(null) +
-        (if (multipleRenditions || wantedHeight == LOWEST_BITRATE) listOf(LOWEST_BITRATE) else emptyList()) +
-        heights()
-      val note = if (multipleRenditions) {
-        if (french) "Éco privilégie le débit le plus bas du flux." else "Data saver prefers the stream’s lowest bitrate."
-      } else {
-        if (french) "Ce flux ne fournit pas de version plus légère." else "This stream does not offer a lower-bitrate version."
-      }
-      choices(quality, qualityTitle, renditions.map(::qualityLabel), renditions.indexOf(wantedHeight), note) { index ->
-        applyQuality(renditions[index])
-      }
-    }
-
-    seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-      override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-        if (!fromUser) return
-        seeking = true
-        val duration = player.duration
-        if (duration > 0) elapsed.text = clock(duration * value / SEEK_STEPS)
-      }
-
-      override fun onStartTrackingTouch(bar: SeekBar) {
-        seeking = true
-      }
-
-      override fun onStopTrackingTouch(bar: SeekBar) {
-        val duration = player.duration
-        if (duration > 0) player.seekTo(duration * bar.progress / SEEK_STEPS)
-        seeking = false
-      }
-    })
-
-    lock.setOnClickListener {
-      locked = !locked
-      hideOptions()
-      lock.text = if (locked) "🔒" else "🔓"
-      view.useController = !locked
-      // The hidden buttons keep their space so the lock stays under the same finger.
-      speed.visibility = if (locked) View.INVISIBLE else View.VISIBLE
-      quality.visibility = if (locked) View.INVISIBLE else View.VISIBLE
-      resize.visibility = if (locked) View.INVISIBLE else View.VISIBLE
-      streams.visibility = if (locked) View.INVISIBLE else View.VISIBLE
-      close.visibility = if (locked) View.INVISIBLE else View.VISIBLE
-      seek.isEnabled = !locked
-      seek.alpha = if (locked) 0.4f else 1f
-    }
-    speed.setOnClickListener {
-      val rates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-      val labels = rates.map { "${it.toString().removeSuffix(".0")}×" }
-      val title = if (french) "Vitesse de lecture" else "Playback speed"
-      choices(speed, title, labels, rates.indexOf(player.playbackParameters.speed)) { index ->
-        player.setPlaybackSpeed(rates[index])
-        speed.text = labels[index]
-        speed.contentDescription = "$title : ${speed.text}"
-      }
-    }
-    close.setOnClickListener { dialog.dismiss() }
-    if (sources.size > 1) controls.addView(streams, LinearLayout.LayoutParams(0, 48.dp(), 1.2f))
-    controls.addView(resize, LinearLayout.LayoutParams(0, 48.dp(), 1.5f))
-    for (button in listOf(quality, speed, lock, close)) {
-      controls.addView(button, LinearLayout.LayoutParams(0, 48.dp(), if (button === quality) 1.4f else 1f))
-    }
-    val panel = LinearLayout(activity).apply {
-      orientation = LinearLayout.VERTICAL
-      setBackgroundColor(0xF0121215.toInt())
-      setPadding(12, 4, 12, 4)
-      addView(seekRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-      addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-      addView(options, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-    }
-    root.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
-
-    // Keep the position and the time labels in step with the player.
     val handler = Handler(Looper.getMainLooper())
     var currentIndex = initialIndex
     var currentStarted = false
     var previousStream: StreamPosition? = null
+    var wantedHeight: Int? = null
+    var speed = 1f
+    var locked = false
     lateinit var startTimeout: Runnable
 
     fun loadStream(index: Int, positionMs: Long = C.TIME_UNSET, playWhenReady: Boolean = true) {
       val source = sources[index]
       currentIndex = index
       currentStarted = false
-      streams.contentDescription = if (french) "Flux : ${source.label}" else "Stream: ${source.label}"
+      // What the page's own player would send: its frame as the referer, its
+      // origin, its browser user agent and its cookies.
       val headers = buildMap {
         if (source.referer.startsWith("http://") || source.referer.startsWith("https://")) {
           put("Referer", source.referer)
@@ -420,34 +198,215 @@ internal object PKVideoPlayer {
       }
     }
 
-    streams.setOnClickListener {
-      val title = if (french) "Flux détectés" else "Detected streams"
-      choices(streams, title, sources.map { it.label }, currentIndex) { index ->
-        if (index != currentIndex) {
-          if (currentStarted) {
-            val position = if (player.playbackState == Player.STATE_ENDED) 0 else player.currentPosition
-            previousStream = StreamPosition(currentIndex, position, player.playWhenReady)
-          }
-          loadStream(index)
+    // An earlier stream is what a failed switch comes back to.
+    fun switchTo(index: Int) {
+      if (index == currentIndex) return
+      if (currentStarted) {
+        val position = if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
+        previousStream = StreamPosition(currentIndex, position, player.playWhenReady)
+      }
+      loadStream(index)
+    }
+
+    fun videoFormats(): List<Format> = player.currentTracks.groups
+      .filter { it.type == C.TRACK_TYPE_VIDEO }
+      .flatMap { group ->
+        (0 until group.length).mapNotNull { index ->
+          if (group.isTrackSupported(index)) group.getTrackFormat(index) else null
         }
       }
+    fun heights() = videoFormats().map { it.height }.filter { it > 0 }.distinct().sorted()
+
+    // Éco / Data saver asks the engine for the lowest bitrate the stream offers.
+    val economy = if (french) "Éco" else "Eco"
+    fun qualityLabel(height: Int?) = when (height) {
+      null -> "Auto"
+      LOWEST_BITRATE -> economy
+      else -> "${height}p"
     }
-    val follow = object : Runnable {
-      override fun run() {
-        if (!dialog.isShowing) return
-        val duration = player.duration.coerceAtLeast(0)
-        if (!seeking) {
-          val position = if (duration > 0) ((player.currentPosition.toDouble() / duration) * SEEK_STEPS)
-            .roundToInt().coerceIn(0, SEEK_STEPS) else 0
-          if (seek.progress != position) seek.progress = position
-        }
-        val elapsedText = clock(player.currentPosition)
-        val totalText = clock(duration)
-        if (elapsed.text != elapsedText) elapsed.text = elapsedText
-        if (total.text != totalText) total.text = totalText
-        handler.postDelayed(this, 500)
+
+    fun applyQuality() {
+      val parameters = trackSelector.buildUponParameters()
+        .clearVideoSizeConstraints()
+        .setForceHighestSupportedBitrate(false)
+        .setForceLowestBitrate(wantedHeight == LOWEST_BITRATE)
+      val cap = if (wantedHeight == LOWEST_BITRATE) heights().firstOrNull() else wantedHeight
+      cap?.let { parameters.setMaxVideoSize(Int.MAX_VALUE, it) }
+      trackSelector.setParameters(parameters)
+    }
+
+    // The settings live in one pill across the top, as in the YouTube player's
+    // own toolbar: every option is a button, and the active one is lit.
+    val pill = LinearLayout(activity).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(4.dp(), 4.dp(), 4.dp(), 4.dp())
+      background = GradientDrawable().apply {
+        cornerRadius = 50 * density
+        setColor(0xBF0F0F11.toInt())
+        setStroke(1.dp(), 0x26FFFFFF)
       }
     }
+    val scroller = HorizontalScrollView(activity).apply {
+      isHorizontalScrollBarEnabled = false
+      overScrollMode = View.OVER_SCROLL_NEVER
+      // A short pill sits in the middle of the row; a long one scrolls.
+      isFillViewport = true
+      val row = FrameLayout(activity)
+      row.addView(pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+      // Wrap content, not the viewport's width: the row has to be as wide as
+      // the options it holds, or everything past the edge is unreachable.
+      addView(row, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+    }
+    // Assigned once rebuild exists: a button redraws the row it sits in.
+    var rebuild: () -> Unit = {}
+    fun chip(label: String, selected: Boolean, select: () -> Unit) {
+      val look = { color: Int -> GradientDrawable().apply { cornerRadius = 30 * density; setColor(color) } }
+      val button = Button(activity).apply {
+        text = label
+        isAllCaps = false
+        typeface = Typeface.DEFAULT_BOLD
+        textSize = 12f
+        includeFontPadding = false
+        setTextColor(
+          ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+            intArrayOf(0xFF161616.toInt(), 0xFFDDDDDD.toInt()),
+          ),
+        )
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = 0
+        minimumHeight = 0
+        setPadding(8.dp(), 0, 8.dp(), 0)
+        isSelected = selected
+        background = StateListDrawable().apply {
+          addState(intArrayOf(android.R.attr.state_pressed), look(0x33FFFFFF))
+          addState(intArrayOf(android.R.attr.state_selected), look(0xFFF5F5F5.toInt()))
+          addState(intArrayOf(), look(Color.TRANSPARENT))
+        }
+        setOnClickListener {
+          select()
+          rebuild()
+        }
+      }
+      pill.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 34.dp()).apply { setMargins(1.dp(), 0, 1.dp(), 0) })
+    }
+    fun caption(text: String) {
+      pill.addView(
+        TextView(activity).apply {
+          this.text = text
+          setTextColor(0xFFA1A1AA.toInt())
+          typeface = Typeface.DEFAULT_BOLD
+          textSize = 11f
+          setPadding(6.dp(), 0, 2.dp(), 0)
+        },
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+      )
+    }
+    fun divider() {
+      pill.addView(
+        View(activity).apply { setBackgroundColor(0xFF52525B.toInt()) },
+        LinearLayout.LayoutParams(1.dp(), 22.dp()).apply { setMargins(5.dp(), 0, 5.dp(), 0) },
+      )
+    }
+
+    rebuild = {
+      // Keep the row where the user scrolled it: rebuilding jumps back to the start.
+      val scrolled = scroller.scrollX
+      pill.removeAllViews()
+      for (rate in RATES) {
+        chip(rateLabel(rate, french), rate == speed) {
+          speed = rate
+          player.setPlaybackSpeed(rate)
+        }
+      }
+      divider()
+      val formats = videoFormats()
+      val severalRenditions = formats.distinctBy { it.height to it.bitrate }.size > 1
+      val renditions = listOf<Int?>(null) +
+        (if (severalRenditions || wantedHeight == LOWEST_BITRATE) listOf(LOWEST_BITRATE) else emptyList()) +
+        heights()
+      for (rendition in renditions) {
+        chip(qualityLabel(rendition), rendition == wantedHeight) {
+          wantedHeight = rendition
+          applyQuality()
+        }
+      }
+      divider()
+      for (mode in RESIZE_MODES) {
+        chip(resizeLabel(mode, french), mode == resizeName) {
+          resizeName = mode
+          view.resizeMode = resizeFor(mode)
+        }
+      }
+      if (sources.size > 1) {
+        divider()
+        caption(if (french) "Flux" else "Stream")
+        for (index in sources.indices) {
+          chip((index + 1).toString(), index == currentIndex) { switchTo(index) }
+        }
+      }
+      scroller.post { scroller.scrollTo(scrolled, 0) }
+    }
+
+    fun round(text: String, description: String) = Button(activity).apply {
+      this.text = text
+      isAllCaps = false
+      setTextColor(Color.WHITE)
+      textSize = 16f
+      contentDescription = description
+      minWidth = 0
+      minimumWidth = 0
+      setPadding(0, 0, 0, 0)
+      background = GradientDrawable().apply {
+        cornerRadius = 20 * density
+        setColor(0xBF0F0F11.toInt())
+        setStroke(1.dp(), 0x26FFFFFF)
+      }
+    }
+    val lockTitle = if (french) "Verrouiller les commandes" else "Lock controls"
+    val unlockTitle = if (french) "Déverrouiller les commandes" else "Unlock controls"
+    val close = round("✕", if (french) "Fermer le lecteur" else "Close player").apply {
+      setOnClickListener { dialog.dismiss() }
+    }
+    val lock = round("🔓", lockTitle)
+    val topBar = LinearLayout(activity).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(8.dp(), 6.dp(), 8.dp(), 0)
+      addView(close, LinearLayout.LayoutParams(40.dp(), 40.dp()))
+      addView(scroller, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(6.dp(), 0, 6.dp(), 0) })
+      addView(lock, LinearLayout.LayoutParams(40.dp(), 40.dp()))
+    }
+    lock.setOnClickListener {
+      locked = !locked
+      lock.text = if (locked) "🔒" else "🔓"
+      lock.contentDescription = if (locked) unlockTitle else lockTitle
+      view.useController = !locked
+      // Locked, only the lock stays under the same finger.
+      close.visibility = if (locked) View.GONE else View.VISIBLE
+      scroller.visibility = if (locked) View.GONE else View.VISIBLE
+      topBar.animate().cancel()
+      topBar.visibility = View.VISIBLE
+      topBar.alpha = 1f
+    }
+    root.addView(topBar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+    // The pill comes and goes with the player's own controls.
+    view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
+      if (!locked) {
+        topBar.animate().cancel()
+        if (visibility == View.VISIBLE) {
+          topBar.visibility = View.VISIBLE
+          topBar.alpha = 1f
+        } else {
+          topBar.animate().alpha(0f).setDuration(180).withEndAction {
+            if (!locked && !view.isControllerFullyVisible) topBar.visibility = View.GONE
+          }.start()
+        }
+      }
+    })
+    rebuild()
 
     // Left half: brightness. Right half: volume. A tap shows or hides the playback controls.
     var startY = 0f
@@ -514,10 +473,14 @@ internal object PKVideoPlayer {
       }
 
       override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-        val wanted = wantedHeight
         if (tracks.groups.isEmpty()) return
-        if (wanted == LOWEST_BITRATE) applyQuality(wanted)
-        else if (wanted != null && wanted !in heights()) applyQuality(null)
+        // The rendition list arrives with the stream: the quality buttons follow it.
+        if (wantedHeight == LOWEST_BITRATE) applyQuality()
+        else if (wantedHeight != null && wantedHeight !in heights()) {
+          wantedHeight = null
+          applyQuality()
+        }
+        rebuild()
       }
 
       override fun onPlayerError(error: PlaybackException) {
@@ -541,14 +504,12 @@ internal object PKVideoPlayer {
       }
     })
     dialog.setContentView(root)
-    dialog.setOnKeyListener { _, key, event ->
-      if (key == KeyEvent.KEYCODE_BACK && expanded != null) {
-        if (event.action == KeyEvent.ACTION_UP) hideOptions()
-        true
-      } else false
+    ViewCompat.setOnApplyWindowInsetsListener(topBar) { _, insets ->
+      val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      topBar.updatePadding(top = safe.top + 6.dp())
+      insets
     }
     dialog.setOnDismissListener {
-      handler.removeCallbacks(follow)
       handler.removeCallbacks(startTimeout)
       hud.removeCallbacks(hideHud)
       view.player = null
@@ -572,7 +533,6 @@ internal object PKVideoPlayer {
       }
     }
     dialog.show()
-    handler.post(follow)
     loadStream(initialIndex)
   }
 }
