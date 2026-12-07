@@ -3,7 +3,7 @@ import { requireNativeModule } from 'expo'
 import type { ExtensionUpdate, InstalledExtension, VideoPlayerResult, VideoSource } from './PKWeb.types'
 
 declare class PKWebModule {
-  playVideo(sources: VideoSource[], initialIndex: number, resizeMode: string): Promise<VideoPlayerResult>
+  playVideo(sources: VideoSource[], initialIndex: number, zoom: number): Promise<VideoPlayerResult>
   setFullscreenBars(hidden: boolean): Promise<void>
   setPreferredColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>
   listExtensions(): Promise<InstalledExtension[]>

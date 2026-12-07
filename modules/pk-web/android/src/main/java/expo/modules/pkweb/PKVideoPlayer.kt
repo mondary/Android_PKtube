@@ -14,13 +14,17 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.TextureView
+import android.view.ViewGroup
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
@@ -35,34 +39,24 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.ParserException
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Full-screen player for the streams the browser detects; the page that hosted them is the referer. */
 internal object PKVideoPlayer {
   private const val LOWEST_BITRATE = 0
-  private val RESIZE_MODES = listOf("fit", "zoom", "fill")
+  private const val SEEK_STEP_MS = 10_000L
   private val RATES = listOf(0.5f, 1f, 1.25f, 1.5f, 2f)
-
-  private fun resizeFor(mode: String): Int = when (mode) {
-    "zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-    "fill" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-  }
-
-  private fun resizeLabel(mode: String, french: Boolean): String = when (mode) {
-    "zoom" -> if (french) "Rempli" else "Fill"
-    "fill" -> if (french) "Étiré" else "Stretch"
-    else -> if (french) "Ajusté" else "Fit"
-  }
 
   private fun rateLabel(rate: Float, french: Boolean): String {
     val number = if (rate == rate.toInt().toFloat()) rate.toInt().toString() else rate.toString()
@@ -79,8 +73,8 @@ internal object PKVideoPlayer {
     activity: Activity,
     sources: List<PKVideoSource>,
     initialIndex: Int,
-    initialResizeMode: String,
-    onClosed: (Boolean, String) -> Unit,
+    initialZoom: Int,
+    onClosed: (Boolean, Int) -> Unit,
   ) {
     require(initialIndex in sources.indices)
     require(sources.all { it.url.startsWith("https://") || it.url.startsWith("http://") })
@@ -102,13 +96,15 @@ internal object PKVideoPlayer {
       )
       .setHandleAudioBecomingNoisy(true)
       .build()
-    var resizeName = if (initialResizeMode == "zoom" || initialResizeMode == "fill") initialResizeMode else "fit"
-    val view = PlayerView(activity).apply {
-      this.player = player
-      setBackgroundColor(Color.BLACK)
-      this.resizeMode = resizeFor(resizeName)
-      setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-    }
+    var zoom = initialZoom.coerceIn(0, 100)
+    // A texture view can be scaled continuously; a surface view cannot. The
+    // player view clips its content frame by default, so both levels open up.
+    val view = LayoutInflater.from(activity).inflate(R.layout.pk_video_view, null) as PKPlayerView
+    view.player = player
+    view.setBackgroundColor(Color.BLACK)
+    view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+    view.clipChildren = false
+    (view.getChildAt(0) as? ViewGroup)?.clipChildren = false
     val root = FrameLayout(activity).apply {
       setBackgroundColor(Color.BLACK)
       addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -116,6 +112,27 @@ internal object PKVideoPlayer {
 
     val density = activity.resources.displayMetrics.density
     fun Int.dp() = (this * density).roundToInt()
+
+    // 0% keeps the whole picture (letterboxed), 100% crops it to cover the
+    // screen: the same continuous framing as the YouTube player's own bar.
+    fun applyZoom() {
+      val surface = view.videoSurfaceView as? TextureView ?: return
+      val video = player.videoSize
+      val width = view.width.toFloat()
+      val height = view.height.toFloat()
+      if (video.width <= 0 || video.height <= 0 || width <= 0f || height <= 0f) {
+        surface.scaleX = 1f
+        surface.scaleY = 1f
+        return
+      }
+      val fit = min(width / video.width, height / video.height)
+      val cover = max(width / video.width, height / video.height)
+      val maxScale = if (fit > 0f) cover / fit else 1f
+      val scale = 1f + (maxScale - 1f) * (zoom / 100f)
+      surface.scaleX = scale
+      surface.scaleY = scale
+    }
+    view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyZoom() }
 
     // Gesture readout: the icon, the value and a vertical level, as in the
     // player the user asked to match.
@@ -147,6 +164,26 @@ internal object PKVideoPlayer {
       addView(bar, LinearLayout.LayoutParams(barWidth, barHeight).apply { leftMargin = 20.dp() })
     }
     root.addView(hud, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    val seekHud = TextView(activity).apply {
+      setTextColor(Color.WHITE)
+      textSize = 20f
+      typeface = Typeface.DEFAULT_BOLD
+      setPadding(26.dp(), 14.dp(), 26.dp(), 14.dp())
+      background = GradientDrawable().apply {
+        cornerRadius = 18 * density
+        setColor(0xCC000000.toInt())
+      }
+      visibility = View.GONE
+    }
+    root.addView(seekHud, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    val hideSeek = Runnable { seekHud.visibility = View.GONE }
+    fun showSeek(deltaMs: Long) {
+      val seconds = abs(deltaMs) / 1000
+      seekHud.text = if (deltaMs < 0) "⏪ $seconds s" else "⏩ $seconds s"
+      seekHud.visibility = View.VISIBLE
+      seekHud.removeCallbacks(hideSeek)
+      seekHud.postDelayed(hideSeek, 800)
+    }
     val hideHud = Runnable { hud.visibility = View.GONE }
     fun showGesture(icon: String, percent: Int) {
       hudIcon.text = icon
@@ -348,12 +385,40 @@ internal object PKVideoPlayer {
         }
       }
       divider()
-      for (mode in RESIZE_MODES) {
-        chip(resizeLabel(mode, french), mode == resizeName) {
-          resizeName = mode
-          view.resizeMode = resizeFor(mode)
-        }
+      caption(if (french) "Zoom" else "Zoom")
+      val zoomValue = TextView(activity).apply {
+        text = "$zoom %"
+        setTextColor(0xFFDDDDDD.toInt())
+        typeface = Typeface.DEFAULT_BOLD
+        textSize = 11f
+        minWidth = 34.dp()
+        gravity = Gravity.END
       }
+      val zoomBar = SeekBar(activity).apply {
+        max = 100
+        progress = zoom
+        contentDescription = if (french) "Zoom de l’image" else "Picture zoom"
+        progressTintList = ColorStateList.valueOf(0xFF818CF8.toInt())
+        progressBackgroundTintList = ColorStateList.valueOf(0x40FFFFFF)
+        thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        setOnTouchListener { _, _ ->
+          // The pill scrolls horizontally; the slider needs those moves.
+          scroller.requestDisallowInterceptTouchEvent(true)
+          false
+        }
+        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+          override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+            if (!fromUser) return
+            zoom = value
+            zoomValue.text = "$value %"
+            applyZoom()
+          }
+          override fun onStartTrackingTouch(bar: SeekBar) = Unit
+          override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+      }
+      pill.addView(zoomBar, LinearLayout.LayoutParams(112.dp(), 34.dp()))
+      pill.addView(zoomValue, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 34.dp()).apply { setMargins(4.dp(), 0, 6.dp(), 0) })
       if (sources.size > 1) {
         divider()
         caption(if (french) "Flux" else "Stream")
@@ -429,6 +494,15 @@ internal object PKVideoPlayer {
     var moved = false
     val audio = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     var volume = 0
+    // The player view sees the double tap before its own controls: with the
+    // controller visible it would otherwise swallow the gesture.
+    view.onDoubleTap = { x ->
+      val delta = if (x < view.width / 2f) -SEEK_STEP_MS else SEEK_STEP_MS
+      val duration = player.duration
+      val target = (player.currentPosition + delta).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
+      player.seekTo(target)
+      showSeek(delta)
+    }
     view.setOnTouchListener { _, event ->
       if (locked) return@setOnTouchListener true
       when (event.actionMasked) {
@@ -440,12 +514,13 @@ internal object PKVideoPlayer {
             ?: Settings.System.getInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f
           volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
           moved = false
-          true
+          // Let the player view handle single taps: it shows and hides its bar.
+          false
         }
         MotionEvent.ACTION_MOVE -> {
           val delta = (startY - event.y) / view.height.coerceAtLeast(1)
-          if (abs(delta) > 0.03f) {
-            moved = true
+          if (!moved && abs(delta) > 0.03f) moved = true
+          if (moved) {
             if (startX < view.width / 2f) {
               val value = (brightness + delta).coerceIn(0.01f, 1f)
               dialog.window?.let { window ->
@@ -460,15 +535,12 @@ internal object PKVideoPlayer {
               audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
               showGesture(if (value == 0) "🔇" else "🔈", if (max == 0) 0 else 100 * value / max)
             }
+            true
+          } else {
+            false
           }
-          true
         }
-        MotionEvent.ACTION_UP -> {
-          // This listener owns the surface; the player view's own click toggles its controls.
-          if (!moved) view.performClick()
-          true
-        }
-        else -> true
+        else -> false
       }
     }
     startTimeout = Runnable {
@@ -484,6 +556,10 @@ internal object PKVideoPlayer {
 
       override fun onRenderedFirstFrame() {
         markStarted()
+      }
+
+      override fun onVideoSizeChanged(videoSize: VideoSize) {
+        applyZoom()
       }
 
       override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -529,7 +605,7 @@ internal object PKVideoPlayer {
       view.player = null
       player.release()
       // false means the stream never started: the caller can offer the site player.
-      onClosed(!failed, resizeName)
+      onClosed(!failed, zoom)
     }
     fun hideSystemBars(window: android.view.Window) {
       WindowCompat.setDecorFitsSystemWindows(window, false)

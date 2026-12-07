@@ -78,6 +78,9 @@ export interface SettingsSnapshot {
   playbackRate: number
   playbackQuality: string
   // How the Android player fits the picture: whole frame, cropped, or stretched.
+  // Zoom of the Android player, 0 (whole picture) to 100 (cropped to cover).
+  playerZoom: number
+  // Framing of the site player's own controls (PK Vidéocaster overlay).
   playerResizeMode: 'fit' | 'zoom' | 'fill'
   disableAutoplay: boolean
   restoreOnStart: boolean
@@ -417,6 +420,9 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
     : 'default',
   playbackRate: typeof value?.playbackRate === 'number' ? value.playbackRate : 1,
   playbackQuality: typeof value?.playbackQuality === 'string' ? value.playbackQuality : 'auto',
+  playerZoom: typeof value?.playerZoom === 'number' && Number.isFinite(value.playerZoom)
+    ? Math.min(100, Math.max(0, Math.round(value.playerZoom)))
+    : value?.playerResizeMode === 'zoom' || value?.playerResizeMode === 'fill' ? 100 : 0,
   playerResizeMode: value?.playerResizeMode === 'zoom' || value?.playerResizeMode === 'fill' ? value.playerResizeMode : 'fit',
   disableAutoplay: typeof value?.disableAutoplay === 'boolean' ? value.disableAutoplay : false,
   restoreOnStart: typeof value?.restoreOnStart === 'boolean' ? value.restoreOnStart : false,
@@ -539,6 +545,7 @@ export const settings$ = observable<Store>({
   clickbaitThumbnail: 'default',
   playbackRate: 1,
   playbackQuality: 'auto',
+  playerZoom: 0,
   playerResizeMode: 'fit',
   disableAutoplay: false,
   restoreOnStart: false,

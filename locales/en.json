@@ -513,6 +513,10 @@
       "fit": "Fit",
       "zoom": "Fill",
       "fill": "Stretch"
+    },
+    "playerZoom": {
+      "label": "Player zoom",
+      "hint": "0% shows the whole picture, 100% crops it to fill the screen."
     }
   },
   "native": {
@@ -651,7 +655,12 @@
     "directStreamHint": "A stream that does not start here plays with the site player (protected session).",
     "minimize": "Shrink to mini player",
     "expandVideo": "Expand video",
-    "extensionsHint": "These add-ons apply to the PK Vidéocaster browser."
+    "extensionsHint": "These add-ons apply to the PK Vidéocaster browser.",
+    "details": "Details",
+    "emptyHeroTitle": "Add your first source",
+    "emptyHeroHint": "A streaming site, a playlist or a direct stream.",
+    "longPressHint": "Long-press a source to manage it.",
+    "libraryEmptyHint": "A JSON or M3U list, imported from a URL."
   },
   "pageLoadError": {
     "title": "Can't load this page",

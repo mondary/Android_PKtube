@@ -39,14 +39,14 @@ class PKWebModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("PKWeb")
 
-    AsyncFunction("playVideo") Coroutine { sources: List<PKVideoSource>, initialIndex: Int, resizeMode: String ->
+    AsyncFunction("playVideo") Coroutine { sources: List<PKVideoSource>, initialIndex: Int, zoom: Int ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
       withContext(Dispatchers.Main) {
         suspendCancellableCoroutine<Map<String, Any>> { continuation ->
           try {
-            PKVideoPlayer.show(activity, sources, initialIndex, resizeMode) { started, mode ->
+            PKVideoPlayer.show(activity, sources, initialIndex, zoom) { started, finalZoom ->
               if (continuation.isActive) continuation.resume(mapOf(
-                "started" to started, "resizeMode" to mode,
+                "started" to started, "zoom" to finalZoom,
               ))
             }
           } catch (error: Exception) {

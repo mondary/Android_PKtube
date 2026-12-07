@@ -31,7 +31,8 @@ export type VideoSource = {
 
 export type VideoPlayerResult = {
   started: boolean
-  resizeMode: 'fit' | 'zoom' | 'fill'
+  /** Picture zoom kept by the player, 0 (whole picture) to 100 (cropped to cover). */
+  zoom: number
 }
 
 export type InstalledExtension = {

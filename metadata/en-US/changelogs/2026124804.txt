@@ -1,0 +1,1 @@
+Android player: double-tap on the left or right skips back or forward 10 s, with a centre indicator. The Fit / Fill / Stretch framing becomes a continuous 0-100% zoom, like the YouTube player bar: 0% shows the whole picture, 100% crops it to cover the screen. The level is set in the player and in the settings, and remembered.

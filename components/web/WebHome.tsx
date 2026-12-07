@@ -1,5 +1,19 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, TextInput, View } from 'react-native'
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Image,
+  Keyboard,
+  Modal,
+  Pressable,
+  ScrollView,
+  TextInput,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import { useValue } from '@legendapp/state/react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
@@ -10,9 +24,11 @@ import { isDirectMedia, loadWebLibrary } from '@/lib/web-library'
 import { showToast } from '@/lib/toast'
 import { NouText } from '../NouText'
 import { MaterialButton } from '../button/IconButtons'
+import { SiteArt, siteInitial } from './SiteArt'
 import { t } from 'i18next'
 
-const colors = ['#ef4444', '#8b5cf6', '#06b6d4', '#f59e0b', '#22c55e', '#ec4899']
+const HERO_HEIGHT = 214
+const GAP = 12
 
 const normalizeUrl = (value: string) => {
   const trimmed = value.trim()
@@ -35,63 +51,179 @@ const openEntry = (url: string) => {
   else open(url)
 }
 
-const SiteCard = ({
-  site,
-  index,
-  onRemove,
-  onPress,
-  onLongPress,
-  badge,
-}: {
-  site: FavoriteSite
-  index: number
-  onRemove: () => void
-  onPress: () => void
-  onLongPress?: () => void
-  badge?: string
-}) => {
-  const [iconFailed, setIconFailed] = useState(false)
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+const Favicon = ({ site, size, radius }: { site: FavoriteSite; size: number; radius: number }) => {
+  const [failed, setFailed] = useState(false)
   let icon = ''
   try {
     icon = `${new URL(site.url).origin}/favicon.ico`
   } catch {}
-  const color = colors[index % colors.length]
   return (
-    <Pressable
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={350}
-      style={{ width: '47%' }}
-      className="m-1 items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-4 active:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:active:bg-zinc-800"
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.24)',
+        backgroundColor: 'rgba(0,0,0,0.28)',
+      }}
+      className="items-center justify-center overflow-hidden"
     >
-      <View className="h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: color + '22' }}>
-        {icon && !iconFailed ? (
-          <Image source={{ uri: icon }} onError={() => setIconFailed(true)} style={{ width: 28, height: 28 }} />
-        ) : (
-          <NouText className="text-lg font-bold" style={{ color }}>
-            {site.name.slice(0, 1).toUpperCase()}
-          </NouText>
-        )}
-      </View>
-      <NouText className="text-sm font-medium" numberOfLines={1}>
-        {site.name}
-      </NouText>
-      {badge ? <NouText className="text-[10px] text-zinc-500">{badge}</NouText> : null}
-      <Pressable
-        onPress={onRemove}
-        hitSlop={8}
-        className="absolute right-1 top-1 h-7 w-7 items-center justify-center rounded-full active:bg-zinc-200 dark:active:bg-zinc-800"
-        accessibilityLabel={t('web.removeSite')}
-      >
-        <MaterialIcons name="close" size={15} color="#71717a" />
-      </Pressable>
-    </Pressable>
+      {icon && !failed ? (
+        <Image
+          source={{ uri: icon }}
+          onError={() => setFailed(true)}
+          resizeMode="contain"
+          style={{ width: Math.round(size * 0.56), height: Math.round(size * 0.56) }}
+        />
+      ) : (
+        <NouText className="font-bold text-white" style={{ fontSize: Math.round(size * 0.42) }}>
+          {siteInitial(site.name)}
+        </NouText>
+      )}
+    </View>
   )
 }
 
-const Heading = ({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) => (
-  <View className="mx-4 mt-6 flex-row items-center">
-    <NouText className="flex-1 text-[11px] uppercase tracking-[0.18em] text-zinc-500">{children}</NouText>
+const HeroCard = ({
+  site,
+  width,
+  onPress,
+  onDetails,
+}: {
+  site: FavoriteSite
+  width: number
+  onPress: () => void
+  onDetails: () => void
+}) => (
+  <Pressable
+    onPress={onPress}
+    onLongPress={onDetails}
+    delayLongPress={350}
+    android_ripple={{ color: 'rgba(255,255,255,0.14)' }}
+    accessibilityRole="button"
+    accessibilityLabel={site.name}
+    style={{ width, height: HERO_HEIGHT, flexShrink: 0, borderRadius: 24, overflow: 'hidden' }}
+  >
+    <SiteArt seed={site.url} title={site.name} />
+    <View className="flex-1 justify-between p-4">
+      <View className="flex-row items-start">
+        <Favicon site={site} size={38} radius={12} />
+        <View className="flex-1" />
+        <Pressable
+          onPress={onDetails}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('web.details')}
+          className="h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/30 active:bg-black/60"
+        >
+          <MaterialIcons name="more-horiz" size={18} color="white" />
+        </Pressable>
+      </View>
+      <View>
+        <NouText className="text-[25px] font-extrabold leading-7 tracking-tight text-white" numberOfLines={2}>
+          {site.name}
+        </NouText>
+        <NouText className="mt-1 text-[10px] uppercase tracking-[0.16em] text-white/55" numberOfLines={1}>
+          {hostOf(site.url)}
+        </NouText>
+        <View className="mt-3 flex-row items-center gap-2">
+          <View className="flex-row items-center gap-1 rounded-full bg-white px-3.5 py-1.5">
+            <MaterialIcons name="play-arrow" size={18} color="#09090b" />
+            <NouText className="text-[13px] font-bold text-black dark:text-black">{t('web.open')}</NouText>
+          </View>
+          <Pressable
+            onPress={onDetails}
+            accessibilityRole="button"
+            accessibilityLabel={t('web.details')}
+            className="flex-row items-center gap-1 rounded-full border border-white/25 bg-black/25 px-3.5 py-1.5 active:bg-black/50"
+          >
+            <MaterialIcons name="info-outline" size={14} color="white" />
+            <NouText className="text-[13px] font-semibold text-white">{t('web.details')}</NouText>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  </Pressable>
+)
+
+const ArtworkCard = ({
+  site,
+  width,
+  height,
+  onPress,
+  onLongPress,
+  onRemove,
+  radius = 16,
+  titleSize = 13,
+}: {
+  site: FavoriteSite
+  width: number
+  height: number
+  onPress: () => void
+  onLongPress: () => void
+  onRemove: () => void
+  radius?: number
+  titleSize?: number
+}) => (
+  <Pressable
+    onPress={onPress}
+    onLongPress={onLongPress}
+    delayLongPress={350}
+    android_ripple={{ color: 'rgba(255,255,255,0.14)' }}
+    accessibilityRole="button"
+    accessibilityLabel={site.name}
+    style={{ width, height, flexShrink: 0, borderRadius: radius, overflow: 'hidden' }}
+  >
+    <SiteArt seed={site.url} title={site.name} />
+    <View className="absolute left-2 top-2">
+      <Favicon site={site} size={24} radius={8} />
+    </View>
+    <Pressable
+      onPress={onRemove}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={t('web.removeSite')}
+      className="absolute right-1.5 top-1.5 h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-black/35 active:bg-black/70"
+    >
+      <MaterialIcons name="close" size={13} color="white" />
+    </Pressable>
+    <View className="absolute inset-x-0 bottom-0 px-2.5 pb-2.5">
+      <NouText className="font-semibold leading-4 text-white" style={{ fontSize: titleSize }} numberOfLines={2}>
+        {site.name}
+      </NouText>
+      <NouText className="mt-1 text-[9px] uppercase tracking-[0.1em] text-white/50" numberOfLines={1}>
+        {hostOf(site.url)}
+      </NouText>
+    </View>
+  </Pressable>
+)
+
+const SectionTitle = ({
+  title,
+  count,
+  action,
+}: {
+  title: string
+  count?: number
+  action?: React.ReactNode
+}) => (
+  <View className="mb-3 mt-7 flex-row items-center gap-2 px-4">
+    <NouText className="text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">{title}</NouText>
+    {count ? (
+      <View className="rounded-full bg-black/[0.06] px-2 py-0.5 dark:bg-white/10">
+        <NouText className="text-[10px] font-bold text-zinc-500 dark:text-white/60">{count}</NouText>
+      </View>
+    ) : null}
+    <View className="flex-1" />
     {action}
   </View>
 )
@@ -101,6 +233,8 @@ type Action = { label: string; onPress: () => void; destructive?: boolean }
 
 export const WebHome = () => {
   const insets = useSafeAreaInsets()
+  const { width: windowWidth } = useWindowDimensions()
+  const isDark = useColorScheme() !== 'light'
   const favorites = useValue(settings$.favoriteSites)
   const bookmarks = useValue(settings$.webBookmarks)
   const library = useValue(settings$.webLibrary)
@@ -112,8 +246,16 @@ export const WebHome = () => {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [actions, setActions] = useState<{ title: string; items: Action[] } | null>(null)
+  const [heroIndex, setHeroIndex] = useState(0)
   // The modal window is not resized by the keyboard: lift the sheet ourselves.
   const [keyboard, setKeyboard] = useState(0)
+  const [enter] = useState(() => new Animated.Value(0))
+  const heroWidth = Math.max(260, windowWidth - 32)
+  const gridWidth = Math.floor((windowWidth - 32 - GAP * 2) / 3)
+  const gridHeight = Math.round(gridWidth * 1.44)
+  const linkWidth = Math.floor((windowWidth - 32 - GAP) / 2)
+  const linkHeight = Math.round(linkWidth * 0.58)
+
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (event) => setKeyboard(event.endCoordinates.height))
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0))
@@ -122,6 +264,28 @@ export const WebHome = () => {
       hide.remove()
     }
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => {
+        if (cancelled) return
+        if (reduce) {
+          enter.setValue(1)
+          return
+        }
+        Animated.timing(enter, {
+          toValue: 1,
+          duration: 420,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start()
+      })
+      .catch(() => enter.setValue(1))
+    return () => {
+      cancelled = true
+    }
+  }, [enter])
 
   const addSite = () => {
     const cleanUrl = normalizeUrl(url)
@@ -196,91 +360,212 @@ export const WebHome = () => {
   }
 
   const field = 'h-11 rounded-xl bg-zinc-100 px-3 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
+  const addSiteSheet = () => {
+    setNotice('')
+    setSheet('site')
+  }
 
   return (
-    <View className="flex-1 bg-zinc-50 dark:bg-zinc-950">
-      <View className="flex-row items-center gap-2 px-4 pb-1 pt-3">
-        <NouText className="flex-1 text-xl font-semibold">PK Vidéocaster</NouText>
+    <View className="flex-1 bg-[#f5f2ec] dark:bg-[#08080a]">
+      <View className="flex-row items-center gap-3 px-4 pb-2 pt-3">
+        <View className="h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 dark:bg-white">
+          <MaterialIcons name="play-arrow" size={22} color={isDark ? '#09090b' : '#ffffff'} />
+        </View>
+        <View className="flex-1">
+          <NouText className="text-[9px] font-semibold uppercase tracking-[0.3em] text-zinc-400 dark:text-white/40">
+            PK
+          </NouText>
+          <NouText className="mt-0.5 text-[19px] font-bold tracking-tight text-zinc-900 dark:text-white">
+            Vidéocaster
+          </NouText>
+        </View>
         <Pressable
-          onPress={() => {
-            setNotice('')
-            setSheet('site')
-          }}
-          className="h-10 w-10 items-center justify-center rounded-full bg-indigo-600 active:opacity-70"
+          onPress={addSiteSheet}
+          className="h-10 w-10 items-center justify-center rounded-full bg-zinc-900 active:opacity-70 dark:bg-white"
           accessibilityRole="button"
           accessibilityLabel={t('web.addSite')}
         >
-          <MaterialIcons name="add" size={24} color="white" />
+          <MaterialIcons name="add" size={22} color={isDark ? '#09090b' : '#ffffff'} />
         </Pressable>
       </View>
 
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120 }}>
-        <Heading>{t('web.favorites')}</Heading>
-        <View className="flex-row flex-wrap px-3 pt-2">
-          {favorites.map((site, index) => (
-            <SiteCard
-              key={`${site.name}-${site.url}`}
-              site={site}
-              index={index}
-              onPress={() => openEntry(site.url)}
-              onLongPress={() => siteActions(site, 'favorite')}
-              onRemove={() => settings$.favoriteSites.set(favorites.filter((entry) => entry.url !== site.url))}
-            />
-          ))}
-        </View>
-        {favorites.length === 0 ? (
-          <NouText className="mx-4 mt-2 text-sm text-zinc-500">{t('web.noFavorites')}</NouText>
-        ) : null}
-
-        {library.length > 0 ? (
-          <>
-            <Heading
-              action={
-                <Pressable
-                  onPress={() => void refreshLibrary()}
-                  disabled={!librarySource || busy}
-                  hitSlop={8}
-                  className="h-8 w-8 items-center justify-center rounded-full active:bg-zinc-200 disabled:opacity-30 dark:active:bg-zinc-800"
-                  accessibilityLabel={t('web.libraryRefresh')}
-                >
-                  {busy ? <ActivityIndicator size="small" /> : <MaterialIcons name="refresh" size={18} color="#71717a" />}
-                </Pressable>
-              }
+      <Animated.View
+        className="flex-1"
+        style={{
+          opacity: enter,
+          transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+        }}
+      >
+        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+          {favorites.length > 0 ? (
+            <>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                decelerationRate="fast"
+                style={{ height: HERO_HEIGHT, flexGrow: 0, flexShrink: 0 }}
+                snapToInterval={heroWidth + GAP}
+                snapToAlignment="start"
+                contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, width: favorites.length * (heroWidth + GAP) + 32 }}
+                onMomentumScrollEnd={(event) => {
+                  const index = Math.round(event.nativeEvent.contentOffset.x / (heroWidth + GAP))
+                  setHeroIndex(Math.max(0, Math.min(favorites.length - 1, index)))
+                }}
+              >
+                {favorites.map((site) => (
+                  <HeroCard
+                    key={`hero-${site.url}`}
+                    site={site}
+                    width={heroWidth}
+                    onPress={() => openEntry(site.url)}
+                    onDetails={() => siteActions(site, 'favorite')}
+                  />
+                ))}
+              </ScrollView>
+              {favorites.length > 1 ? (
+                <View className="mt-3 flex-row items-center justify-center gap-1.5">
+                  {favorites.map((site, index) => (
+                    <View
+                      key={`dot-${site.url}`}
+                      style={{
+                        height: 5,
+                        width: index === heroIndex ? 18 : 5,
+                        borderRadius: 3,
+                        backgroundColor: index === heroIndex
+                          ? isDark ? '#ffffff' : '#18181b'
+                          : isDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)',
+                      }}
+                    />
+                  ))}
+                </View>
+              ) : null}
+            </>
+          ) : (
+            <Pressable
+              onPress={addSiteSheet}
+              accessibilityRole="button"
+              accessibilityLabel={t('web.emptyHeroTitle')}
+              style={{ width: heroWidth, height: HERO_HEIGHT, borderRadius: 24, marginHorizontal: 16, marginTop: 6 }}
+              className="items-center justify-center border border-dashed border-black/15 bg-black/[0.02] active:bg-black/[0.04] dark:border-white/20 dark:bg-white/[0.03] dark:active:bg-white/[0.06]"
             >
-              {t('web.library')} · {library.length}
-            </Heading>
-            <View className="flex-row flex-wrap px-3 pt-2">
-              {library.map((site, index) => (
-                <SiteCard
-                  key={`library-${site.url}`}
+              <View className="h-12 w-12 items-center justify-center rounded-full bg-zinc-900 dark:bg-white">
+                <MaterialIcons name="add" size={26} color={isDark ? '#09090b' : '#ffffff'} />
+              </View>
+              <NouText className="mt-4 text-[17px] font-bold text-zinc-900 dark:text-white">
+                {t('web.emptyHeroTitle')}
+              </NouText>
+              <NouText className="mt-1 px-10 text-center text-sm leading-5 text-zinc-500 dark:text-white/50">
+                {t('web.emptyHeroHint')}
+              </NouText>
+            </Pressable>
+          )}
+
+          {favorites.length > 0 ? (
+            <>
+              <SectionTitle title={t('web.favorites')} count={favorites.length} />
+              <View className="flex-row flex-wrap px-4" style={{ gap: GAP }}>
+                {favorites.map((site) => (
+                  <ArtworkCard
+                    key={`favorite-${site.url}`}
+                    site={site}
+                    width={gridWidth}
+                    height={gridHeight}
+                    onPress={() => openEntry(site.url)}
+                    onLongPress={() => siteActions(site, 'favorite')}
+                    onRemove={() => settings$.favoriteSites.set(favorites.filter((entry) => entry.url !== site.url))}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+
+          {library.length === 0 ? (
+            <>
+              <SectionTitle title={t('web.library')} />
+              <Pressable
+                onPress={() => setSheet('library')}
+                accessibilityRole="button"
+                accessibilityLabel={t('web.importLibrary')}
+                className="mx-4 flex-row items-center gap-3 rounded-2xl border border-dashed border-black/15 bg-black/[0.02] px-4 py-4 active:bg-black/[0.04] dark:border-white/20 dark:bg-white/[0.03] dark:active:bg-white/[0.06]"
+              >
+                <View className="h-10 w-10 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/10">
+                  <MaterialIcons name="playlist-add" size={21} color={isDark ? '#e4e4e7' : '#3f3f46'} />
+                </View>
+                <View className="flex-1">
+                  <NouText className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    {t('web.importLibrary')}
+                  </NouText>
+                  <NouText className="mt-0.5 text-xs leading-4 text-zinc-500 dark:text-white/40" numberOfLines={2}>
+                    {t('web.libraryEmptyHint')}
+                  </NouText>
+                </View>
+                <MaterialIcons name="chevron-right" size={20} color={isDark ? '#71717a' : '#a1a1aa'} />
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <SectionTitle
+                title={t('web.library')}
+                count={library.length}
+                action={
+                  <Pressable
+                    onPress={() => void refreshLibrary()}
+                    disabled={!librarySource || busy}
+                    hitSlop={8}
+                    className="h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] active:bg-black/10 disabled:opacity-30 dark:bg-white/10 dark:active:bg-white/20"
+                    accessibilityLabel={t('web.libraryRefresh')}
+                  >
+                    {busy ? (
+                      <ActivityIndicator size="small" color={isDark ? '#ffffff' : '#18181b'} />
+                    ) : (
+                      <MaterialIcons name="refresh" size={17} color={isDark ? '#e4e4e7' : '#3f3f46'} />
+                    )}
+                  </Pressable>
+                }
+              />
+              <View className="flex-row flex-wrap px-4" style={{ gap: GAP }}>
+                {library.map((site) => (
+                  <ArtworkCard
+                    key={`library-${site.url}`}
+                    site={site}
+                    width={gridWidth}
+                    height={gridHeight}
+                    onPress={() => openEntry(site.url)}
+                    onLongPress={() => siteActions(site, 'library')}
+                    onRemove={() => settings$.webLibrary.set(library.filter((entry) => entry.url !== site.url))}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+
+          <SectionTitle title={t('web.bookmarks')} count={bookmarks.length} />
+          {bookmarks.length > 0 ? (
+            <View className="flex-row flex-wrap px-4" style={{ gap: GAP }}>
+              {bookmarks.map((site) => (
+                <ArtworkCard
+                  key={`bookmark-${site.url}`}
                   site={site}
-                  index={index + favorites.length}
+                  width={linkWidth}
+                  height={linkHeight}
+                  titleSize={14}
                   onPress={() => openEntry(site.url)}
-                  onLongPress={() => siteActions(site, 'library')}
-                  onRemove={() => settings$.webLibrary.set(library.filter((entry) => entry.url !== site.url))}
+                  onLongPress={() => siteActions(site, 'bookmark')}
+                  onRemove={() => settings$.webBookmarks.set(bookmarks.filter((entry) => entry.url !== site.url))}
                 />
               ))}
             </View>
-          </>
-        ) : null}
+          ) : (
+            <NouText className="px-4 text-sm text-zinc-500 dark:text-white/40">{t('web.noBookmarks')}</NouText>
+          )}
 
-        <Heading>{t('web.bookmarks')}</Heading>
-        <View className="flex-row flex-wrap px-3 pt-2">
-          {bookmarks.map((site, index) => (
-            <SiteCard
-              key={`bookmark-${site.url}`}
-              site={site}
-              index={index + favorites.length}
-              onPress={() => openEntry(site.url)}
-              onLongPress={() => siteActions(site, 'bookmark')}
-              onRemove={() => settings$.webBookmarks.set(bookmarks.filter((entry) => entry.url !== site.url))}
-            />
-          ))}
-          {bookmarks.length === 0 ? (
-            <NouText className="px-2 py-3 text-sm text-zinc-500">{t('web.noBookmarks')}</NouText>
+          {favorites.length > 0 ? (
+            <NouText className="mx-6 mt-8 text-center text-[11px] leading-4 text-zinc-400 dark:text-white/25">
+              {t('web.longPressHint')}
+            </NouText>
           ) : null}
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </Animated.View>
 
       <Modal visible={sheet !== 'closed'} transparent animationType="slide" onRequestClose={() => setSheet('closed')}>
         <View className="flex-1 justify-end bg-black/50" style={{ paddingBottom: keyboard || insets.bottom }}>
@@ -322,10 +607,7 @@ export const WebHome = () => {
                   <NouText className="text-sm font-semibold text-white">{t('web.import')}</NouText>
                 </Pressable>
                 <Pressable
-                  onPress={() => {
-                    setNotice('')
-                    setSheet('site')
-                  }}
+                  onPress={addSiteSheet}
                   className="mt-2 items-center rounded-xl bg-zinc-100 py-2 dark:bg-zinc-800"
                 >
                   <NouText className="text-sm">{t('web.addSite')}</NouText>

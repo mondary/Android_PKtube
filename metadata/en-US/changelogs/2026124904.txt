@@ -1,0 +1,3 @@
+Android player: double-tap on the left or right skips back or forward 10 s, with a centre indicator. The Fit / Fill / Stretch framing becomes a continuous 0-100% zoom, like the YouTube player bar: 0% shows the whole picture, 100% crops it to cover the screen; the level is set in the player and in the settings, and remembered.
+
+PK Vidéocaster home redesigned as a streaming home: a large favourites carousel with Open and Details buttons, page dots, and each source's favicon and name; the favourites, library and saved pages as rows of poster cards with entry counts, library refresh and direct removal. Dark cinema theme, paper variant in light mode, and a subtle entrance animation (off when reduced motion is on).

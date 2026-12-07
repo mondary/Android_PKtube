@@ -406,6 +406,10 @@
       "fit": "Ajusté",
       "zoom": "Rempli",
       "fill": "Étiré"
+    },
+    "playerZoom": {
+      "label": "Zoom du lecteur",
+      "hint": "0 % montre toute l’image, 100 % la recadre pour remplir l’écran."
     }
   },
   "sync": {
@@ -644,7 +648,12 @@
     "directStreamHint": "Un flux qui ne démarre pas ici se lit avec le lecteur du site (session protégée).",
     "minimize": "Réduire en mini-lecteur",
     "expandVideo": "Agrandir la vidéo",
-    "extensionsHint": "Ces extensions s’appliquent au navigateur PK Vidéocaster."
+    "extensionsHint": "Ces extensions s’appliquent au navigateur PK Vidéocaster.",
+    "details": "Détails",
+    "emptyHeroTitle": "Ajoutez votre première source",
+    "emptyHeroHint": "Un site de streaming, une playlist ou un flux direct.",
+    "longPressHint": "Appui long sur une source pour la gérer.",
+    "libraryEmptyHint": "Une liste JSON ou M3U, importée depuis une adresse."
   },
   "pageLoadError": {
     "title": "Impossible de charger cette page",

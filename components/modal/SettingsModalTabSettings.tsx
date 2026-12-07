@@ -643,11 +643,11 @@ export const SettingsYouTubeContent = () => {
       .map((language) => ({ language, metaLabel: undefined })),
   ]
 
-  const resizeMenuItems = (['fit', 'zoom', 'fill'] as const).map((mode) => ({
-    label: t(`settings.playerResize.${mode}`),
-    handler: () => settings$.playerResizeMode.set(mode),
+  const zoomMenuItems = [0, 25, 50, 75, 100].map((zoom) => ({
+    label: `${zoom} %`,
+    handler: () => settings$.playerZoom.set(zoom),
     meta:
-      settings.playerResizeMode === mode ? (
+      settings.playerZoom === zoom ? (
         <MaterialIcons name="check" size={18} color={isDark ? tw('blue-400') : tw('blue-700')} />
       ) : undefined,
   }))
@@ -735,22 +735,22 @@ export const SettingsYouTubeContent = () => {
                 <MaterialIcons name="aspect-ratio" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
               </View>
               <View className="flex-1">
-                <NouText className="font-medium">{t('settings.playerResize.label')}</NouText>
+                <NouText className="font-medium">{t('settings.playerZoom.label')}</NouText>
                 <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
-                  {t('settings.playerResize.hint')}
+                  {t('settings.playerZoom.hint')}
                 </NouText>
               </View>
               <NouMenu
                 trigger={
                   isWeb ? (
                     <NouButton size="1" variant="outline" onPress={() => {}}>
-                      {t(`settings.playerResize.${settings.playerResizeMode}`)}
+                      {settings.playerZoom} %
                     </NouButton>
                   ) : (
                     'ellipsis'
                   )
                 }
-                items={resizeMenuItems}
+                items={zoomMenuItems}
               />
             </View>
             {isAndroid ? (

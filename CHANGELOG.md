@@ -1,5 +1,16 @@
 # Changelog PKTube
 
+## [2026.12.49]
+
+- Accueil **PK Vidéocaster** repensé comme un accueil de streaming : carrousel de favoris en grand format avec les boutons **Ouvrir** et **Détails**, pastilles de navigation, favicon et nom de chaque source.
+- La **bibliothèque** et les **pages enregistrées** passent en rangées horizontales d’affiches, avec le nombre d’entrées, l’actualisation de la bibliothèque et le retrait direct.
+- Thème **cinéma** sombre, variante **papier** en mode clair, et une animation d’entrée discrète (désactivée si les animations sont réduites).
+
+## [2026.12.48]
+
+- Lecteur Android : un double appui à gauche recule de 10 s, à droite avance de 10 s, avec un indicateur au centre.
+- Le cadrage **Ajusté / Rempli / Étiré** devient un **zoom de 0 à 100 %**, comme la barre du lecteur YouTube : 0 % montre toute l’image, 100 % la recadre pour remplir l’écran. Le niveau se règle dans le lecteur et dans les réglages, et il est conservé.
+
 ## [2026.12.47]
 
 - Ajoute **Extensions** au menu ⋮ de YouTube et YouTube Music : le gestionnaire d’add-ons s’ouvre partout, avec une note rappelant qu’ils s’appliquent au navigateur PK Vidéocaster.
