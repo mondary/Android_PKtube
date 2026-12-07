@@ -884,13 +884,18 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             accessibilityLabel={t(isBookmarked ? 'web.removeBookmark' : 'web.addBookmark')}
           />
           <MaterialButton
-            name="play-circle-outline"
+            name={!home && count > 0 ? 'play-circle' : 'play-circle-outline'}
+            color={!home && count > 0 ? (scheme === 'dark' ? '#c7d2fe' : '#3730a3') : undefined}
             disabled={home}
             onPress={() => setStreamsOpen(true)}
             accessibilityLabel={t('web.streamsCount', { count: home ? 0 : count })}
+            style={!home && count > 0 ? {
+              borderRadius: 22,
+              backgroundColor: scheme === 'dark' ? '#312e81' : '#e0e7ff',
+            } : undefined}
           />
           {!home && count > 0 ? (
-            <NouText className="text-xs font-bold text-indigo-600">{count}</NouText>
+            <NouText className="text-xs font-bold text-indigo-600 dark:text-indigo-300">{count}</NouText>
           ) : null}
           <MaterialButton
             name="extension"

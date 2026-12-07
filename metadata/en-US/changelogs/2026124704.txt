@@ -1,0 +1,1 @@
+Adds Extensions to the YouTube and YouTube Music ⋮ menu: the add-on manager opens everywhere, with a note that add-ons apply to the PK Vidéocaster browser. The stream detection button turns solid indigo (icon and pill) as soon as a stream is detected, in addition to the count.

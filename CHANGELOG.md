@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.47]
+
+- Ajoute **Extensions** au menu ⋮ de YouTube et YouTube Music : le gestionnaire d’add-ons s’ouvre partout, avec une note rappelant qu’ils s’appliquent au navigateur PK Vidéocaster.
+- Le bouton de détection de flux passe en indigo plein (icône et pastille) dès qu’un flux est détecté, en plus du compteur.
+
 ## [2026.12.46]
 
 - Landing : la barre de navigation se replie aussi sur tablette, et une animation qui échoue ne peut plus laisser la page masquée.

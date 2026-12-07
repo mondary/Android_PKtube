@@ -5,6 +5,7 @@ import PKWebModule, { type InstalledExtension } from '@/modules/pk-web'
 import { ui$ } from '@/states/ui'
 import {
   fetchSuggestedExtensions,
+  openWebBrowser,
   readDisabledExtensions,
   searchExtensions,
   writeDisabledExtensions,
@@ -64,10 +65,13 @@ export const WebExtensions = ({
   desktop,
   pageUrl,
   onDesktopMode,
+  showPage = true,
 }: {
   desktop: boolean
   pageUrl: string
   onDesktopMode: (enabled: boolean) => void
+  /** The page-level controls only make sense inside PK Vidéocaster. */
+  showPage?: boolean
 }) => {
   const [installed, setInstalled] = useState<InstalledExtension[]>([])
   const [disabledIds, setDisabledIds] = useState<string[]>([])
@@ -159,10 +163,7 @@ export const WebExtensions = ({
         <MaterialButton
           name="store"
           onPress={() => {
-            ui$.webExtensionsOpen.set(false)
-            ui$.webHomeOpen.set(false)
-            ui$.webUrl.set('https://addons.mozilla.org/firefox/extensions/')
-            ui$.webRequest.set(n => n + 1)
+            openWebBrowser('https://addons.mozilla.org/firefox/extensions/')
           }}
           accessibilityLabel={t('web.store')}
         />
@@ -184,6 +185,11 @@ export const WebExtensions = ({
             accessibilityLabel={t('web.searchStore')}
           />
         </View>
+        {!showPage ? (
+          <NouText className="px-4 pt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+            {t('web.extensionsHint')}
+          </NouText>
+        ) : null}
         {notice ? <NouText className="px-4 pt-3 text-sm text-zinc-500 dark:text-zinc-400">{notice}</NouText> : null}
         {busy === 'search' ? (
           <ActivityIndicator className="pt-6" color="#71717a" />
@@ -229,20 +235,24 @@ export const WebExtensions = ({
         ) : (
           <NouText className="px-4 pt-2 text-zinc-500 dark:text-zinc-400">{t('web.nothingInstalled')}</NouText>
         )}
-        <Heading>{t('web.page')}</Heading>
-        {pageUrl.startsWith('https://') && <Pressable accessibilityRole="button" className="px-4 py-3"
-          onPress={() => void openBrowserAsync(pageUrl).catch(() => setNotice(t('web.actionFailed')))}>
-          <NouText className="font-medium">{t('web.systemBrowser')}</NouText>
-          <NouText className="text-sm text-zinc-500">{t('web.systemBrowserHint')}</NouText>
-        </Pressable>}
-        <View className="flex-row items-center justify-between px-4 py-3">
-          <NouText className="font-medium">{t('web.desktopMode')}</NouText>
-          <Switch
-            value={desktop}
-            onValueChange={onDesktopMode}
-            accessibilityLabel={t('web.desktopMode')}
-          />
-        </View>
+        {showPage && (
+          <>
+            <Heading>{t('web.page')}</Heading>
+            {pageUrl.startsWith('https://') && <Pressable accessibilityRole="button" className="px-4 py-3"
+              onPress={() => void openBrowserAsync(pageUrl).catch(() => setNotice(t('web.actionFailed')))}>
+              <NouText className="font-medium">{t('web.systemBrowser')}</NouText>
+              <NouText className="text-sm text-zinc-500">{t('web.systemBrowserHint')}</NouText>
+            </Pressable>}
+            <View className="flex-row items-center justify-between px-4 py-3">
+              <NouText className="font-medium">{t('web.desktopMode')}</NouText>
+              <Switch
+                value={desktop}
+                onValueChange={onDesktopMode}
+                accessibilityLabel={t('web.desktopMode')}
+              />
+            </View>
+          </>
+        )}
       </ScrollView>
     </View>
   )

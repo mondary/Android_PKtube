@@ -650,7 +650,8 @@
     "controlsShow": "Show PK controls",
     "directStreamHint": "A stream that does not start here plays with the site player (protected session).",
     "minimize": "Shrink to mini player",
-    "expandVideo": "Expand video"
+    "expandVideo": "Expand video",
+    "extensionsHint": "These add-ons apply to the PK Vidéocaster browser."
   },
   "pageLoadError": {
     "title": "Can't load this page",

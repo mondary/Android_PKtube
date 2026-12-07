@@ -799,6 +799,12 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
                   icon: <MaterialIcons name="public" size={18} color={headerControlColor} />,
                   systemImage: 'globe',
                   handler: () => openWebBrowser(),
+                },
+                {
+                  label: t('web.extensions'),
+                  icon: <MaterialIcons name="extension" size={18} color={headerControlColor} />,
+                  systemImage: 'puzzlepiece.extension',
+                  handler: () => ui$.webExtensionsOpen.set(true),
                 }]
               : []),
             {
