@@ -6,6 +6,8 @@ import android.app.DownloadManager
 import android.app.Dialog
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,7 +22,9 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,6 +51,8 @@ import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.WebResponse
 
 private typealias PromptResponse = GeckoSession.PromptDelegate.PromptResponse
+
+private val STREAM_URL = Regex("\\.(m3u8|mpd|mp4|m4v|webm|mov|mkv|flv|avi|m4a|mp3|aac|ogg|opus|wav)(?:[?#]|$)", RegexOption.IGNORE_CASE)
 
 /**
  * A web page on the Firefox engine. Unlike the YouTube WebView, this one runs real
@@ -245,6 +251,17 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
 
     override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
       post { download(response) }
+    }
+
+    // A long press on an image or a link gets PKTube's own menu, so an image
+    // can be saved straight to Downloads instead of opening the page's viewer.
+    override fun onContextMenu(
+      session: GeckoSession,
+      screenX: Int,
+      screenY: Int,
+      element: GeckoSession.ContentDelegate.ContextElement,
+    ) {
+      post { showContextMenu(element) }
     }
 
     override fun onCrash(session: GeckoSession) {
@@ -749,6 +766,89 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       onMessage(mapOf("type" to "download", "name" to name))
     } catch (error: Exception) {
       Log.w(PKWEB_TAG, "download failed", error)
+    }
+  }
+
+  private fun showContextMenu(element: GeckoSession.ContentDelegate.ContextElement) {
+    val current = activity() ?: return
+    if (closed) return
+    val french = Locale.getDefault().language == "fr"
+    val image = element.srcUri?.takeIf { it.startsWith("http") }
+    val link = element.linkUri?.takeIf { it.startsWith("http") }
+    val imageType = image?.let {
+      MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+        MimeTypeMap.getFileExtensionFromUrl(it).lowercase(),
+      )
+    }
+    val isImage = element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE ||
+      (imageType?.startsWith("image/") == true)
+    val actions = mutableListOf<Pair<String, () -> Unit>>()
+    if (isImage && image != null) {
+      actions += (if (french) "Télécharger l’image" else "Download image") to { downloadUrl(image, true) }
+      actions += (if (french) "Copier l’adresse de l’image" else "Copy image address") to {
+        copyText(image, if (french) "Adresse de l’image copiée" else "Image address copied")
+      }
+    }
+    if (link != null) {
+      actions += (if (french) "Ouvrir le lien" else "Open link") to { session.loadUri(link) }
+      actions += (if (french) "Copier le lien" else "Copy link") to {
+        copyText(link, if (french) "Lien copié" else "Link copied")
+      }
+      if (STREAM_URL.containsMatchIn(link)) {
+        actions += (if (french) "Télécharger le lien" else "Download link") to { downloadUrl(link, false) }
+      }
+    }
+    if (actions.isEmpty()) return
+    val builder = AlertDialog.Builder(current)
+    val title = (element.title ?: element.altText)?.trim()?.take(120)
+    if (!title.isNullOrBlank()) builder.setTitle(title)
+    builder
+      .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
+      .setNegativeButton(if (french) "Annuler" else "Cancel", null)
+      .show()
+  }
+
+  /** A long-pressed image or media link, saved through the system downloader. */
+  private fun downloadUrl(url: String, image: Boolean) {
+    try {
+      val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+      val uri = Uri.parse(url)
+      val request = DownloadManager.Request(uri)
+      if (this.url.startsWith("http")) request.addRequestHeader("Referer", this.url)
+      val segment = uri.lastPathSegment.orEmpty()
+      val extension = MimeTypeMap.getFileExtensionFromUrl(segment).lowercase()
+      val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+        ?: if (image) "image/jpeg" else "application/octet-stream"
+      request.setMimeType(mime)
+      request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+      val name = downloadName(segment, extension, image)
+      request.setTitle(name)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+      } else {
+        request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, name)
+      }
+      manager.enqueue(request)
+      onMessage(mapOf("type" to "download", "name" to name))
+    } catch (error: Exception) {
+      Log.w(PKWEB_TAG, "download failed", error)
+    }
+  }
+
+  private fun downloadName(segment: String, extension: String, image: Boolean): String {
+    val base = segment.substringAfterLast('/').substringAfterLast('\\').substringBefore('?').take(90)
+      .ifBlank { (if (image) "pktube-image-" else "pktube-file-") + System.currentTimeMillis() }
+    if (extension.isNotBlank()) return base
+    return if (image) "$base.jpg" else base
+  }
+
+  private fun copyText(value: String, message: String) {
+    try {
+      val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+      clipboard.setPrimaryClip(ClipData.newPlainText("PKTube", value))
+      Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    } catch (error: Exception) {
+      Log.w(PKWEB_TAG, "clipboard failed", error)
     }
   }
 

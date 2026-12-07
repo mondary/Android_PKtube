@@ -9,7 +9,7 @@ import { settings$ } from '@/states/settings'
 import { retryNativeViewCall } from '@/lib/native-view-call'
 import {
   castWebStream, closeWebBrowser, ensureAdBlocker, ensureSponsorBlock, leaveWebBrowser, playWebStream, readWebTabs, toWebAddress,
-  VIDEO_RESIZE_MODES, WEB_HOME, writeWebTabs,
+  VIDEO_RESIZE_MODES, writeWebTabs,
 } from '@/lib/web'
 import { pausePlayer, setPlayerFullscreenAllowed } from '@/lib/split-view'
 import { showToast } from '@/lib/toast'
@@ -548,11 +548,11 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
 
   const addTab = () => {
     setTabsOpen(false)
-    ui$.webHomeOpen.set(false)
+    ui$.webHomeOpen.set(true)
     const id = String(nextId.current++)
-    setTabs((current) => [...current, { id, url: WEB_HOME, state: EMPTY }])
+    setTabs((current) => [...current, { id, url: 'about:blank', state: EMPTY }])
     setActiveId(id)
-    setAddress(WEB_HOME)
+    setAddress('')
     editingRef.current = false
   }
 
@@ -573,10 +573,11 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     loadedIds.current.delete(id)
     setPreviews(current => { const next = { ...current }; delete next[id]; return next })
     if (current.length === 1) {
-      const replacement = { id: String(nextId.current++), url: WEB_HOME, state: EMPTY }
+      const replacement = { id: String(nextId.current++), url: 'about:blank', state: EMPTY }
       setTabs([replacement])
       setActiveId(replacement.id)
-      setAddress(WEB_HOME)
+      setAddress('')
+      ui$.webHomeOpen.set(true)
       editingRef.current = false
       return
     }

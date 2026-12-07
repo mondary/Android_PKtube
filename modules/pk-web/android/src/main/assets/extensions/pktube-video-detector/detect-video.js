@@ -36,6 +36,8 @@
   // Byte ranges and numbered pieces are parts of a stream, not streams of their own.
   const SEGMENT_URL = /[?&](bytestart|byteend|range)=|\/(?:init|seg|segment|chunk)[-_]?\d*\./i
   const MAX_STREAMS = 40
+  // Ports are heavier than plain URL reports: a social feed can hold many videos.
+  const MAX_PLAYERS = 12
 
   const sent = new Set()
   const report = (url, explicit = false) => {
@@ -91,7 +93,7 @@
   }
   document.addEventListener('fullscreenchange', syncFullscreenPlayer)
   const attach = (video) => {
-    if (players.has(video) || players.size >= MAX_STREAMS || !(video.currentSrc || video.src || video.srcObject)) return
+    if (players.has(video) || players.size >= MAX_PLAYERS || !(video.currentSrc || video.src || video.srcObject)) return
     try {
       const port = browser.runtime.connectNative(NATIVE_APP)
       players.set(video, port)
@@ -110,9 +112,10 @@
       }
       const sendState = (force = false) => {
         if (!video.isConnected) return
-        // Only a player PKTube attached its controls to, or one that is
-        // playing, reports: a page can hold many idle videos.
-        if (!wanted && video.paused) return
+        // Only a player PKTube attached its controls to, or the one the page
+        // put in fullscreen, reports: a social feed can hold many autoplay
+        // videos and each report crosses the native bridge.
+        if (!wanted && fullscreenPlayer !== video) return
         const now = Date.now()
         if (!force && now - lastState < 450) return
         lastState = now
@@ -211,8 +214,9 @@
     for (const frame of document.querySelectorAll('iframe[src]')) {
       if (isYouTube(frame.src) && /\/embed\/[^/?#]+/.test(frame.src)) report(frame.src, true)
     }
-    for (const link of document.querySelectorAll('a[href]')) report(link.href)
-    for (const resource of performance.getEntriesByType('resource')) report(resource.name)
+    // Walk only the links that look like media: a feed has thousands of
+    // anchors and the resource list grows without bound.
+    for (const link of document.querySelectorAll('a[href*=".m3u8"], a[href*=".mp4"], a[href*=".mpd"], a[href*=".webm"], a[href*=".mkv"]')) report(link.href)
   }
 
   // Busy pages change their markup hundreds of times a second; one scan per pause is enough.

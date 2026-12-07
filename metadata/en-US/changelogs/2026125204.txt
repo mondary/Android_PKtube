@@ -1,0 +1,5 @@
+Social networks performance: the video detector no longer walks every link and every resource entry, caps the players it follows, and only reports the attached (or fullscreen) player state. X, Instagram and Facebook feeds are much lighter.
+
+Long-press an image for a menu that downloads it or copies its address; long-press a link to open, copy or download it when it is a direct stream.
+
+New tabs and closing the last tab open the PK Vidéocaster home with favourite sites instead of Google.

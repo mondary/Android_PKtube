@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.52]
+
+- **Performances des réseaux sociaux** : le détecteur de vidéos ne parcourt plus tous les liens ni toutes les ressources de la page, limite les lecteurs suivis et ne remonte l’état que du lecteur attaché (ou plein écran). Les fils X, Instagram et Facebook sont nettement moins sollicités.
+- **Appui long sur une image** : un menu propose de **télécharger l’image** ou de copier son adresse ; sur un lien, ouvrir, copier ou télécharger s’il s’agit d’un flux direct.
+- **Onglets** : un nouvel onglet, et la fermeture du dernier onglet, ouvrent l’**accueil PK Vidéocaster** avec les sites favoris — plus la page Google.
+
 ## [2026.12.51]
 
 - Navigateur : une **croix** ferme PK Vidéocaster depuis n’importe quelle page, à côté du compteur d’onglets. Si une vidéo joue, elle passe dans le mini-lecteur au lieu de s’arrêter.
