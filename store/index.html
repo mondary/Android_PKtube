@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PKTube — YouTube, navigateur et lecteur universel sur Android</title>
+<meta name="description" content="PKTube réunit YouTube sans publicité, PK Vidéocaster et un lecteur universel. Une seule vidéo continue dans un coin, d’une app à l’autre, jusqu’en voiture.">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PKTube — Tout YouTube. Tous vos écrans. Un seul lecteur.">
+<meta property="og:description" content="YouTube sans publicité, un navigateur qui lit tout et un mini-lecteur unique, jusqu’en voiture. Android, APK arm64.">
+<meta property="og:image" content="assets/card-1200x630.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="assets/card-1200x630.png">
+<link rel="icon" href="assets/icon.png">
+<link rel="preload" href="assets/fonts/InstrumentSerif-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Inter-400.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Language before the first paint: French is the readable default, English is
+  // applied when the browser prefers it. A manual choice always wins.
+  (function () {
+    var pick = 'fr';
+    try {
+      var saved = localStorage.getItem('pktube-lang');
+      if (saved === 'fr' || saved === 'en') pick = saved;
+      else {
+        var langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'fr'];
+        for (var i = 0; i < langs.length; i++) {
+          var code = String(langs[i] || '').toLowerCase().slice(0, 2);
+          if (code === 'fr' || code === 'en') { pick = code; break; }
+        }
+      }
+    } catch (e) {}
+    document.documentElement.setAttribute('data-lang', pick);
+    document.documentElement.lang = pick;
+    // The entrance styles only hide content while the animation library is on
+    // its way; reduced-motion users and no-JS readers get everything at once.
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('anim');
+    }
+  })();
+</script>
+<style>
+  @font-face { font-family: 'Instrument Serif'; src: url('assets/fonts/InstrumentSerif-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Instrument Serif'; src: url('assets/fonts/InstrumentSerif-400-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+  @font-face { font-family: 'Inter'; src: url('assets/fonts/Inter-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Inter'; src: url('assets/fonts/Inter-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Inter'; src: url('assets/fonts/Inter-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+
+  :root {
+    --ink: #0a0a0c;
+    --ink-2: #111114;
+    --paper: #f4efe6;
+    --paper-2: #ece5d8;
+    --muted: #a9a396;
+    --muted-dark: #6f695f;
+    --accent: #ff5a4e;
+    --line: rgba(244, 239, 230, .13);
+    --line-dark: rgba(10, 10, 12, .14);
+    --max: 1280px;
+    --radius: 28px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  ::selection { background: var(--accent); color: #fff; }
+  a { color: inherit; }
+  img { max-width: 100%; height: auto; display: block; }
+  button { font: inherit; color: inherit; }
+
+  /* Language mirroring: French by default, English when the document says so. */
+  html[data-lang="en"] .fr { display: none !important; }
+  html:not([data-lang="en"]) .en { display: none !important; }
+
+  .wrap { width: min(var(--max), calc(100% - 48px)); margin-inline: auto; }
+  .skip {
+    position: absolute; left: -999px; top: 0; z-index: 100;
+    background: var(--paper); color: var(--ink); padding: 10px 16px; border-radius: 8px;
+  }
+  .skip:focus { left: 16px; top: 16px; }
+
+  .grain {
+    position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: .045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
+  }
+
+  /* ── Top bar ─────────────────────────────────────────────── */
+  .topbar {
+    position: fixed; inset: 0 0 auto; z-index: 80;
+    padding: 18px 0;
+    transition: background .35s ease, border-color .35s ease, padding .35s ease;
+    border-bottom: 1px solid transparent;
+  }
+  .topbar.scrolled {
+    background: rgba(10, 10, 12, .78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-color: var(--line);
+    padding: 12px 0;
+  }
+  .topbar .wrap { display: flex; align-items: center; gap: 28px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; letter-spacing: -.01em; }
+  .brand img { width: 30px; height: 30px; border-radius: 8px; }
+  .nav { display: flex; gap: 26px; margin-left: auto; }
+  .nav a {
+    text-decoration: none; color: var(--muted); font-size: 13.5px; letter-spacing: .01em;
+    position: relative; padding: 4px 0;
+  }
+  .nav a::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+    background: var(--paper); transform: scaleX(0); transform-origin: left; transition: transform .3s ease;
+  }
+  .nav a:hover, .nav a:focus-visible { color: var(--paper); }
+  .nav a:hover::after, .nav a:focus-visible::after { transform: scaleX(1); }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .lang {
+    display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden;
+  }
+  .lang button {
+    background: none; border: 0; padding: 6px 11px; font-size: 12px; font-weight: 600;
+    letter-spacing: .06em; color: var(--muted); cursor: pointer;
+  }
+  .lang button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+  .lang button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    text-decoration: none; border-radius: 999px; padding: 15px 24px;
+    font-weight: 600; font-size: 15px; letter-spacing: -.01em; border: 1px solid transparent;
+    transition: transform .25s ease, background .25s ease, color .25s ease, border-color .25s ease;
+    cursor: pointer;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .btn--solid { background: var(--paper); color: var(--ink); }
+  .btn--solid:hover { background: #fff; }
+  .btn--ghost { border-color: var(--line); color: var(--paper); }
+  .btn--ghost:hover { border-color: rgba(244,239,230,.4); }
+  .btn--small { padding: 10px 16px; font-size: 13px; }
+  .btn--kofi { background: var(--accent); color: #fff; }
+  .btn--kofi:hover { background: #ff6f64; }
+  .btn--kofi svg { width: 18px; height: 18px; }
+  .btn--paper-ghost { border-color: var(--line-dark); color: var(--ink); }
+  .btn--paper-ghost:hover { border-color: rgba(10,10,12,.4); }
+
+  /* ── Hero ────────────────────────────────────────────────── */
+  .hero {
+    position: relative; padding: 168px 0 96px; min-height: 100svh;
+    display: flex; align-items: center; overflow: hidden;
+  }
+  .hero::before {
+    content: ''; position: absolute; inset: -20% -10% auto 30%; height: 90%;
+    background: radial-gradient(50% 50% at 60% 40%, rgba(255, 90, 78, .17), rgba(255, 90, 78, 0) 70%);
+    pointer-events: none;
+  }
+  .hero .wrap { position: relative; display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; }
+  .kicker, .label {
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--accent);
+  }
+  .kicker::before, .label::before { content: ''; width: 26px; height: 1px; background: currentColor; opacity: .7; }
+  .hero h1 {
+    font-family: 'Instrument Serif', Georgia, serif; font-weight: 400;
+    font-size: clamp(3.4rem, 7.4vw, 7rem); line-height: .94; letter-spacing: -.025em;
+    margin: 26px 0 0;
+  }
+  .hero h1 .line { display: block; overflow: hidden; }
+  .hero h1 em { font-style: italic; color: var(--accent); }
+  .lead { color: var(--muted); font-size: clamp(1rem, 1.3vw, 1.15rem); max-width: 46ch; margin: 26px 0 0; }
+  .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+  .hero-meta { margin-top: 18px; font-size: 12.5px; color: var(--muted); letter-spacing: .02em; }
+
+  .phones { position: relative; height: min(74vh, 680px); }
+  .phone {
+    position: absolute; top: 0; width: 46%; max-width: 280px; border-radius: 30px;
+    border: 1px solid rgba(244,239,230,.14); overflow: hidden; background: #000;
+    box-shadow: 0 40px 80px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(0,0,0,.5);
+  }
+  .phone img { width: 100%; height: auto; }
+  .phone::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,0) 35%);
+    mix-blend-mode: screen;
+  }
+  .phone--a { left: 0; top: 12%; transform: rotate(-7deg); width: 42%; }
+  .phone--b { left: 50%; top: 0; transform: translateX(-50%); width: 48%; z-index: 2; }
+  .phone--c { right: 0; top: 18%; transform: rotate(7deg); width: 42%; }
+  .scroll-hint {
+    position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
+    font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 10px;
+  }
+  .scroll-hint::after { content: ''; width: 1px; height: 28px; background: linear-gradient(var(--muted), transparent); }
+
+  /* ── Proof strip ─────────────────────────────────────────── */
+  .proof { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .proof .wrap { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .proof-item { padding: 34px 28px; border-right: 1px solid var(--line); }
+  .proof-item:last-child { border-right: 0; }
+  .proof-item h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .proof-item p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+  .proof-num { font-family: 'Instrument Serif', serif; font-style: italic; color: var(--accent); font-size: 15px; margin-right: 8px; }
+
+  /* ── Sections ────────────────────────────────────────────── */
+  .section { padding: 130px 0; position: relative; }
+  .section-head { max-width: 760px; }
+  .section h2 {
+    font-family: 'Instrument Serif', Georgia, serif; font-weight: 400;
+    font-size: clamp(2.6rem, 5vw, 4.6rem); line-height: .98; letter-spacing: -.02em; margin: 20px 0 0;
+  }
+  .section h2 em { font-style: italic; color: var(--accent); }
+  .section .lead { margin-top: 22px; }
+  .section--paper { background: var(--paper); color: var(--ink); }
+  .section--paper .label { color: #c2402f; }
+  .section--paper .lead, .section--paper .muted { color: var(--muted-dark); }
+  .section--paper h2 em { color: #c2402f; }
+  .section--paper .btn--ghost { border-color: var(--line-dark); }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: center; }
+  .split--flip .split-copy { order: 2; }
+  .split-copy .lead { max-width: 44ch; }
+
+  .feature-list { list-style: none; margin: 34px 0 0; padding: 0; }
+  .feature-list li {
+    display: grid; grid-template-columns: 28px 1fr; gap: 14px;
+    padding: 15px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.5;
+  }
+  .section--paper .feature-list li { border-color: var(--line-dark); }
+  .feature-list li:last-child { border-bottom: 1px solid var(--line); }
+  .section--paper .feature-list li:last-child { border-color: var(--line-dark); }
+  .feature-list .n { font-family: 'Instrument Serif', serif; font-style: italic; color: var(--accent); font-size: 15px; }
+  .section--paper .feature-list .n { color: #c2402f; }
+  .feature-list strong { font-weight: 600; }
+  .feature-list span { color: var(--muted); }
+  .section--paper .feature-list span { color: var(--muted-dark); }
+
+  .shot {
+    position: relative; border-radius: 34px; overflow: hidden; border: 1px solid rgba(244,239,230,.16);
+    background: #000; box-shadow: 0 50px 100px -40px rgba(0,0,0,.85);
+  }
+  .section--paper .shot { border-color: rgba(10,10,12,.16); box-shadow: 0 50px 100px -40px rgba(0,0,0,.45); }
+  .shot img { width: 100%; }
+  .shot-caption { margin-top: 12px; font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+  .section--paper .shot-caption { color: var(--muted-dark); }
+
+  /* ── Sticky player story ─────────────────────────────────── */
+  .story { padding: 120px 0; }
+  .story-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: start; }
+  .story-copy { padding-top: 10px; }
+  .story-steps { margin-top: 40px; }
+  .story-step {
+    padding: 26px 0; border-top: 1px solid var(--line); opacity: .38;
+    transition: opacity .4s ease;
+  }
+  .story-step.is-active { opacity: 1; }
+  .story-step h3 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .story-step p { margin: 0; color: var(--muted); font-size: 14.5px; max-width: 40ch; }
+  .story-step .step-n { font-family: 'Instrument Serif', serif; font-style: italic; color: var(--accent); margin-right: 8px; }
+  .story-visual { position: sticky; top: 110px; }
+  .story-phone {
+    width: min(340px, 100%); margin-inline: auto; border-radius: 34px; overflow: hidden;
+    border: 1px solid rgba(244,239,230,.16); background: #000;
+    box-shadow: 0 60px 120px -40px rgba(0,0,0,.9);
+  }
+  .story-badge {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 18px;
+    font-size: 12px; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 999px; padding: 7px 14px;
+  }
+  .story-badge b { color: var(--paper); font-weight: 600; }
+  .story-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+  /* ── Player chips ────────────────────────────────────────── */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 30px; }
+  .chip {
+    font-size: 13px; font-weight: 600; padding: 9px 15px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted); letter-spacing: .01em;
+  }
+  .chip.on { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  .chip.accent { border-color: rgba(255,90,78,.5); color: var(--accent); }
+  .section--paper .chip { border-color: var(--line-dark); color: var(--muted-dark); }
+  .section--paper .chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .section--paper .chip.accent { color: #c2402f; border-color: rgba(194,64,47,.4); }
+
+  .panel {
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 34px;
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0));
+  }
+  .section--paper .panel { background: #fffdf8; border-color: var(--line-dark); }
+  .panel h3 { margin: 0 0 8px; font-size: 17px; }
+  .panel p { margin: 0; color: var(--muted); font-size: 14px; }
+  .section--paper .panel p { color: var(--muted-dark); }
+  .panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
+
+  .car-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 72px; align-items: center; }
+  .car-art {
+    position: relative; border-radius: var(--radius); border: 1px solid var(--line-dark);
+    background: #0f0f12; color: var(--paper); padding: 34px; overflow: hidden;
+  }
+  .car-art::before {
+    content: ''; position: absolute; inset: -40% -20% auto 20%; height: 90%;
+    background: radial-gradient(50% 50% at 50% 50%, rgba(255,90,78,.22), transparent 70%);
+  }
+  .car-row { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .car-row:last-child { border-bottom: 0; }
+  .car-row svg { width: 22px; height: 22px; flex: none; color: var(--accent); }
+  .car-row b { font-weight: 600; font-size: 14.5px; }
+  .car-row span { color: var(--muted); font-size: 13.5px; }
+  .car-note { position: relative; margin-top: 18px; font-size: 12px; color: var(--muted); }
+
+  /* ── Install ─────────────────────────────────────────────── */
+  .install { padding: 120px 0 140px; border-top: 1px solid var(--line); }
+  .install .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 80px; align-items: start; }
+  .install h2 { margin-top: 18px; }
+  .install-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+  .steps { list-style: none; margin: 0; padding: 0; }
+  .steps li { display: grid; grid-template-columns: 34px 1fr; gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 1px solid var(--line); }
+  .steps .num {
+    font-family: 'Instrument Serif', serif; font-style: italic; font-size: 18px; color: var(--accent);
+  }
+  .steps b { display: block; font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+  .steps span { color: var(--muted); font-size: 13.5px; }
+  .fineprint { margin-top: 18px; font-size: 12px; color: var(--muted); }
+
+  /* ── Footer ──────────────────────────────────────────────── */
+  footer { border-top: 1px solid var(--line); padding: 46px 0 60px; }
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; justify-content: space-between; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: var(--muted); }
+  .foot-links a { text-decoration: none; }
+  .foot-links a:hover { color: var(--paper); text-decoration: underline; text-underline-offset: 4px; }
+  .foot-note { font-size: 12px; color: var(--muted); max-width: 520px; }
+
+  /* ── Motion ──────────────────────────────────────────────── */
+  html.anim [data-reveal] { opacity: 0; transform: translateY(26px); }
+  html.anim .hero h1 .line > span { display: block; transform: translateY(110%); }
+  html.anim .hero .kicker, html.anim .hero .lead, html.anim .hero-cta, html.anim .hero-meta { opacity: 0; }
+  html.anim .phone { opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    html.anim [data-reveal], html.anim .hero .kicker, html.anim .hero .lead,
+    html.anim .hero-cta, html.anim .hero-meta, html.anim .phone { opacity: 1 !important; transform: none !important; }
+    html.anim .hero h1 .line > span { transform: none !important; }
+    .phone, .btn, .nav a::after { transition: none !important; }
+  }
+
+  /* ── Responsive ──────────────────────────────────────────── */
+  @media (max-width: 1080px) {
+    .hero .wrap { grid-template-columns: 1fr; }
+    .phones { height: 540px; margin-top: 40px; }
+    .split, .story-grid, .car-grid, .install .wrap { grid-template-columns: 1fr; gap: 48px; }
+    .split--flip .split-copy { order: 0; }
+    .story-visual { position: relative; top: 0; }
+    .panels { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    body { font-size: 16px; }
+    .nav { display: none; }
+    .topbar .wrap { gap: 12px; }
+    .hero { padding-top: 128px; }
+    .hero h1 { font-size: clamp(2.7rem, 11.5vw, 4rem); }
+    .kicker { font-size: 9.5px; letter-spacing: .16em; gap: 8px; }
+    .phones { height: 430px; }
+    .phone--a, .phone--c { display: none; }
+    .phone--b { width: 62%; max-width: 250px; }
+    .proof .wrap { grid-template-columns: 1fr; }
+    .proof-item { border-right: 0; border-bottom: 1px solid var(--line); padding: 22px 0; }
+    .proof-item:last-child { border-bottom: 0; }
+    .section { padding: 84px 0; }
+    .story { padding: 84px 0; }
+    .install { padding: 84px 0 100px; }
+    .wrap { width: calc(100% - 36px); }
+    .scroll-hint { display: none; }
+    .hero-cta .btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main"><span class="fr">Aller au contenu</span><span class="en">Skip to content</span></a>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar" id="topbar">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <img src="assets/icon.png" alt="" width="30" height="30">
+      <span>PKTube</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#youtube"><span class="fr">YouTube</span><span class="en">YouTube</span></a>
+      <a href="#videocaster"><span class="fr">PK Vidéocaster</span><span class="en">PK Vidéocaster</span></a>
+      <a href="#player"><span class="fr">Le lecteur</span><span class="en">The player</span></a>
+      <a href="#car"><span class="fr">En voiture</span><span class="en">In the car</span></a>
+      <a href="#install"><span class="fr">Installer</span><span class="en">Install</span></a>
+    </nav>
+    <div class="top-actions">
+      <div class="lang" role="group" aria-label="Langue / Language">
+        <button type="button" data-lang-btn="fr" aria-pressed="true">FR</button>
+        <button type="button" data-lang-btn="en" aria-pressed="false">EN</button>
+      </div>
+      <a class="btn btn--solid btn--small" href="https://github.com/mondary/Android_PKtube/releases/latest">
+        <span class="fr">APK</span><span class="en">APK</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap">
+      <div class="hero-copy">
+        <p class="kicker"><span class="fr">Android · YouTube · navigateur · lecteur</span><span class="en">Android · YouTube · browser · player</span></p>
+        <h1>
+          <span class="line"><span><span class="fr">Tout YouTube.</span><span class="en">All of YouTube.</span></span></span>
+          <span class="line"><span><em><span class="fr">Tous vos écrans.</span><span class="en">Every screen.</span></em></span></span>
+          <span class="line"><span><span class="fr">Un seul lecteur.</span><span class="en">One player.</span></span></span>
+        </h1>
+        <p class="lead">
+          <span class="fr">PKTube réunit YouTube sans publicité, PK Vidéocaster et un lecteur universel. Une seule vidéo continue dans un coin, d’une app à l’autre, jusqu’en voiture.</span>
+          <span class="en">PKTube brings together ad-free YouTube, PK Vidéocaster and a universal player. One video keeps playing in a corner, across apps, all the way to the car.</span>
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn--solid" href="https://github.com/mondary/Android_PKtube/releases/latest">
+            <span class="fr">Télécharger l’APK</span><span class="en">Download the APK</span>
+          </a>
+          <a class="btn btn--kofi" href="https://ko-fi.com/pouark" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 9h11a4 4 0 0 1 0 8h-1v1a3 3 0 0 1-3 3H8a4 4 0 0 1-4-4V9Z"/><path d="M15 11h1.5a2.5 2.5 0 0 1 0 5H15"/><path d="M9.6 13.3c-.7-.7-1.8-.6-2.2.2-.4.8 0 1.5.6 2.1l1.6 1.4 1.6-1.4c.6-.6 1-1.3.6-2.1-.4-.8-1.5-.9-2.2-.2Z" fill="currentColor" stroke="none"/></svg>
+            <span class="fr">Soutenir sur Ko-fi</span><span class="en">Support on Ko-fi</span>
+          </a>
+        </div>
+        <p class="hero-meta">
+          <span class="fr">Android 8+ · APK arm64 · mise à jour intégrée</span>
+          <span class="en">Android 8+ · arm64 APK · built-in updates</span>
+        </p>
+      </div>
+      <div class="phones" aria-hidden="true">
+        <div class="phone phone--a"><img src="assets/shots/01-youtube.webp" alt="" width="900" height="2000"></div>
+        <div class="phone phone--b"><img src="assets/shots/03-mini-player.webp" alt="" width="900" height="2000"></div>
+        <div class="phone phone--c"><img src="assets/shots/02-videocaster.webp" alt="" width="900" height="1417"></div>
+      </div>
+    </div>
+    <div class="scroll-hint" aria-hidden="true"><span class="fr">Défiler</span><span class="en">Scroll</span></div>
+  </section>
+
+  <section class="proof" aria-label="En bref">
+    <div class="wrap">
+      <div class="proof-item" data-reveal>
+        <h3><span class="proof-num">01</span><span class="fr">Zéro publicité</span><span class="en">Zero ads</span></h3>
+        <p><span class="fr">YouTube se lit sans publicité. Dans le navigateur, uBlock Origin et SponsorBlock font le reste.</span><span class="en">YouTube plays without ads. In the browser, uBlock Origin and SponsorBlock handle the rest.</span></p>
+      </div>
+      <div class="proof-item" data-reveal>
+        <h3><span class="proof-num">02</span><span class="fr">Hors connexion</span><span class="en">Offline</span></h3>
+        <p><span class="fr">Téléchargez des vidéos et gardez votre bibliothèque, votre historique et vos flux RSS sur le téléphone.</span><span class="en">Download videos and keep your library, history and RSS feeds on the phone.</span></p>
+      </div>
+      <div class="proof-item" data-reveal>
+        <h3><span class="proof-num">03</span><span class="fr">Un mini-lecteur</span><span class="en">One mini player</span></h3>
+        <p><span class="fr">La vidéo continue quand vous changez de service, et se contrôle depuis l’écran de la voiture.</span><span class="en">The video keeps going when you switch services, and the car screen controls it.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="youtube">
+    <div class="wrap split">
+      <div class="split-copy" data-reveal>
+        <p class="label"><span class="fr">01 — YouTube</span><span class="en">01 — YouTube</span></p>
+        <h2><span class="fr">YouTube, <em>sans les compromis.</em></span><span class="en">YouTube, <em>without the trade-offs.</em></span></h2>
+        <p class="lead">
+          <span class="fr">Le site que vous connaissez, avec la lecture en arrière-plan, les téléchargements et une bibliothèque qui reste sur votre téléphone.</span>
+          <span class="en">The site you know, with background playback, downloads and a library that stays on your phone.</span>
+        </p>
+        <ul class="feature-list">
+          <li><span class="n">01</span><div><strong><span class="fr">Lecture en arrière-plan</span><span class="en">Background playback</span></strong><br><span><span class="fr">Le son continue quand l’écran s’éteint ou que vous changez d’app.</span><span class="en">Sound keeps going when the screen turns off or you switch apps.</span></span></div></li>
+          <li><span class="n">02</span><div><strong><span class="fr">Publicités bloquées</span><span class="en">Ads blocked</span></strong><br><span><span class="fr">Le contenu est filtré à la source, sans coupure ni écran noir.</span><span class="en">Content is filtered at the source, with no interruption or black screen.</span></span></div></li>
+          <li><span class="n">03</span><div><strong><span class="fr">Bibliothèque et historique locaux</span><span class="en">Local library and history</span></strong><br><span><span class="fr">Sans connexion obligatoire : vos listes restent sur l’appareil.</span><span class="en">No account required: your lists stay on the device.</span></span></div></li>
+          <li><span class="n">04</span><div><strong><span class="fr">Téléchargements et flux RSS</span><span class="en">Downloads and RSS feeds</span></strong><br><span><span class="fr">Des vidéos hors connexion et les dernières publications de vos chaînes.</span><span class="en">Videos offline and the latest posts from your channels.</span></span></div></li>
+          <li><span class="n">05</span><div><strong><span class="fr">Chat, piste audio, Shorts</span><span class="en">Chat, audio track, Shorts</span></strong><br><span><span class="fr">Chat en direct, piste audio originale et masquage des Shorts.</span><span class="en">Live chat, original audio track and Shorts hidden.</span></span></div></li>
+        </ul>
+      </div>
+      <div>
+        <div class="shot"><img src="assets/shots/01-youtube.webp" width="900" height="2000" alt="Recherche YouTube dans PKTube, résultats Big Buck Bunny" data-alt-fr="Recherche YouTube dans PKTube, résultats Big Buck Bunny" data-alt-en="YouTube search in PKTube, Big Buck Bunny results"></div>
+        <p class="shot-caption"><span class="fr">L’interface YouTube d’origine, avec la recherche et le lecteur de l’app.</span><span class="en">The original YouTube interface, with the app’s search and player.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--paper" id="videocaster">
+    <div class="wrap split split--flip">
+      <div class="split-copy" data-reveal>
+        <p class="label"><span class="fr">02 — PK Vidéocaster</span><span class="en">02 — PK Vidéocaster</span></p>
+        <h2><span class="fr">Un navigateur <em>qui lit tout.</em></span><span class="en">A browser <em>that plays it all.</em></span></h2>
+        <p class="lead">
+          <span class="fr">Un vrai navigateur (Firefox/Gecko) avec uBlock Origin, vos sites favoris et vos onglets, pour les vidéos que YouTube ne propose pas.</span>
+          <span class="en">A real browser (Firefox/Gecko) with uBlock Origin, your favourite sites and tabs, for the videos YouTube does not host.</span>
+        </p>
+        <ul class="feature-list">
+          <li><span class="n">01</span><div><strong><span class="fr">Six services en pétales</span><span class="en">Six services in a fan</span></strong><br><span><span class="fr">YouTube, Music, X, Instagram, Facebook et PK Vidéocaster, d’un seul bouton déplaçable.</span><span class="en">YouTube, Music, X, Instagram, Facebook and PK Vidéocaster, from one draggable button.</span></span></div></li>
+          <li><span class="n">02</span><div><strong><span class="fr">Sites favoris et onglets</span><span class="en">Favourite sites and tabs</span></strong><br><span><span class="fr">Vos raccourcis, vos pages enregistrées et vos onglets conservés d’une session à l’autre.</span><span class="en">Your shortcuts, saved pages and tabs kept between sessions.</span></span></div></li>
+          <li><span class="n">03</span><div><strong><span class="fr">Bibliothèque importée</span><span class="en">Imported library</span></strong><br><span><span class="fr">Un lien JSON ou M3U, collé ou importé, sans l’inscrire dans l’application.</span><span class="en">A JSON or M3U link, pasted or imported, without adding it to the app.</span></span></div></li>
+          <li><span class="n">04</span><div><strong><span class="fr">Plein écran immersif</span><span class="en">Immersive fullscreen</span></strong><br><span><span class="fr">La vidéo occupe tout l’écran, sans bande blanche, avec les commandes PK repliables.</span><span class="en">The video fills the screen, no white strip, with collapsible PK controls.</span></span></div></li>
+          <li><span class="n">05</span><div><strong><span class="fr">uBlock et SponsorBlock</span><span class="en">uBlock and SponsorBlock</span></strong><br><span><span class="fr">Les publicités et les séquences sponsorisées passent à la trappe.</span><span class="en">Ads and sponsored segments are skipped.</span></span></div></li>
+        </ul>
+      </div>
+      <div>
+        <div class="shot"><img src="assets/shots/02-videocaster.webp" width="900" height="1417" alt="Accueil de PK Vidéocaster avec les sites favoris CinePulse, Coflix et FS3" data-alt-fr="Accueil de PK Vidéocaster avec les sites favoris CinePulse, Coflix et FS3" data-alt-en="PK Vidéocaster home with the CinePulse, Coflix and FS3 favourite sites"></div>
+        <p class="shot-caption"><span class="fr">Vos sites favoris, prêts à s’ouvrir, et le mini-lecteur dans le coin.</span><span class="en">Your favourite sites, ready to open, and the mini player in the corner.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="story" id="mini">
+    <div class="wrap story-grid">
+      <div class="story-copy" data-reveal>
+        <p class="label"><span class="fr">03 — Une seule vidéo</span><span class="en">03 — One video</span></p>
+        <h2><span class="fr">Elle vous suit, <em>sans jamais se doubler.</em></span><span class="en">It follows you, <em>never doubling up.</em></span></h2>
+        <p class="lead">
+          <span class="fr">Un seul mini-lecteur dans toute l’application. L’autre vidéo se met en pause et reprend sa place quand vous la retrouvez.</span>
+          <span class="en">One mini player across the whole app. The other video pauses and takes its place back when you return.</span>
+        </p>
+        <div class="story-steps">
+          <div class="story-step is-active" data-step="0">
+            <h3><span class="step-n">01</span><span class="fr">Sur YouTube</span><span class="en">On YouTube</span></h3>
+            <p><span class="fr">La vidéo occupe l’écran. Le mini-lecteur attend son tour, prêt à suivre.</span><span class="en">The video fills the screen. The mini player waits, ready to follow.</span></p>
+          </div>
+          <div class="story-step" data-step="1">
+            <h3><span class="step-n">02</span><span class="fr">Dans PK Vidéocaster</span><span class="en">In PK Vidéocaster</span></h3>
+            <p><span class="fr">Elle reste dans un coin pendant que vous naviguez sur X, Instagram ou Facebook.</span><span class="en">It stays in a corner while you browse X, Instagram or Facebook.</span></p>
+          </div>
+          <div class="story-step" data-step="2">
+            <h3><span class="step-n">03</span><span class="fr">En voiture</span><span class="en">In the car</span></h3>
+            <p><span class="fr">La même lecture, contrôlée depuis l’écran de la voiture : like, vitesse, retour à 1×.</span><span class="en">The same playback, controlled from the car screen: like, speed, back to 1×.</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="story-visual">
+        <div class="story-phone"><img src="assets/shots/03-mini-player.webp" width="900" height="2000" alt="Mini-lecteur d’une vidéo YouTube au-dessus de l’accueil de PK Vidéocaster" data-alt-fr="Mini-lecteur d’une vidéo YouTube au-dessus de l’accueil de PK Vidéocaster" data-alt-en="YouTube video mini player over the PK Vidéocaster home"></div>
+        <div class="story-badge"><span class="dot" aria-hidden="true"></span><span class="fr"><b>Un seul mini-lecteur</b> · l’autre vidéo se met en pause</span><span class="en"><b>One mini player</b> · the other video pauses</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="player">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="label"><span class="fr">04 — Le lecteur</span><span class="en">04 — The player</span></p>
+        <h2><span class="fr">Le lecteur qui <em>s’adapte au flux.</em></span><span class="en">The player that <em>fits the stream.</em></span></h2>
+        <p class="lead">
+          <span class="fr">Un flux direct s’ouvre dans le lecteur Android, avec les options d’un lecteur de bureau. Un flux protégé garde le lecteur du site, avec les commandes PK par-dessus.</span>
+          <span class="en">A direct stream opens in the Android player, with desktop-grade options. A protected stream keeps the site player, with PK controls on top.</span>
+        </p>
+      </div>
+      <div class="chips" aria-hidden="true">
+        <span class="chip on">1×</span>
+        <span class="chip">1,25×</span>
+        <span class="chip">1,5×</span>
+        <span class="chip">2×</span>
+        <span class="chip on">Auto</span>
+        <span class="chip accent">Éco</span>
+        <span class="chip">360p</span>
+        <span class="chip">720p</span>
+        <span class="chip on">Ajusté</span>
+        <span class="chip">Rempli</span>
+        <span class="chip">Étiré</span>
+      </div>
+      <div class="panels" data-reveal>
+        <div class="panel">
+          <h3><span class="fr">Sources HLS, DASH, MP4</span><span class="en">HLS, DASH, MP4 sources</span></h3>
+          <p><span class="fr">Changez de flux sans quitter le lecteur. Si une source échoue, le flux précédent reprend.</span><span class="en">Switch sources without leaving the player. If one fails, the previous stream resumes.</span></p>
+        </div>
+        <div class="panel">
+          <h3><span class="fr">Vitesse, qualité, cadrage</span><span class="en">Speed, quality, framing</span></h3>
+          <p><span class="fr">Tout en boutons, comme le lecteur YouTube. Éco prend le débit le plus bas du flux.</span><span class="en">Everything in buttons, like the YouTube player. Eco takes the stream’s lowest bitrate.</span></p>
+        </div>
+        <div class="panel">
+          <h3><span class="fr">Gestes lisibles</span><span class="en">Readable gestures</span></h3>
+          <p><span class="fr">Luminosité à gauche, volume à droite, avec une jauge au centre. Le choix est mémorisé.</span><span class="en">Brightness on the left, volume on the right, with a centre gauge. Your choice is remembered.</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--paper" id="car">
+    <div class="wrap car-grid">
+      <div>
+        <p class="label"><span class="fr">05 — En voiture</span><span class="en">05 — In the car</span></p>
+        <h2><span class="fr">La voiture <em>aussi.</em></span><span class="en">The car <em>too.</em></span></h2>
+        <p class="lead">
+          <span class="fr">PKTube se connecte à Android Auto : recherche, playlists et historique. Le like et la vitesse sont sur l’écran de la voiture, sans toucher au téléphone.</span>
+          <span class="en">PKTube connects to Android Auto: search, playlists and history. Like and speed are on the car screen, without touching the phone.</span>
+        </p>
+        <ul class="feature-list">
+          <li><span class="n">01</span><div><strong><span class="fr">Recherche et playlists</span><span class="en">Search and playlists</span></strong><br><span><span class="fr">Retrouvez votre historique, vos playlists et vos vidéos depuis l’écran de la voiture.</span><span class="en">Find your history, playlists and videos from the car screen.</span></span></div></li>
+          <li><span class="n">02</span><div><strong><span class="fr">Like et retour à 1×</span><span class="en">Like and back to 1×</span></strong><br><span><span class="fr">Aimez une vidéo et remettez la vitesse à 1 en un appui, même après un podcast en 1,5×.</span><span class="en">Like a video and reset speed to 1 in one tap, even after a 1.5× podcast.</span></span></div></li>
+          <li><span class="n">03</span><div><strong><span class="fr">Pause intelligente</span><span class="en">Smart pause</span></strong><br><span><span class="fr">Le son se met en pause pendant une annonce ou un appel, puis reprend.</span><span class="en">Sound pauses for a prompt or a call, then resumes.</span></span></div></li>
+        </ul>
+      </div>
+      <div class="car-art" aria-hidden="true">
+        <div class="car-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <div><b><span class="fr">Recherche YouTube</span><span class="en">YouTube search</span></b><br><span><span class="fr">Playlists · historique · lecture audio</span><span class="en">Playlists · history · audio playback</span></span></div>
+        </div>
+        <div class="car-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 11v-1a5 5 0 0 1 10 0v1"/><path d="M4 12h3v7H5a1 1 0 0 1-1-1v-6Zm16 0h-3v7h2a1 1 0 0 0 1-1v-6Z"/></svg>
+          <div><b><span class="fr">J’aime</span><span class="en">Like</span></b><br><span><span class="fr">Pouce plein quand la vidéo est aimée</span><span class="en">Filled thumb when the video is liked</span></span></div>
+        </div>
+        <div class="car-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5a7 7 0 1 0 7 7"/><path d="M12 2v4M19 5l-2 2"/></svg>
+          <div><b><span class="fr">Vitesse · 1×</span><span class="en">Speed · 1×</span></b><br><span><span class="fr">Le bouton 1× apparaît dès que la vitesse n’est pas normale</span><span class="en">The 1× button appears as soon as speed is not normal</span></span></div>
+        </div>
+        <p class="car-note"><span class="fr">Android Auto · commandes de la session média</span><span class="en">Android Auto · media session controls</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="settings">
+    <div class="wrap">
+      <div class="section-head" data-reveal>
+        <p class="label"><span class="fr">06 — À votre main</span><span class="en">06 — In your hands</span></p>
+        <h2><span class="fr">Vos réglages, <em>pas les nôtres.</em></span><span class="en">Your settings, <em>not ours.</em></span></h2>
+        <p class="lead">
+          <span class="fr">Le thème, le format d’image, la position du mini-lecteur, les boutons de la notification, le zoom, l’autoplay : tout se règle, et vos choix sont conservés.</span>
+          <span class="en">Theme, picture fit, mini player position, notification buttons, zoom, autoplay: everything is configurable, and your choices are kept.</span>
+        </p>
+      </div>
+      <div class="chips" aria-hidden="true">
+        <span class="chip">Ajusté</span>
+        <span class="chip">Rempli</span>
+        <span class="chip">Étiré</span>
+        <span class="chip">Mini-lecteur déplaçable</span>
+        <span class="chip">Boutons de la notification</span>
+        <span class="chip">Zoom</span>
+        <span class="chip">Autoplay</span>
+        <span class="chip">Thème</span>
+        <span class="chip">Formats de téléchargement</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <div class="wrap">
+      <div>
+        <p class="label"><span class="fr">Installer</span><span class="en">Install</span></p>
+        <h2><span class="fr">Prêt en <em>trois gestes.</em></span><span class="en">Ready in <em>three steps.</em></span></h2>
+        <p class="lead">
+          <span class="fr">L’APK est signé et mis à jour depuis l’application elle-même. Aucun compte n’est nécessaire pour commencer.</span>
+          <span class="en">The APK is signed and updated from the app itself. No account needed to start.</span>
+        </p>
+        <div class="install-actions" data-reveal>
+          <a class="btn btn--solid" href="https://github.com/mondary/Android_PKtube/releases/latest">
+            <span class="fr">Télécharger l’APK arm64</span><span class="en">Download the arm64 APK</span>
+          </a>
+          <a class="btn btn--kofi" href="https://ko-fi.com/pouark" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 9h11a4 4 0 0 1 0 8h-1v1a3 3 0 0 1-3 3H8a4 4 0 0 1-4-4V9Z"/><path d="M15 11h1.5a2.5 2.5 0 0 1 0 5H15"/><path d="M9.6 13.3c-.7-.7-1.8-.6-2.2.2-.4.8 0 1.5.6 2.1l1.6 1.4 1.6-1.4c.6-.6 1-1.3.6-2.1-.4-.8-1.5-.9-2.2-.2Z" fill="currentColor" stroke="none"/></svg>
+            <span class="fr">Soutenir sur Ko-fi</span><span class="en">Support on Ko-fi</span>
+          </a>
+        </div>
+        <p class="fineprint">
+          <span class="fr">Android 8 ou plus récent · APK arm64 · certificat stable pour les mises à jour.</span>
+          <span class="en">Android 8 or newer · arm64 APK · stable certificate for updates.</span>
+        </p>
+      </div>
+      <ol class="steps" data-reveal>
+        <li><span class="num">01</span><div><b><span class="fr">Télécharger l’APK</span><span class="en">Download the APK</span></b><span><span class="fr">Depuis la dernière release GitHub, sur le téléphone.</span><span class="en">From the latest GitHub release, on the phone.</span></span></div></li>
+        <li><span class="num">02</span><div><b><span class="fr">Ouvrir le fichier</span><span class="en">Open the file</span></b><span><span class="fr">Autoriser l’installation depuis cette source, puis installer.</span><span class="en">Allow installing from this source, then install.</span></span></div></li>
+        <li><span class="num">03</span><div><b><span class="fr">Mettre à jour</span><span class="en">Update</span></b><span><span class="fr">À propos → Vérifier la mise à jour, dans l’application.</span><span class="en">About → Check for updates, inside the app.</span></span></div></li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="26" height="26"><span>PKTube</span></a>
+      <p class="foot-note" style="margin:10px 0 0">
+        <span class="fr">Un fork Android de NouTube, pensé pour le streaming au quotidien.</span>
+        <span class="en">An Android fork of NouTube, built for everyday streaming.</span>
+      </p>
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/mondary/Android_PKtube" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://github.com/mondary/Android_PKtube/blob/pk/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+      <a href="https://github.com/nonbili/NouTube" target="_blank" rel="noopener noreferrer">NouTube</a>
+      <a href="https://ko-fi.com/pouark" target="_blank" rel="noopener noreferrer">Ko-fi</a>
+      <span>© <span id="year">2026</span> PKTube</span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/vendor/gsap.min.js" defer></script>
+<script src="assets/vendor/ScrollTrigger.min.js" defer></script>
+<script src="assets/app.js" defer></script>
+</body>
+</html>

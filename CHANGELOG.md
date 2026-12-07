@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.45]
+
+- Ajoute la page de présentation `store/` en français et en anglais : captures réelles de l’application, bannière, carte sociale, GIF et MP4 du parcours, avec un script de bundle FTP.
+- Remplace les captures NouTube des READMEs par des captures de PKTube.
+
 ## [2026.12.44]
 
 - En voiture, un bouton **J’aime** suit l’état de la vidéo (cœur plein quand elle est aimée) et permet de l’aimer sans toucher au téléphone.

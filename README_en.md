@@ -26,9 +26,11 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history. The sound pauses for a prompt or a call, then resumes. A video started from the car plays on the phone YouTube page while the app is still open, so its sound takes the same route. The **Like** and **1×** (back to normal speed) buttons are available on the car screen.
 - TV casting: on a video, open **⋮ → Cast with Web Video Caster** to hand its link to the Web Video Caster Android app.
 
-## NouTube screenshots
+## Screenshots
 
-<img src="metadata/en-US/images/phoneScreenshots/1.jpg" width="240" alt="Ad-free playback"> <img src="metadata/en-US/images/phoneScreenshots/2.jpg" width="240" alt="Background playback">
+<img src="store/screenshots/01-youtube.png" width="240" alt="Ad-free YouTube in PKTube"> <img src="store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster and its favourite sites"> <img src="store/screenshots/03-mini-player.png" width="240" alt="YouTube video mini player">
+
+The presentation page, banner and media kit live in [`store/`](store/index.html).
 
 ## Upstream project
 

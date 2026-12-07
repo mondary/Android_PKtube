@@ -26,9 +26,11 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Android Auto : recherche YouTube et lecture audio. Connectez votre compte YouTube dans PKTube pour accéder à **À regarder plus tard**, à vos playlists et à votre historique YouTube. Le son se met en pause pendant une annonce ou un appel, et reprend ensuite. Une vidéo lancée depuis la voiture joue sur la page YouTube du téléphone quand l’application est encore ouverte, pour que le son sorte par le même chemin. Les boutons **J’aime** et **1×** (retour à la vitesse normale) sont disponibles sur l’écran de la voiture.
 - Diffusion TV : ouvrez **⋮ → Diffuser avec Web Video Caster** sur une vidéo pour transmettre son lien à l’application Android Web Video Caster.
 
-## Captures de NouTube
+## Captures
 
-<img src="metadata/en-US/images/phoneScreenshots/1.jpg" width="240" alt="Lecture sans publicité"> <img src="metadata/en-US/images/phoneScreenshots/2.jpg" width="240" alt="Lecture en arrière-plan">
+<img src="store/screenshots/01-youtube.png" width="240" alt="YouTube sans publicité dans PKTube"> <img src="store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster et ses sites favoris"> <img src="store/screenshots/03-mini-player.png" width="240" alt="Mini-lecteur d’une vidéo YouTube">
+
+La page de présentation, la bannière et le kit média vivent dans [`store/`](store/index.html).
 
 ## Projet d’origine
 
