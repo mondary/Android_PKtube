@@ -99,6 +99,12 @@ function syncButtons() {
   if (fillButton) fillButton.classList.toggle('on', level === 100)
 }
 
+export const cadrageEnabled = enabled
+export const getCadrageLevel = () => level
+export function setCadrageLevel(value: number) {
+  choose(value)
+}
+
 function choose(value: number) {
   level = clamp(Math.round(value / 5) * 5, 0, 100)
   try {
@@ -179,7 +185,14 @@ function sync() {
     }
     return
   }
-  mount(root)
+  // One bar at the top when the fullscreen toolbar is on: it carries the
+  // framing slider itself, so this standalone bar must stay out of the way.
+  if ((window.NouTube?.getSettings?.() as any)?.fullscreenToolbarV9 === true) {
+    bar?.remove()
+    bar = null
+  } else {
+    mount(root)
+  }
   apply()
   if (timer === null) timer = setInterval(sync, 1000)
 }

@@ -17,6 +17,7 @@ import { NouText } from '../NouText'
 import { t } from 'i18next'
 import { isAndroid } from '@/lib/utils'
 import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
+import { setPlayerFullscreenAllowed } from '@/lib/split-view'
 import { StatusBar } from 'expo-status-bar'
 
 const EMPTY: PKWebState = {
@@ -231,7 +232,12 @@ function WebBrowserPage({ open }: { open: boolean }) {
   // navigation-bar stripes so a fullscreen video leaves no white strip.
   useEffect(() => {
     ui$.webImmersive.set(open)
-    return () => ui$.webImmersive.set(false)
+    // A video behind the browser must not take the screen on rotation.
+    setPlayerFullscreenAllowed(!open)
+    return () => {
+      ui$.webImmersive.set(false)
+      setPlayerFullscreenAllowed(true)
+    }
   }, [open])
 
   // A fullscreen page player gets the whole screen, system bars included.
@@ -548,19 +554,49 @@ function WebBrowserPage({ open }: { open: boolean }) {
             {tabs.map(tab => {
               const label = tab.state.title || (tab.url === 'about:blank' ? 'PK Vidéocaster' : tab.url)
               return <View key={tab.id} style={{ width: '50%', padding: 5 }}>
-                <View className={`overflow-hidden rounded-xl border ${tab.id === activeId ? 'border-indigo-500' : 'border-zinc-400'}`}>
-                  <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab.id === activeId }}
-                    accessibilityLabel={label} onPress={() => selectTab(tab)}>
-                    <View style={{ aspectRatio: 16 / 10 }} className="items-center justify-center bg-zinc-100 dark:bg-zinc-800">
-                      {previews[tab.id] ? <Image resizeMode="cover" style={StyleSheet.absoluteFill}
-                        source={{ uri: previews[tab.id] }} /> : <MaterialIcons name="web" color="#777" size={30} />}
-                      <View className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1">
-                        <NouText numberOfLines={1} className="text-[11px] text-white">{label}</NouText>
+                <View
+                  className={`overflow-hidden rounded-xl border ${tab.id === activeId ? 'border-indigo-500' : 'border-zinc-400'}`}
+                  style={{ aspectRatio: 16 / 10, width: '100%', backgroundColor: '#e4e4e7' }}
+                >
+                  <Pressable
+                    style={{ flex: 1 }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: tab.id === activeId }}
+                    accessibilityLabel={label}
+                    onPress={() => selectTab(tab)}
+                  >
+                    {previews[tab.id] ? (
+                      <Image resizeMode="cover" style={StyleSheet.absoluteFill} source={{ uri: previews[tab.id] }} />
+                    ) : (
+                      <View style={StyleSheet.absoluteFill} className="items-center justify-center bg-zinc-100 dark:bg-zinc-800">
+                        <MaterialIcons name="web" color="#777" size={30} />
                       </View>
+                    )}
+                    <View className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1">
+                      <NouText numberOfLines={1} className="text-[11px] text-white">{label}</NouText>
                     </View>
                   </Pressable>
-                  <MaterialButton style={{ position: 'absolute', top: 2, right: 2, backgroundColor: 'rgba(0,0,0,0.62)', borderRadius: 18 }}
-                    color="white" name="close" onPress={() => closeTab(tab.id)} accessibilityLabel={t('web.closeTab', { title: label })} />
+                  <Pressable
+                    onPress={() => closeTab(tab.id)}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('web.closeTab', { title: label })}
+                    style={{
+                      position: 'absolute',
+                      top: 4,
+                      right: 4,
+                      width: 30,
+                      height: 30,
+                      borderRadius: 15,
+                      backgroundColor: 'rgba(0,0,0,0.7)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      zIndex: 10,
+                      elevation: 6,
+                    }}
+                  >
+                    <MaterialIcons name="close" size={17} color="white" />
+                  </Pressable>
                 </View>
               </View>
             })}

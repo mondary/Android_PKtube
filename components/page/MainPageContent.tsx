@@ -55,6 +55,7 @@ import {
   openInPlayer,
   openInBrowse,
   reapplyPlayerMode,
+  setPlayerFullscreenAllowed,
   setBrowseWebview,
   setPlayerWebview,
   setSplitPageUrl,
@@ -1236,6 +1237,8 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
     setSplitPageUrl('player', e.nativeEvent.url)
     // The load started the page over, so the mini presentation is gone with it.
     reapplyPlayerMode()
+    // A new document starts with fullscreen allowed; the browser may cover it.
+    setPlayerFullscreenAllowed(!ui$.webOpen.get())
   }
 
   const togglePlayerPlaying = () => {

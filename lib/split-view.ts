@@ -194,6 +194,19 @@ export function closePlayer() {
   syncForegroundWebview()
 }
 
+/**
+ * The page's own fullscreen (YouTube enters it on rotation) is a native view
+ * above every React view: while PK Vidéocaster covers the player, a rotation
+ * used to bring the hidden video back on top of the browser.
+ */
+export function setPlayerFullscreenAllowed(allowed: boolean) {
+  try {
+    void playerWebview
+      ?.executeJavaScript?.(`window.NouTubeAllowFullscreen = ${allowed};`)
+      ?.catch?.(() => undefined)
+  } catch {}
+}
+
 export function pausePlayer() {
   try {
     void playerWebview?.executeJavaScript?.('window.NouTube?.pause?.()')?.catch?.(() => undefined)

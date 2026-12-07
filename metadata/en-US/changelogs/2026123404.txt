@@ -1,0 +1,1 @@
+Keeps PK Vidéocaster on screen when the phone rotates to landscape instead of bringing the last YouTube video back on top. The fullscreen YouTube bar now holds every PK control in one place: speeds, qualities and the framing slider. Tab previews fill their card without a white strip, and each tab has a visible close button.

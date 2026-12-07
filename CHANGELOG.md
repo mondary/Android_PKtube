@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.34]
+
+- Empêche la dernière vidéo YouTube de reprendre l’écran quand le téléphone passe en paysage alors que PK Vidéocaster est ouvert.
+- Regroupe tous les contrôles PK du plein écran YouTube dans une seule barre en haut : vitesses, qualités et curseur de cadrage (Cadrer ↔ Remplir).
+- Vignettes d’onglets : l’aperçu remplit toute la carte, sans bande blanche, et le bouton de fermeture est visible et fonctionnel.
+
 ## [2026.12.33]
 
 - Corrige les contrôles du lecteur YouTube : une erreur de script sur `ytInitialPlayerResponse` interrompait toute la suite, donc les gestes de luminosité et de volume, la barre de vitesse, le cadrage et le SponsorBlock ne s’installaient plus. Chaque fonctionnalité est maintenant isolée.

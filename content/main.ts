@@ -29,6 +29,23 @@ import { installFullscreenToolbarV9 } from './fullscreen-toolbar-v9'
 import { installCadrageV2 } from './cadrage-v2'
 import { installAdSkipFallback } from './ad-skip-fallback'
 
+// The app tells this page when its fullscreen is allowed: a video left loaded
+// behind PK Vidéocaster must not take the screen back when the phone rotates.
+function guardPlayerFullscreen() {
+  if (!window.isAndroid) return
+  const proto = Element.prototype as any
+  for (const name of ['requestFullscreen', 'webkitRequestFullscreen']) {
+    const original = proto[name]
+    if (typeof original !== 'function') continue
+    proto[name] = function (this: Element, ...args: unknown[]) {
+      if ((window as any).NouTubeAllowFullscreen === false) {
+        return Promise.reject(new DOMException('Fullscreen is disabled while PK Vidéocaster is open', 'NotAllowedError'))
+      }
+      return original.apply(this, args)
+    }
+  }
+}
+
 const guard = (label: string, run: () => void) => {
   try {
     run()
@@ -57,6 +74,7 @@ try {
     guard('media session', guardMediaSessionHandlers)
   }
 
+  guard('fullscreen guard', guardPlayerFullscreen)
   window.NouTube = initNouTube()
   guard('no-ad links', () => {
     if ((window as any).NouTubeNoAdRequests) installNoAdWatchLinks()

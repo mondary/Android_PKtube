@@ -1,3 +1,5 @@
+import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
+
 const ID = 'pk-toolbar-v9'
 const SETTINGS_EVENT = 'noutube:settings'
 const RATES = [1, 1.25, 1.5, 2]
@@ -124,6 +126,30 @@ function create() {
     qualities.appendChild(b)
   }
   el.append(speeds, sep, qualities)
+  if (cadrageEnabled()) {
+    const sep2 = document.createElement('span')
+    sep2.className = 'sep'
+    const framing = document.createElement('div')
+    framing.className = 'group cadrage'
+    const range = document.createElement('input')
+    range.type = 'range'
+    range.min = '0'
+    range.max = '100'
+    range.step = '5'
+    range.value = String(getCadrageLevel())
+    range.title = 'Cadrage : image entière ↔ écran rempli'
+    range.setAttribute('aria-label', 'Cadrage vidéo')
+    const value = document.createElement('span')
+    value.className = 'cadrage-value'
+    value.textContent = getCadrageLevel() + '%'
+    range.addEventListener('input', () => {
+      const next = Number(range.value)
+      setCadrageLevel(next)
+      value.textContent = Math.round(next) + '%'
+    })
+    framing.append(range, value)
+    el.append(sep2, framing)
+  }
   for (const type of [
     'pointerdown',
     'pointermove',
@@ -163,6 +189,11 @@ const styleText = `
     touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}
   #${ID} button.active{background:#f5f5f5!important;color:#161616!important}
   #${ID} button:disabled{opacity:.3!important}
+  #${ID} .cadrage{gap:6px!important}
+  #${ID} .cadrage input{width:110px!important;height:24px!important;margin:0!important;
+    padding:0!important;accent-color:white!important;touch-action:pan-x!important}
+  #${ID} .cadrage-value{font:600 11px Arial,sans-serif!important;color:#ddd!important;
+    min-width:34px!important;text-align:right!important;font-variant-numeric:tabular-nums!important}
   :fullscreen:has(#player-control-overlay.fadein) > #${ID},
   :-webkit-full-screen:has(#player-control-overlay.fadein) > #${ID},
   :fullscreen:has(.player-controls-content.fadein) > #${ID}{display:flex!important}
