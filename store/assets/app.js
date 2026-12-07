@@ -44,9 +44,10 @@
 
     // ── Motion (only when GSAP is here) ──────────────────────
     var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!window.gsap || reduced) { root.classList.remove('anim'); return; }
+    if (!window.gsap || reduced || document.hidden) { root.classList.remove('anim'); return; }
     var gsap = window.gsap;
     var ScrollTrigger = window.ScrollTrigger;
+    try {
     gsap.registerPlugin(ScrollTrigger);
     root.classList.add('anim');
 
@@ -95,4 +96,8 @@
         scrollTrigger: { trigger: element, start: 'top 85%' }
       });
     });
+    } catch (error) {
+      // A failed animation must never leave the page hidden.
+      root.classList.remove('anim');
+    }
   })();

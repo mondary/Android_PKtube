@@ -360,14 +360,21 @@
   @media (max-width: 1080px) {
     .hero .wrap { grid-template-columns: 1fr; }
     .phones { height: 540px; margin-top: 40px; }
+  }
+  @media (max-width: 900px) {
+    .phones { height: auto; display: flex; justify-content: center; margin-top: 40px; }
+    .phone { position: relative; top: auto; left: auto; right: auto; transform: none; width: 58%; max-width: 250px; }
+    .phone--a, .phone--c { display: none; }
     .split, .story-grid, .car-grid, .install .wrap { grid-template-columns: 1fr; gap: 48px; }
     .split--flip .split-copy { order: 0; }
     .story-visual { position: relative; top: 0; }
     .panels { grid-template-columns: 1fr; }
   }
+  @media (max-width: 900px) {
+    .nav { display: none; }
+  }
   @media (max-width: 760px) {
     body { font-size: 16px; }
-    .nav { display: none; }
     .topbar .wrap { gap: 12px; }
     .hero { padding-top: 128px; }
     .hero h1 { font-size: clamp(2.7rem, 11.5vw, 4rem); }
