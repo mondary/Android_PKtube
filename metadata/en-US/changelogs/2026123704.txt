@@ -1,0 +1,1 @@
+Adds CinePulse (cinepulse.live), Coflix (coflix.gold) and FS3 (fs3.site) shortcuts to the PK Vidéocaster home, once for existing installs.

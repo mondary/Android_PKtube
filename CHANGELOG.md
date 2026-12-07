@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.37]
+
+- Ajoute les raccourcis de streaming **CinePulse** (cinepulse.live), **Coflix** (coflix.gold) et **FS3** (fs3.site) sur l’accueil de PK Vidéocaster, une seule fois pour les installations existantes.
+
 ## [2026.12.36]
 
 - Autorise la lecture des flux servis en HTTP simple, comme VLC ou Web Video Caster : Media3 les refusait à cause du réglage Android, pas du flux lui-même.

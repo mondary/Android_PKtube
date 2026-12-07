@@ -14,9 +14,15 @@ import {
 
 export type FavoriteSite = { name: string; url: string }
 
-// Services live in the floating menu; the browser home belongs to the user's
-// own sites, so a fresh install starts with no shortcut at all.
-export const defaultFavoriteSites: FavoriteSite[] = []
+// The streaming sites the browser home starts with. Services themselves live
+// in the floating menu; these are shortcuts the user asked to keep.
+export const STREAM_SITES: FavoriteSite[] = [
+  { name: 'CinePulse', url: 'https://cinepulse.live/' },
+  { name: 'Coflix', url: 'https://coflix.gold/' },
+  { name: 'FS3', url: 'https://fs3.site/' },
+]
+
+export const defaultFavoriteSites: FavoriteSite[] = STREAM_SITES
 
 export interface SettingsSnapshot {
   language: SupportedI18nLanguage | null
@@ -50,6 +56,8 @@ export interface SettingsSnapshot {
   favoriteSites: FavoriteSite[]
   // 2026.12.30 drops the five service shortcuts the home used to preload.
   pkHomeSitesV1: boolean
+  // 2026.12.37 adds the streaming shortcuts once, without undoing a removal.
+  pkStreamSitesV1: boolean
   // Pages saved from the PK Vidéocaster address bar.
   webBookmarks: FavoriteSite[]
   // 2026.12.11 reduces the header to History and Watch Later once, turns
@@ -294,6 +302,24 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
       }
     })
   }
+  if (!(data as { pkStreamSitesV1?: boolean }).pkStreamSitesV1) {
+    const stores = data as unknown as Store
+    stores.pkStreamSitesV1 = true
+    const current = Array.isArray(data.favoriteSites) ? data.favoriteSites : []
+    const hosts = new Set(
+      current.flatMap((site) => {
+        try {
+          return [new URL(site.url).hostname.replace(/^www\./, '')]
+        } catch {
+          return []
+        }
+      }),
+    )
+    stores.favoriteSites = [
+      ...current,
+      ...STREAM_SITES.filter((site) => !hosts.has(new URL(site.url).hostname)),
+    ]
+  }
   const store = data as unknown as Store
   store.webFabPosition = {
     x: clampFraction(store.webFabPosition?.x, 1),
@@ -358,6 +384,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   cadrageV2: value?.pkOptionsV2 ? (typeof value.cadrageV2 === 'boolean' ? value.cadrageV2 : true) : true,
   pkOptionsV2: true,
   pkHomeSitesV1: true,
+  pkStreamSitesV1: true,
   hideMixPlaylist: Boolean(value?.hideMixPlaylist),
   keepHistory: typeof value?.keepHistory === 'boolean' ? value.keepHistory : true,
   replaceWatchNavigation: Boolean(value?.replaceWatchNavigation),
@@ -472,6 +499,7 @@ export const settings$ = observable<Store>({
   pkToolbarV1: true,
   pkMiniPlayerV1: true,
   pkHomeSitesV1: true,
+  pkStreamSitesV1: true,
   favoriteSites: defaultFavoriteSites,
   webBookmarks: [],
   webFabPosition: { x: 1, y: 1 },
