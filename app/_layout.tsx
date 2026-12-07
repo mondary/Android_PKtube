@@ -72,7 +72,7 @@ function RootLayoutContent() {
         paddingRight: pictureInPicture || immersive ? 0 : insets.right,
       }}
     >
-      <StatusBar style={pageIsDark ? 'light' : 'dark'} />
+      <StatusBar style={(immersive ? colorScheme === 'dark' : pageIsDark) ? 'light' : 'dark'} />
       {nIf(
         !pictureInPicture && !immersive,
         <View style={{ backgroundColor: pageBackground, height: insets.top, zIndex: 10 }} />,

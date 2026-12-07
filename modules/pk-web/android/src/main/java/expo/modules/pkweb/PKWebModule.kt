@@ -13,8 +13,18 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+class PKVideoSource : Record {
+  @Field var url: String = ""
+  @Field var label: String = ""
+  @Field var referer: String = ""
+  @Field var userAgent: String = ""
+  @Field var cookies: String = ""
+}
 
 class PKWebModule : Module() {
   private var immersiveWindow: Window? = null
@@ -29,14 +39,14 @@ class PKWebModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("PKWeb")
 
-    AsyncFunction("playVideo") Coroutine { url: String, referer: String, userAgent: String, cookies: String, resizeMode: String, canChooseStream: Boolean ->
+    AsyncFunction("playVideo") Coroutine { sources: List<PKVideoSource>, initialIndex: Int, resizeMode: String ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
       withContext(Dispatchers.Main) {
         suspendCancellableCoroutine<Map<String, Any>> { continuation ->
           try {
-            PKVideoPlayer.show(activity, url, referer, userAgent, cookies, resizeMode, canChooseStream) { started, mode, chooseStream ->
+            PKVideoPlayer.show(activity, sources, initialIndex, resizeMode) { started, mode ->
               if (continuation.isActive) continuation.resume(mapOf(
-                "started" to started, "resizeMode" to mode, "chooseStream" to chooseStream,
+                "started" to started, "resizeMode" to mode,
               ))
             }
           } catch (error: Exception) {

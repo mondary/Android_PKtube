@@ -41,6 +41,7 @@ type DetectedVideo = {
 type PlayerProgress = { current: number; duration: number; paused: boolean }
 const INITIAL_PROGRESS = { current: 0, duration: 0, paused: true }
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+const YOUTUBE_VIDEO = /^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i
 
 /** m:ss, or h:mm:ss for a long stream. */
 const clock = (seconds: number) => {
@@ -198,6 +199,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const bookmarks = useValue(settings$.webBookmarks)
   const insets = useSafeAreaInsets()
   const scheme = useColorScheme()
+  const chromeColor = scheme === 'dark' ? '#09090b' : '#fff'
   const nextId = useRef(2)
   const activeIdRef = useRef('1')
   const editingRef = useRef(false)
@@ -500,7 +502,7 @@ function WebBrowserPage({ open }: { open: boolean }) {
   const playStream = async (video: DetectedVideo) => {
     if (nativePlayerOpen.current) return
     setStreamsOpen(false)
-    if (/^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i.test(video.url)) {
+    if (YOUTUBE_VIDEO.test(video.url)) {
       closeWebBrowser()
       updateUrl(toYouTubeWatchUrl(video.url))
       return
@@ -510,16 +512,18 @@ function WebBrowserPage({ open }: { open: boolean }) {
     const handoff = sitePlayer || (players.length === 1 ? players[0].url : '')
     try {
       if (handoff) await control(handoff, 'handoff')
-      const result = await playWebStream(video.url, {
-        referer: video.referer || state.url,
-        userAgent: video.userAgent,
-        cookies: video.cookies,
-        canChooseStream: count > 1 || players.length > 0,
-      })
+      const sources = [...detectedVideos].reverse()
+        .filter(stream => !YOUTUBE_VIDEO.test(stream.url))
+        .map((stream, index) => ({
+          url: stream.url,
+          label: `${streamKind(stream.url)} ${index + 1}`,
+          referer: stream.referer || state.url,
+          userAgent: stream.userAgent || '',
+          cookies: stream.cookies || '',
+        }))
+      const result = await playWebStream(sources, sources.findIndex(stream => stream.url === video.url))
       if (activeIdRef.current !== activeId || !ui$.webOpen.peek()) return
-      if (result.chooseStream) {
-        setStreamsOpen(true)
-      } else if (!result.started) {
+      if (!result.started) {
         if (handoff) {
           showToast(t('web.playerFallback'))
           await control(handoff, 'return')
@@ -566,15 +570,17 @@ function WebBrowserPage({ open }: { open: boolean }) {
 
   return (
     <View
-      className="flex-1 bg-white dark:bg-zinc-950"
       style={{
-        backgroundColor: fullscreen ? '#000' : undefined,
+        flex: 1,
+        backgroundColor: fullscreen ? '#000' : chromeColor,
         paddingTop: fullscreen ? 0 : insets.top,
         paddingBottom: fullscreen ? 0 : insets.bottom,
+        paddingLeft: fullscreen ? 0 : insets.left,
+        paddingRight: fullscreen ? 0 : insets.right,
       }}
     >
       {!overlay && !chromeHidden && (
-        <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
+        <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800" style={{ backgroundColor: chromeColor }}>
           <MaterialButton
             name="arrow-back"
             onPress={() => {

@@ -31,7 +31,7 @@ const open = (url: string) => {
 
 /** A stream file goes straight to the Android player; a page opens in the browser. */
 const openEntry = (url: string) => {
-  if (isDirectMedia(url)) void playWebStream(url).catch(() => showToast(t('web.playerError')))
+  if (isDirectMedia(url)) void playWebStream([{ url }]).catch(() => showToast(t('web.playerError')))
   else open(url)
 }
 

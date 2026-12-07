@@ -476,6 +476,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   const headerHeight = useValue(ui$.headerHeight)
   const headerShown = useValue(ui$.headerShown)
   const pictureInPicture = useValue(ui$.pictureInPicture)
+  const webOpen = useValue(ui$.webOpen)
   const pullToRefreshEnabled = useValue(settings$.pullToRefreshEnabled)
   const defaultZoom = useValue(settings$.defaultZoom)
   const customUserAgent = useValue(settings$.userAgent)
@@ -1273,6 +1274,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   return (
     <>
       <View
+        style={webOpen ? { opacity: 0 } : undefined}
+        pointerEvents={webOpen ? 'none' : 'auto'}
+        importantForAccessibility={webOpen ? 'no-hide-descendants' : 'auto'}
         className={clsx(
           'flex-1 h-full overflow-hidden',
           isWeb && 'lg:flex-row',

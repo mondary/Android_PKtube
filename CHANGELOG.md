@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.40]
+
+- Masque les commandes YouTube derrière PK Vidéocaster et rend sa barre d’adresse opaque, sous la barre d’état Android.
+- Remplace les menus déroulants du lecteur Android par des boutons dans le lecteur. Le changement de flux garde la même fenêtre ouverte et un flux de remplacement en échec ne coupe plus la lecture précédente.
+- Ajoute le mode **Éco** pour choisir le débit le plus bas lorsqu’un flux propose plusieurs variantes.
+
 ## [2026.12.39]
 
 - Rend le plein écran du navigateur immersif pour supprimer la bande claire sous la vidéo et affiche automatiquement les commandes PK repliables.

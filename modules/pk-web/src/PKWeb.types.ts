@@ -21,10 +21,17 @@ export type PKWebViewRef = {
   setDesktopMode(enabled: boolean): Promise<void>
 }
 
+export type VideoSource = {
+  url: string
+  label?: string
+  referer?: string
+  cookies?: string
+  userAgent?: string
+}
+
 export type VideoPlayerResult = {
   started: boolean
   resizeMode: 'fit' | 'zoom' | 'fill'
-  chooseStream: boolean
 }
 
 export type InstalledExtension = {

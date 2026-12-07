@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import i18next from 'i18next'
-import PKWebModule from '@/modules/pk-web'
+import PKWebModule, { type VideoSource } from '@/modules/pk-web'
 import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { isAndroid } from './utils'
@@ -9,12 +9,9 @@ import { showToast } from './toast'
 export const WEB_HOME = 'https://www.google.com/'
 export const VIDEO_RESIZE_MODES = ['fit', 'zoom', 'fill'] as const
 
-export async function playWebStream(
-  url: string,
-  { referer = '', userAgent = '', cookies = '', canChooseStream = false } = {},
-) {
+export async function playWebStream(sources: VideoSource[], initialIndex = 0) {
   const result = await PKWebModule.playVideo(
-    url, referer, userAgent, cookies, settings$.playerResizeMode.peek(), canChooseStream,
+    sources, initialIndex, settings$.playerResizeMode.peek(),
   )
   if (VIDEO_RESIZE_MODES.includes(result.resizeMode)) settings$.playerResizeMode.set(result.resizeMode)
   return result

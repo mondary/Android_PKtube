@@ -1,0 +1,1 @@
+PK Vidéocaster now uses an opaque address bar below Android’s status bar and hides the YouTube controls underneath. The Android player shows in-player buttons for source, speed, quality and picture fit. Switch sources without leaving the player, and choose Data saver when a stream offers lower-bitrate variants.
