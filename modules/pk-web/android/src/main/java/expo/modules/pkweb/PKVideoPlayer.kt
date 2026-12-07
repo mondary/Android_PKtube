@@ -29,6 +29,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.media3.common.C
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.ParserException
@@ -87,7 +88,20 @@ internal object PKVideoPlayer {
     val french = Locale.getDefault().language == "fr"
     val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
     val trackSelector = DefaultTrackSelector(activity)
-    val player = ExoPlayer.Builder(activity).setTrackSelector(trackSelector).build()
+    val player = ExoPlayer.Builder(activity)
+      .setTrackSelector(trackSelector)
+      // Taking the audio focus is what a car expects: a navigation prompt or a
+      // call lowers or pauses the stream, and losing the headset or the car's
+      // Bluetooth stops it instead of playing on with no sound.
+      .setAudioAttributes(
+        AudioAttributes.Builder()
+          .setUsage(C.USAGE_MEDIA)
+          .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+          .build(),
+        true,
+      )
+      .setHandleAudioBecomingNoisy(true)
+      .build()
     var resizeName = if (initialResizeMode == "zoom" || initialResizeMode == "fill") initialResizeMode else "fit"
     val view = PlayerView(activity).apply {
       this.player = player

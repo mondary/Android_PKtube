@@ -138,6 +138,7 @@ export function showPlayer() {
   // The video takes the screen back from the browser, which steps aside.
   if (ui$.webOpen.get()) leaveWebBrowser()
   applyPlayerMode('full')
+  unmutePlayer()
 }
 
 /* Only one video is ever in the corner. While the browser's own video holds
@@ -154,6 +155,7 @@ export function parkPlayer() {
 export function unparkPlayer() {
   if (ui$.playerUrl.get() && ui$.playerMode.get() === 'hidden') {
     applyPlayerMode('mini')
+    unmutePlayer()
   }
 }
 
@@ -296,6 +298,7 @@ export function openInPlayer(url: string, { keepMode = false }: { keepMode?: boo
     applyPlayerMode('full')
   }
   loadIntoPlayer(url)
+  unmutePlayer()
 }
 
 /* The url each webview last landed on. Only the foreground one is the page the
@@ -345,17 +348,33 @@ export function handleSplitBack() {
 }
 
 /* Two live webviews, one media session: the player owns the audio, so the
- * browsing side is muted while a video is loaded. Shorts are the exception --
- * they are the browsing side's own playback, so they take the audio back and
- * pause the player instead. */
+ * browsing side is muted while the player is the one on screen. A player that
+ * is loaded but parked out of sight (see parkPlayer) is not playing: silencing
+ * the browsing page then would play a video with no sound. Shorts are the
+ * exception -- they are the browsing side's own playback, so they take the
+ * audio back and pause the player instead. */
 export function syncBrowseMute() {
   const hasPlayer = Boolean(ui$.playerUrl.get())
+  const playerShown = ui$.playerMode.get() !== 'hidden'
   const browsingShorts = isShortsUrl(ui$.browsePageUrl.get())
-  const muted = hasPlayer && !browsingShorts
+  const muted = hasPlayer && playerShown && !browsingShorts
   try {
     void browseWebview?.executeJavaScript?.(`window.NouTube?.setMuted?.(${muted})`)?.catch?.(() => undefined)
   } catch {}
   if (hasPlayer && browsingShorts) {
     pausePlayer()
   }
+}
+
+/* YouTube can mute itself: a pre-roll it cannot autoplay with sound, a session
+ * restored from a silent state. The video would keep advancing with no audio,
+ * which is exactly how a player lands "playing but silent". Clearing that mute
+ * whenever a video is opened, brought back, or reported as playing is safe --
+ * the app's own warmup muting is decided separately, above. */
+export function unmutePlayer() {
+  try {
+    void playerWebview
+      ?.executeJavaScript?.(`window.NouTube?.setMuted?.(false)`)
+      ?.catch?.(() => undefined)
+  } catch {}
 }

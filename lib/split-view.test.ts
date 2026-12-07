@@ -9,10 +9,12 @@ import {
   isWatchUrl,
   openInPlayer,
   openInBrowse,
+  parkPlayer,
   setBrowseWebview,
   setPlayerWebview,
   setSplitPageUrl,
   showPlayer,
+  unparkPlayer,
   warmPlayerWebview,
 } from './split-view'
 
@@ -417,5 +419,55 @@ describe('setSplitPageUrl', () => {
     setSplitPageUrl('browse', 'https://music.youtube.com/')
 
     expect(player.loaded).toEqual([])
+  })
+})
+
+describe('audio hand-off', () => {
+  beforeEach(() => {
+    settings$.miniPlayer.set(true)
+    setPlayerWebview(null)
+    setBrowseWebview(null)
+    closePlayer()
+  })
+
+  it('leaves the browsing page audible while the player is out of sight', () => {
+    const browse = fakePlayer()
+    setBrowseWebview(browse)
+    setPlayerWebview(fakePlayer())
+    openInPlayer('https://m.youtube.com/watch?v=abc123')
+    // What the corner player of the browser parks: a loaded video that does
+    // not play. Silencing the page that does play would advance without sound.
+    parkPlayer()
+
+    setSplitPageUrl('browse', 'https://m.youtube.com/')
+
+    expect(browse.scripts.at(-1)).toContain('setMuted?.(false)')
+  })
+
+  it('unmutes the video when it takes the screen back', () => {
+    const player = fakePlayer()
+    setBrowseWebview(fakePlayer())
+    setPlayerWebview(player)
+    openInPlayer('https://m.youtube.com/watch?v=abc123')
+    parkPlayer()
+    player.scripts.length = 0
+
+    showPlayer()
+
+    expect(player.scripts.some((script) => script.includes('setMuted?.(false)'))).toBe(true)
+  })
+
+  it('unmutes the video when the parked player comes back to the corner', () => {
+    const player = fakePlayer()
+    setBrowseWebview(fakePlayer())
+    setPlayerWebview(player)
+    openInPlayer('https://m.youtube.com/watch?v=abc123')
+    parkPlayer()
+    player.scripts.length = 0
+
+    unparkPlayer()
+
+    expect(ui$.playerMode.get()).toBe('mini')
+    expect(player.scripts.some((script) => script.includes('setMuted?.(false)'))).toBe(true)
   })
 })

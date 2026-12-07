@@ -74,6 +74,13 @@ internal class NouCarPlayback(
           if (!video || !video.currentSrc) return null;
           if (!$wantsPlayback || new URL(location.href).searchParams.get('v') !== '$videoId') video.pause();
           else if (video.paused && !video.ended && !$started) video.play().catch(() => {});
+          // Android Auto offers no mute button: a video YouTube itself muted
+          // (a pre-roll it could not start with sound, a restored silent
+          // session) would keep its position moving with nothing coming out.
+          if ($wantsPlayback) {
+            if (video.muted) video.muted = false;
+            if (video.volume < 1) video.volume = 1;
+          }
           return [!video.paused && !video.ended, Math.floor(video.currentTime),
             Number.isFinite(video.duration) ? Math.floor(video.duration) : 0];
         })()

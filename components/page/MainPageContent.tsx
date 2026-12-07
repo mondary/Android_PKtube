@@ -67,6 +67,7 @@ import {
   syncBrowseMute,
   syncForegroundWebview,
   unparkPlayer,
+  unmutePlayer,
   warmPlayerWebview,
 } from '@/lib/split-view'
 
@@ -830,6 +831,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
         case 'play-state':
           if (source === 'player') {
             setPlayerPlaying(Boolean(ui$.playerUrl.get() && data?.playing))
+            // A player that says it is playing has to be audible: the page can
+            // end up muted after a pre-roll or a restored silent session.
+            if (data?.playing) unmutePlayer()
           }
           break
         case 'playback-rate':

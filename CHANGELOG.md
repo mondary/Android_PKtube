@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.42]
+
+- Corrige le silence en voiture : le lecteur Android prend maintenant le focus audio, se met en pause pendant une annonce ou un appel et s’arrête si la voiture ou le casque se déconnecte, au lieu de laisser la vidéo avancer sans son.
+- Ne met plus la page YouTube en sourdine quand la vidéo chargée est garée hors écran (mini-lecteur du navigateur). Un retour à la lecture réactive le son, même si la page s’était mise en sourdine après une publicité ou une session restaurée.
+- Dans Android Auto, le lecteur réactive le son si YouTube l’a coupé.
+
 ## [2026.12.41]
 
 - Un seul mini-lecteur pour toute l’application : une vidéo YouTube continue dans un coin au-dessus de PK Vidéocaster, et une vidéo du navigateur y continue quand on revient sur YouTube. Les deux ne s’affichent jamais ensemble : l’autre vidéo se met en pause et reprend sa place quand la première est fermée.
