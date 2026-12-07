@@ -643,6 +643,15 @@ export const SettingsYouTubeContent = () => {
       .map((language) => ({ language, metaLabel: undefined })),
   ]
 
+  const resizeMenuItems = (['fit', 'zoom', 'fill'] as const).map((mode) => ({
+    label: t(`settings.playerResize.${mode}`),
+    handler: () => settings$.playerResizeMode.set(mode),
+    meta:
+      settings.playerResizeMode === mode ? (
+        <MaterialIcons name="check" size={18} color={isDark ? tw('blue-400') : tw('blue-700')} />
+      ) : undefined,
+  }))
+
   const clickbaitMenuItems = clickbaitOptions.map((option) => ({
     label: clickbaitLabel(option),
     handler: () => settings$.clickbaitThumbnail.set(option),
@@ -721,6 +730,29 @@ export const SettingsYouTubeContent = () => {
               value={settings.preferH264}
               onPress={() => settings$.preferH264.set(!settings.preferH264)}
             />
+            <View className="flex-row items-center gap-3 px-4 py-4">
+              <View className={iconWrapCls}>
+                <MaterialIcons name="aspect-ratio" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+              </View>
+              <View className="flex-1">
+                <NouText className="font-medium">{t('settings.playerResize.label')}</NouText>
+                <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                  {t('settings.playerResize.hint')}
+                </NouText>
+              </View>
+              <NouMenu
+                trigger={
+                  isWeb ? (
+                    <NouButton size="1" variant="outline" onPress={() => {}}>
+                      {t(`settings.playerResize.${settings.playerResizeMode}`)}
+                    </NouButton>
+                  ) : (
+                    'ellipsis'
+                  )
+                }
+                items={resizeMenuItems}
+              />
+            </View>
             {isAndroid ? (
               <>
                 {/* The mini player is the split watch view: /watch gets a

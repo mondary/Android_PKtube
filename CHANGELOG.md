@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.38]
+
+- Ajoute le choix du format d’image du lecteur Android : **Ajusté** (toute l’image), **Rempli** (recadrée plein écran) ou **Étiré**, depuis le lecteur et depuis les réglages. Le choix est conservé.
+- Remplace l’indicateur de luminosité et de volume par une carte centrée avec icône, pourcentage et jauge verticale.
+
 ## [2026.12.37]
 
 - Ajoute les raccourcis de streaming **CinePulse** (cinepulse.live), **Coflix** (coflix.gold) et **FS3** (fs3.site) sur l’accueil de PK Vidéocaster, une seule fois pour les installations existantes.

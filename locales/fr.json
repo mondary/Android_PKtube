@@ -399,7 +399,14 @@
     "forceLandscape": "Forcer l'orientation paysage",
     "forceLandscapeDescription": "Veillez à ce que l'application reste en mode paysage sur les téléphones, même lorsque la rotation automatique est désactivée. Android peut ne pas tenir compte de ce paramètre sur les tablettes et les appareils pliables dépliés.",
     "feedPosts": "Publications de la communauté dans le fil d'actualité",
-    "feedPostsDescription": "Pensez également à consulter l'onglet « Publications » de chaque chaîne enregistrée. L'actualisation des flux consomme davantage de données."
+    "feedPostsDescription": "Pensez également à consulter l'onglet « Publications » de chaque chaîne enregistrée. L'actualisation des flux consomme davantage de données.",
+    "playerResize": {
+      "label": "Format d’image",
+      "hint": "Ajusté montre toute l’image, Rempli la recadre pour occuper l’écran, Étiré la déforme pour tout remplir.",
+      "fit": "Ajusté",
+      "zoom": "Rempli",
+      "fill": "Étiré"
+    }
   },
   "sync": {
     "label": "Synchronisation",

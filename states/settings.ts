@@ -77,6 +77,8 @@ export interface SettingsSnapshot {
   clickbaitThumbnail: 'default' | 'hq1' | 'hq2' | 'hq3'
   playbackRate: number
   playbackQuality: string
+  // How the Android player fits the picture: whole frame, cropped, or stretched.
+  playerResizeMode: 'fit' | 'zoom' | 'fill'
   disableAutoplay: boolean
   restoreOnStart: boolean
   pullToRefreshEnabled: boolean
@@ -399,6 +401,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
     : 'default',
   playbackRate: typeof value?.playbackRate === 'number' ? value.playbackRate : 1,
   playbackQuality: typeof value?.playbackQuality === 'string' ? value.playbackQuality : 'auto',
+  playerResizeMode: value?.playerResizeMode === 'zoom' || value?.playerResizeMode === 'fill' ? value.playerResizeMode : 'fit',
   disableAutoplay: typeof value?.disableAutoplay === 'boolean' ? value.disableAutoplay : false,
   restoreOnStart: typeof value?.restoreOnStart === 'boolean' ? value.restoreOnStart : false,
   pullToRefreshEnabled: typeof value?.pullToRefreshEnabled === 'boolean' ? value.pullToRefreshEnabled : true,
@@ -516,6 +519,7 @@ export const settings$ = observable<Store>({
   clickbaitThumbnail: 'default',
   playbackRate: 1,
   playbackQuality: 'auto',
+  playerResizeMode: 'fit',
   disableAutoplay: false,
   restoreOnStart: false,
   pullToRefreshEnabled: true,

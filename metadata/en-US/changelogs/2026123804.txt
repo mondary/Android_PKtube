@@ -1,0 +1,1 @@
+The Android player gains a display mode: Fit (whole picture), Fill (cropped to cover the screen) or Stretch, available in the player and in the settings, and remembered. The brightness and volume gesture readout becomes a centred card with an icon, the percentage and a vertical gauge.

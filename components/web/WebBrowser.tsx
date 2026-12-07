@@ -652,11 +652,16 @@ function WebBrowserPage({ open }: { open: boolean }) {
                       video.referer || state.url,
                       video.userAgent || '',
                       video.cookies || '',
+                      settings$.playerResizeMode.peek(),
                     )
-                      .then((started) => {
+                      .then((result) => {
+                        // Remember the display mode picked inside the player.
+                        if (result?.resizeMode && result.resizeMode !== settings$.playerResizeMode.peek()) {
+                          settings$.playerResizeMode.set(result.resizeMode as 'fit' | 'zoom' | 'fill')
+                        }
                         // The stream needs the site's session (cookies, DRM, MSE):
                         // fall back to the player the page already has.
-                        if (started === false && players.length) {
+                        if (result?.started === false && players.length) {
                           showToast(t('web.playerFallback'))
                           void openPlayer(players[0].url)
                         }

@@ -506,7 +506,14 @@
     "preferencesComments": "Comments",
     "sidebar": "Sidebar",
     "preferencesYouTubeHint": "YouTube preferences",
-    "preferencesNouTubeHint": "NouTube preferences"
+    "preferencesNouTubeHint": "NouTube preferences",
+    "playerResize": {
+      "label": "Video display mode",
+      "hint": "Fit shows the whole picture, Fill crops it to cover the screen, Stretch distorts it to fill everything.",
+      "fit": "Fit",
+      "zoom": "Fill",
+      "fill": "Stretch"
+    }
   },
   "native": {
     "format_bestQuality": "Best quality",

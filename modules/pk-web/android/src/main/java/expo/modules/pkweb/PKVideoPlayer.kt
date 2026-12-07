@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
@@ -29,6 +31,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import java.util.Locale
 import kotlin.math.abs
@@ -47,6 +50,20 @@ private fun clock(ms: Long): String {
 internal object PKVideoPlayer {
   private const val SEEK_STEPS = 1000
   // The engine's own user agent is not a browser's: many sites answer it with a 403.
+  private val RESIZE_CYCLE = listOf("fit", "zoom", "fill")
+
+  private fun resizeFor(mode: String): Int = when (mode) {
+    "zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    "fill" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+  }
+
+  private fun resizeLabel(mode: String, french: Boolean): String = when (mode) {
+    "zoom" -> if (french) "Rempli" else "Fill"
+    "fill" -> if (french) "Étiré" else "Stretch"
+    else -> if (french) "Ajusté" else "Fit"
+  }
+
   private const val MOBILE_UA =
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
@@ -56,7 +73,8 @@ internal object PKVideoPlayer {
     referer: String,
     userAgent: String,
     cookies: String,
-    onClosed: (Boolean) -> Unit,
+    initialResizeMode: String,
+    onClosed: (Boolean, String) -> Unit,
   ) {
     require(url.startsWith("https://") || url.startsWith("http://"))
     var failed = false
@@ -79,28 +97,56 @@ internal object PKVideoPlayer {
       .setTrackSelector(trackSelector)
       .setMediaSourceFactory(DefaultMediaSourceFactory(activity).setDataSourceFactory(http))
       .build()
-    val view = PlayerView(activity).apply { this.player = player; setBackgroundColor(Color.BLACK) }
+    var resizeName = if (initialResizeMode == "zoom" || initialResizeMode == "fill") initialResizeMode else "fit"
+    val view = PlayerView(activity).apply {
+      this.player = player
+      setBackgroundColor(Color.BLACK)
+      this.resizeMode = resizeFor(resizeName)
+    }
     val root = FrameLayout(activity).apply { addView(view) }
 
-    // Readout for the brightness and volume gestures.
-    val gesture = TextView(activity).apply {
+    // Gesture readout: the icon, the value and a vertical level, as in the
+    // player the user asked to match.
+    val density = activity.resources.displayMetrics.density
+    fun Int.dp() = (this * density).roundToInt()
+    val hudIcon = TextView(activity).apply { setTextColor(Color.WHITE); textSize = 24f }
+    val hudValue = TextView(activity).apply {
       setTextColor(Color.WHITE)
-      setBackgroundColor(0xAA000000.toInt())
-      setPadding(24, 12, 24, 12)
-      textSize = 16f
+      textSize = 24f
+      typeface = Typeface.DEFAULT_BOLD
+      setPadding(18.dp(), 0, 18.dp(), 0)
+    }
+    val barWidth = 6.dp()
+    val barHeight = 110.dp()
+    val barFill = View(activity).apply { setBackgroundColor(Color.WHITE) }
+    val bar = FrameLayout(activity).apply {
+      addView(View(activity).apply { setBackgroundColor(0x59FFFFFF) }, FrameLayout.LayoutParams(barWidth, FrameLayout.LayoutParams.MATCH_PARENT))
+      addView(barFill, FrameLayout.LayoutParams(barWidth, 0, Gravity.BOTTOM))
+    }
+    val hud = LinearLayout(activity).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER
+      setPadding(26.dp(), 18.dp(), 26.dp(), 18.dp())
+      background = GradientDrawable().apply {
+        cornerRadius = 18 * density
+        setColor(0xCC000000.toInt())
+      }
       visibility = View.GONE
+      addView(hudIcon)
+      addView(hudValue)
+      addView(bar, LinearLayout.LayoutParams(barWidth, barHeight).apply { leftMargin = 20.dp() })
     }
-    val hideGesture = Runnable { gesture.visibility = View.GONE }
-    fun showGesture(label: String, percent: Int) {
-      gesture.text = "$label $percent %"
-      gesture.visibility = View.VISIBLE
-      gesture.removeCallbacks(hideGesture)
-      gesture.postDelayed(hideGesture, 1_200)
+    root.addView(hud, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    val hideHud = Runnable { hud.visibility = View.GONE }
+    fun showGesture(icon: String, percent: Int) {
+      hudIcon.text = icon
+      hudValue.text = percent.toString()
+      val level = percent.coerceIn(0, 100)
+      barFill.layoutParams = FrameLayout.LayoutParams(barWidth, (barHeight * level / 100f).toInt(), Gravity.BOTTOM)
+      hud.visibility = View.VISIBLE
+      hud.removeCallbacks(hideHud)
+      hud.postDelayed(hideHud, 1_200)
     }
-    root.addView(
-      gesture,
-      FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
-    )
 
     fun action(label: String) = Button(activity).apply {
       text = label
@@ -146,6 +192,7 @@ internal object PKVideoPlayer {
     val lock = action("🔓")
     val speed = action("1×")
     val quality = action("Auto")
+    val resize = action(resizeLabel(resizeName, french))
     val close = action("✕")
     var wantedHeight: Int? = null
     var seeking = false
@@ -172,6 +219,12 @@ internal object PKVideoPlayer {
         quality.text = "${height}p"
       }
       trackSelector.setParameters(parameters)
+    }
+
+    resize.setOnClickListener {
+      resizeName = RESIZE_CYCLE[(RESIZE_CYCLE.indexOf(resizeName) + 1) % RESIZE_CYCLE.size]
+      view.resizeMode = resizeFor(resizeName)
+      resize.text = resizeLabel(resizeName, french)
     }
 
     quality.setOnClickListener {
@@ -214,6 +267,7 @@ internal object PKVideoPlayer {
       // The hidden buttons keep their space so the lock stays under the same finger.
       speed.visibility = if (locked) View.INVISIBLE else View.VISIBLE
       quality.visibility = if (locked) View.INVISIBLE else View.VISIBLE
+      resize.visibility = if (locked) View.INVISIBLE else View.VISIBLE
       close.visibility = if (locked) View.INVISIBLE else View.VISIBLE
       seek.isEnabled = !locked
       seek.alpha = if (locked) 0.4f else 1f
@@ -226,6 +280,7 @@ internal object PKVideoPlayer {
       speed.text = if (rate == rate.toInt().toFloat()) "${rate.toInt()}×" else "$rate×"
     }
     close.setOnClickListener { dialog.dismiss() }
+    controls.addView(resize)
     controls.addView(quality)
     controls.addView(speed)
     controls.addView(lock)
@@ -255,7 +310,6 @@ internal object PKVideoPlayer {
     }
 
     // Left half: brightness. Right half: volume. A tap shows or hides the playback controls.
-    val brightnessLabel = if (french) "Luminosité" else "Brightness"
     var startY = 0f
     var startX = 0f
     var brightness = 0f
@@ -286,12 +340,12 @@ internal object PKVideoPlayer {
                 params.screenBrightness = value
                 window.attributes = params
               }
-              showGesture(brightnessLabel, (value * 100).roundToInt())
+              showGesture("☀", (value * 100).roundToInt())
             } else {
               val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
               val value = (volume + delta * max).roundToInt().coerceIn(0, max)
               audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
-              showGesture("Volume", if (max == 0) 0 else 100 * value / max)
+              showGesture(if (value == 0) "🔇" else "🔈", if (max == 0) 0 else 100 * value / max)
             }
           }
           true
@@ -339,7 +393,7 @@ internal object PKVideoPlayer {
       view.player = null
       player.release()
       // false means the stream never started: the caller can offer the site player.
-      onClosed(!failed)
+      onClosed(!failed, resizeName)
     }
     dialog.show()
     handler.post(follow)
