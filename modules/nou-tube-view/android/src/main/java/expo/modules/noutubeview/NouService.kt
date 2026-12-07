@@ -42,6 +42,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import org.json.JSONObject
 
 // The speed button is a custom action, so it cannot ride on a media button
 // intent the way play/pause and skip do; it gets its own service intent.
@@ -385,6 +386,7 @@ class NouService : MediaBrowserServiceCompat() {
 
   private fun playCar(item: NouCarItem) {
     phoneCommand("NouTube.pause()")
+    carSearch?.cancel()
     carItem = item
     carDuration = 0
     stateBuilder = null
@@ -392,6 +394,34 @@ class NouService : MediaBrowserServiceCompat() {
     mediaSession?.isActive = true
     publishCarMetadata(item, 0)
     setSessionState(PlaybackStateCompat.STATE_BUFFERING, 0)
+    val phone = if (::webView.isInitialized) webView else null
+    if (phone == null) {
+      playCarOnHiddenView(item)
+      return
+    }
+    // The phone's own page is attached to a window, so its sound is routed like
+    // any other YouTube playback, the car included. The hidden player stays as
+    // the fallback for when that page cannot take the video (app gone, a page
+    // that is not YouTube).
+    val url = "$CAR_YOUTUBE/watch?v=${item.id}"
+    try {
+      phone.evaluateJavascript(
+        "window.NouTube?.navigateWatch?.(${JSONObject.quote(url)}) ? 'ok' : 'no'",
+      ) { result ->
+        if (result?.contains("ok") == true) {
+          carPlayback?.close()
+          carPlayback = null
+          ensureForeground(force = true)
+        } else {
+          playCarOnHiddenView(item)
+        }
+      }
+    } catch (error: Exception) {
+      playCarOnHiddenView(item)
+    }
+  }
+
+  private fun playCarOnHiddenView(item: NouCarItem) {
     val player = try {
       carPlayback ?: NouCarPlayback(this,
         progress = { playing, position, duration ->

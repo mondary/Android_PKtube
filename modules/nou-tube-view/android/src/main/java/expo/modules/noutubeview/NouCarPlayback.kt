@@ -77,9 +77,20 @@ internal class NouCarPlayback(
           // Android Auto offers no mute button: a video YouTube itself muted
           // (a pre-roll it could not start with sound, a restored silent
           // session) would keep its position moving with nothing coming out.
+          // The player keeps a mute state of its own above the element, so it
+          // is the player that has to be told, not only the <video>.
           if ($wantsPlayback) {
             if (video.muted) video.muted = false;
             if (video.volume < 1) video.volume = 1;
+            const player = document.querySelector('#movie_player');
+            try {
+              if (player && typeof player.isMuted === 'function' && player.isMuted()) {
+                player.unMute?.();
+              }
+              if (player && typeof player.getVolume === 'function' && player.getVolume() < 100) {
+                player.setVolume?.(100);
+              }
+            } catch (error) { /* an older player without the volume API */ }
           }
           return [!video.paused && !video.ended, Math.floor(video.currentTime),
             Number.isFinite(video.duration) ? Math.floor(video.duration) : 0];

@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.43]
+
+- En voiture, une vidéo lancée depuis l’écran de la voiture joue désormais sur la page YouTube du téléphone quand l’application est encore ouverte : le son emprunte le même chemin que la lecture au téléphone, qui sort correctement, et la voiture continue de contrôler lecture, position et vitesse. Le lecteur caché reste le repli quand l’application n’est plus disponible.
+- Le lecteur voiture force le son du lecteur YouTube lui-même (et plus seulement de la balise vidéo) quand une publicité ou une session restaurée l’a coupé.
+
 ## [2026.12.42]
 
 - Corrige le silence en voiture : le lecteur Android prend maintenant le focus audio, se met en pause pendant une annonce ou un appel et s’arrête si la voiture ou le casque se déconnecte, au lieu de laisser la vidéo avancer sans son.
