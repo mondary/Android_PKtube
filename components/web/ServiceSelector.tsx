@@ -17,7 +17,7 @@ const REACH = 180
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
   { name: 'Music', icon: 'music-circle', color: '#ae173e', url: 'https://music.youtube.com/' },
-  { name: 'PK Vidéocaster', icon: 'cast', color: '#5345aa', url: '' },
+  { name: 'PK Vidéocaster', icon: 'popcorn', color: '#5345aa', url: '' },
   { name: 'X', id: 'x', icon: null, color: '#171717', url: 'https://x.com/' },
   { name: 'Instagram', id: 'instagram', icon: 'instagram', color: '#a32e69', url: 'https://www.instagram.com/' },
   { name: 'Facebook', id: 'facebook', icon: 'facebook', color: '#215da7', url: 'https://www.facebook.com/' },
@@ -146,7 +146,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
           accessibilityState={{ expanded }}
           onPress={() => setExpanded(!expanded)}
         >
-          <Icon name={expanded ? 'close' : 'apps'} size={24} color="white" />
+          <Icon name={expanded ? 'close' : 'television'} size={24} color="white" />
         </Pressable>
       </View>
     </View>

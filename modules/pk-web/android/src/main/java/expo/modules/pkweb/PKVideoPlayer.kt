@@ -423,7 +423,8 @@ internal object PKVideoPlayer {
         divider()
         caption(if (french) "Flux" else "Stream")
         for (index in sources.indices) {
-          chip((index + 1).toString(), index == currentIndex) { switchTo(index) }
+          val source = sources[index]
+          chip(source.label.ifBlank { (index + 1).toString() }, index == currentIndex) { switchTo(index) }
         }
       }
       scroller.post { scroller.scrollTo(scrolled, 0) }

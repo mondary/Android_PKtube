@@ -22,6 +22,7 @@ import { isAndroid } from '@/lib/utils'
 import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { isChromelessService } from '@/lib/web-service-mode'
 import { browserTabs, requestedTab } from '@/lib/web-tab-routing'
+import { preferStream, streamGroup, streamLabel, streamQuality } from '@/lib/web-streams'
 import { saveSitePreview } from '@/lib/web-site-previews'
 
 const EMPTY: PKWebState = {
@@ -42,6 +43,8 @@ type DetectedVideo = {
   referer?: string
   cookies?: string
   userAgent?: string
+  /** Server and quality shown instead of a bare number, e.g. "cdn.site · 1080p". */
+  label?: string
 }
 /** x, y, width, height of a box, in the page's own pixels. */
 type Rect = [number, number, number, number]
@@ -707,9 +710,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       if (handoff) await control(handoff, 'handoff')
       const sources = [...detectedVideos].reverse()
         .filter(stream => !YOUTUBE_VIDEO.test(stream.url))
-        .map((stream, index) => ({
+        .map(stream => ({
           url: stream.url,
-          label: `${streamKind(stream.url)} ${index + 1}`,
+          label: streamQuality(stream.url) || streamKind(stream.url),
           referer: stream.referer || state.url,
           userAgent: stream.userAgent || '',
           cookies: stream.cookies || '',
@@ -1032,7 +1035,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                       <NouText className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                         {streamKind(video.url)}
                       </NouText>
-                      <NouText numberOfLines={1} className="flex-1 font-semibold">{video.title}</NouText>
+                      <NouText numberOfLines={1} className="flex-1 font-semibold">{video.label || video.title}</NouText>
                     </View>
                     <NouText numberOfLines={1} className="text-xs text-zinc-500">{video.url}</NouText>
                   </Pressable>
@@ -1175,8 +1178,17 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                     current.map((entry) => {
                       if (entry.id !== tab.id) return entry
                       const existing = entry.detectedVideos ?? []
-                      if (existing.some((video) => video.url === found.url)) return entry
-                      return { ...entry, detectedVideos: [...existing, found].slice(-50) }
+                      const group = streamGroup(found.url)
+                      const index = existing.findIndex((video) => streamGroup(video.url) === group)
+                      if (index >= 0) {
+                        // One stream per server: the master or the higher quality replaces the variant.
+                        const kept = preferStream(existing[index], found)
+                        if (kept === existing[index]) return entry
+                        const next = existing.slice()
+                        next[index] = { ...kept, label: streamLabel(kept.url) }
+                        return { ...entry, detectedVideos: next }
+                      }
+                      return { ...entry, detectedVideos: [...existing, { ...found, label: streamLabel(found.url) }].slice(-50) }
                     }),
                   )
                 }

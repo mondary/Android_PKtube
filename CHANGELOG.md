@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.59]
+
+- Le menu flottant montre un popcorn pour PK Vidéocaster et une télévision à la place de la mosaïque.
+- Les flux détectés portent le nom du serveur et la qualité (ex. « cdn.site · 1080p ») au lieu de numéros, et un seul flux est gardé par dossier de serveur : la playlist principale ou la meilleure qualité remplace ses variantes.
+
 ## [2026.12.58]
 
 - L'icône extensions reste sur l'accueil Vidéocaster et disparaît sur les pages ; la croix qui quittait le navigateur est supprimée, le bouton flottant fait le changement de service.

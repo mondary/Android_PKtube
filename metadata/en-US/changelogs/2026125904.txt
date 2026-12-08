@@ -1,0 +1,1 @@
+Adds a popcorn icon for Vidéocaster and a TV icon for the floating button; detected streams are named by server and quality with one stream kept per server directory.
