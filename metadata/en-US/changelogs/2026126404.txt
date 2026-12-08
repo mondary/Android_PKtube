@@ -1,0 +1,1 @@
+Adds the requested streaming sites to the Vidéocaster home once, without recreating sites the user removed: Senpai Stream, Coflix (.mom), Purstream, Purstream Eat, Senpai Wiki, Zagziv and FStream.

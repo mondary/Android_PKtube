@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.64]
+
+- Nouveaux sites ajoutés à l'accueil Vidéocaster : Senpai Stream, Coflix (.mom), Purstream, Purstream Eat, Senpai Wiki, Zagziv et FStream. L'ajout se fait une seule fois et ne recrée pas les sites que tu as retirés.
+
 ## [2026.12.63]
 
 - Le bouton flottant ne garde que les services et Paramètres ; **Extensions** devient une entrée des réglages (section Outils) et rouvre le gestionnaire complet — activer, désactiver, ajouter — au lieu du store direct.

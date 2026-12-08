@@ -59,6 +59,33 @@ describe('settings', () => {
       .toEqual([saved])
   })
 
+  it('adds the streaming sites once, keeping the user own list and removals', () => {
+    const mine = { name: 'Mon site', url: 'https://mon.site/' }
+    const known = { name: 'Doublon', url: 'https://www.zagziv.com/stream' }
+    const migrated = normalizeSettings({
+      favoriteSites: [mine, known],
+      pkStreamSitesV1: true,
+    } as unknown as Partial<SettingsSnapshot>)
+    const urls = migrated!.favoriteSites.map((site) => site.url)
+    // The custom sites stay first, every asked site lands once, and a www
+    // variant of a known host is not duplicated.
+    expect(urls.filter((url) => url.includes('zagziv.com'))).toHaveLength(1)
+    expect(urls.some((url) => url === 'https://zagziv.com/')).toBe(false)
+    expect(urls.filter((url) => url.includes('purstream'))).toHaveLength(2)
+    for (const url of ['senpai-stream.center', 'coflix.mom', 'senpai-wiki.com', 'fstream.info']) {
+      expect(urls.some((item) => item.includes(url))).toBe(true)
+    }
+    expect(migrated!.favoriteSites[0]).toEqual(mine)
+    expect(migrated!.pkStreamSitesV2).toBe(true)
+    // With the flag stored, a removed site stays removed.
+    const kept = normalizeSettings({
+      favoriteSites: [mine],
+      pkStreamSitesV1: true,
+      pkStreamSitesV2: true,
+    } as unknown as Partial<SettingsSnapshot>)
+    expect(kept!.favoriteSites).toEqual([mine])
+  })
+
   it('defaults desktop sidebar autohide setting off in snapshots', () => {
     expect(getSettingsSnapshot({}).autoHideSidebar).toBe(false)
   })
