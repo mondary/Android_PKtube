@@ -34,12 +34,10 @@ import { SettingsScrollContext, useSettingsScrollView } from './settings-scroll'
 import { PkBadge } from './PkBadge'
 
 const repo = 'https://github.com/mondary/Android_PKtube'
+// PKTube keeps its own donation link only: the upstream Sponsors, Liberapay,
+// PayPal and Stripe belong to NouTube's author, not this project.
 const donateLinks = [
   { label: 'Ko-fi · PKTube', detail: 'ko-fi.com/pouark', url: 'https://ko-fi.com/pouark' },
-  { label: 'GitHub Sponsors', detail: 'github.com/sponsors/rnons', url: 'https://github.com/sponsors/rnons' },
-  { label: 'Liberapay', detail: 'liberapay.com/rnons', url: 'https://liberapay.com/rnons' },
-  { label: 'PayPal', detail: 'paypal.me/nonbili', url: 'https://paypal.me/nonbili' },
-  { label: 'Stripe', detail: 'donate.stripe.com', url: 'https://donate.stripe.com/cNiaEXbunbcS0oTa9P48000' },
 ]
 export const surfaceCls =
   'overflow-hidden rounded-[24px] bg-white dark:bg-zinc-900'

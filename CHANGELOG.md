@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.67]
+
+- La section « Soutenir » ne garde que le lien Ko-fi de PKTube ; les liens GitHub Sponsors, Liberapay, PayPal et Stripe de l'auteur amont sont retirés.
+
 ## [2026.12.66]
 
 - Nouvelle FAQ intégrée, propre à PKTube : mise à jour, extensions, bouton flottant, glisser de la barre de titre, bulle des médias, flux nommés, téléchargement, vignettes locales, historique et connexion Google — en français et en anglais. Elle remplace la FAQ de NouTube amont dans Réglages → À propos → FAQ.
