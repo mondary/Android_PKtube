@@ -82,12 +82,13 @@ export type StoreExtension = {
 
 export const webBrowserSupported = isAndroid
 
-export function openWebBrowser(url: string = '') {
+export function openWebBrowser(url: string = '', service: string = '') {
   if (!webBrowserSupported) return false
   ui$.webExtensionsOpen.set(false)
   // Asking for a page brings back a browser that had shrunk to its mini player.
   ui$.webMini.set(false)
   ui$.webUrl.set(url)
+  ui$.webService.set(service)
   ui$.webHomeOpen.set(!url)
   ui$.webOpen.set(true)
   ui$.webRequest.set(n => n + 1)

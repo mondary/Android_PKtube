@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.57]
+
+- L'historique reste à gauche d'À regarder plus tard dans la barre Android, y compris au passage vers YouTube Music.
+- Les réseaux ouverts depuis le bouton flottant sont séparés des onglets de Vidéocaster ; l'ouverture et la restauration ne doivent plus sélectionner un autre service.
+- Le retour de Vidéocaster reste dans son navigateur et revient à son accueil au début de l'historique. Les onglets restaurés ne chargent leur moteur qu'à la première ouverture.
+
 ## [2026.12.56]
 
 - Accueil Vidéocaster sombre, sans commandes de page inutiles ; les sites visités affichent une capture locale au lieu d'une illustration.

@@ -11,7 +11,8 @@ import { NouText } from '../NouText'
 
 const SIZE = 48
 const MARGIN = 14
-const REACH = 144
+// Six 48 px buttons need more than a 144 px radius to avoid overlapping.
+const REACH = 180
 
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
@@ -121,7 +122,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
                   leaveWebBrowser()
                   openServiceHome(service.url)
                 } else {
-                  openWebBrowser(service.url)
+                  openWebBrowser(service.url, 'id' in service ? service.url : '')
                 }
               }}
             >

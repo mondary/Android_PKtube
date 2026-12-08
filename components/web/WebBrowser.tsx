@@ -21,6 +21,7 @@ import { t } from 'i18next'
 import { isAndroid } from '@/lib/utils'
 import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { isChromelessService } from '@/lib/web-service-mode'
+import { browserTabs, requestedTab } from '@/lib/web-tab-routing'
 import { saveSitePreview } from '@/lib/web-site-previews'
 
 const EMPTY: PKWebState = {
@@ -250,6 +251,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
 }) {
   const request = useValue(ui$.webRequest)
   const target = useValue(ui$.webUrl)
+  const requestedService = useValue(ui$.webService)
   const extensionsOpen = useValue(ui$.webExtensionsOpen)
   const bookmarks = useValue(settings$.webBookmarks)
   const insets = useSafeAreaInsets()
@@ -265,7 +267,6 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const refs = useRef<Record<string, PKWebViewRef | null>>({})
   const tabsRef = useRef<BrowserTab[]>([])
-  const closeTabRef = useRef<(id: string) => void>(() => undefined)
   const [tabs, setTabs] = useState<BrowserTab[]>([
     { id: '1', url: 'about:blank', state: EMPTY },
   ])
@@ -341,7 +342,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     void readWebTabs().then((saved) => {
       if (!alive) return
       restored.current = true
-      const live = tabsRef.current.filter((tab) => tab.url !== 'about:blank')
+      const live = tabsRef.current
       // Fresh ids: the live tabs already own theirs.
       const brought = saved.tabs
         .filter((entry) => !live.some((tab) => tab.url === entry.url))
@@ -353,14 +354,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
         }))
       nextId.current = Math.max(nextId.current, ...live.map((tab) => (Number(tab.id) || 0) + 1))
       if (!brought.length) return
-      const kept = live.length > 0
-      const next = [...brought, ...(kept ? live : [])]
-      setTabs(next)
-      if (kept) return
-      const last = next.find((tab) => tab.url === saved.activeUrl) ?? next[next.length - 1]
-      ui$.webHomeOpen.set(false)
-      setActiveId(last.id)
-      setAddress(last.url)
+      setTabs((current) => [
+        ...brought.filter((entry) => !current.some((tab) => tab.url === entry.url)),
+        ...current,
+      ])
     })
     return () => { alive = false }
   }, [])
@@ -483,6 +480,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
 
   useEffect(() => {
     for (const tab of tabs) {
+      if (tab.id !== activeId) continue
       if (loadedIds.current.has(tab.id) || !refs.current[tab.id] || !tab.url || tab.url === 'about:blank') continue
       loadedIds.current.add(tab.id)
       retryNativeViewCall(
@@ -490,7 +488,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
         () => !refs.current[tab.id],
       )
     }
-  }, [tabs, tabIds])
+  }, [tabs, tabIds, activeId])
 
   useEffect(() => {
     if (!open) return
@@ -499,19 +497,28 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     // One tab per service: asking for one that is already open returns to it.
     const key = target || 'about:blank'
     const currentTabs = tabsRef.current
-    const existing = currentTabs.find(tab => (tab.service ?? tab.url) === key)
+    const existing = requestedTab(currentTabs, target, requestedService)
     if (existing) { selectTab(existing); return }
     const current = currentTabs.find(tab => tab.id === activeIdRef.current)
-    if (current && current.url !== 'about:blank') {
+    if (requestedService || (current && (current.url !== 'about:blank' || isChromelessService(current.service)))) {
       const id = String(nextId.current++)
-      setTabs(tabs => [...tabs, { id, url: key, service: key, state: EMPTY }])
+      setTabs(tabs => [...tabs, { id, url: key, service: requestedService || undefined, state: EMPTY }])
       setActiveId(id)
     } else {
-      setTabs(tabs => tabs.map(tab => tab.id === activeIdRef.current ? { ...tab, url: key, service: key } : tab))
+      setTabs(tabs => tabs.map(tab => tab.id === activeIdRef.current ? { ...tab, url: key, service: undefined } : tab))
     }
     ui$.webHomeOpen.set(key === 'about:blank')
     setAddress(key === 'about:blank' ? '' : key)
-  }, [request, open, target])
+  }, [request, open, target, requestedService])
+
+  const showBrowserHome = () => {
+    const existing = tabsRef.current.find((tab) => !isChromelessService(tab.service) && tab.url === 'about:blank')
+    if (existing) {
+      selectTab(existing)
+    } else {
+      addTab()
+    }
+  }
 
   // Back goes up the active tab's history; at its start it closes that tab.
   // From the mini player it closes the browser.
@@ -531,24 +538,18 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       }
       const current = stateRef.current
       if (home) {
-        // The start page has no history of its own: Back leaves the tab.
-        if (tabsRef.current.length > 1) closeTabRef.current(activeIdRef.current)
-        else leaveWebBrowser()
+        // Back on the start page never switches services.
         return true
       }
       if (current.canGoBack) {
         void refs.current[activeIdRef.current]?.goBack()
         return true
       }
-      if (tabsRef.current.length > 1) {
-        closeTabRef.current(activeIdRef.current)
-        return true
-      }
-      leaveWebBrowser()
+      if (!chromelessService) showBrowserHome()
       return true
     })
     return () => subscription.remove()
-  }, [open, home, sitePlayer, mini])
+  }, [open, home, sitePlayer, mini, chromelessService])
 
   const go = (value: string) => {
     const url = toWebAddress(value)
@@ -597,9 +598,21 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       return
     }
     const remaining = current.filter((tab) => tab.id !== id)
+    setPlayback((items) => Object.fromEntries(Object.entries(items).filter(([, item]) => item.tab !== id)))
+    if (!remaining.some((tab) => !isChromelessService(tab.service))) {
+      const replacement = { id: String(nextId.current++), url: 'about:blank', state: EMPTY }
+      setTabs([...remaining, replacement])
+      if (activeIdRef.current === id) {
+        setActiveId(replacement.id)
+        setAddress('')
+        ui$.webHomeOpen.set(true)
+        editingRef.current = false
+      }
+      return
+    }
     setTabs(remaining)
     if (activeIdRef.current === id) {
-      const next = remaining[Math.min(index, remaining.length - 1)]
+      const next = remaining.find((tab) => !isChromelessService(tab.service)) ?? remaining[Math.min(index, remaining.length - 1)]
       setActiveId(next.id)
       setAddress(next.state.url || next.url)
       editingRef.current = false
@@ -744,7 +757,6 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     homeRef.current = home
     tabsRef.current = tabs
     activeIdRef.current = activeId
-    closeTabRef.current = closeTab
   }, [state, fullscreen, tabs, activeId, closeTab, home])
 
   // ── The corner mini player ────────────────────────────────────────────────
@@ -870,7 +882,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             color={home ? '#f4f4f5' : undefined}
             onPress={() => {
               if (!home && state.canGoBack) void refs.current[activeId]?.goBack()
-              else leaveWebBrowser()
+              else if (!home) showBrowserHome()
             }}
             accessibilityLabel={t('web.back')}
           />
@@ -924,9 +936,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             onPress={() => ui$.webExtensionsOpen.set(true)}
             accessibilityLabel={t('web.extensions')}
           />
-          <Pressable onPress={showTabs} accessibilityRole="button" accessibilityLabel={t('web.openTabs', { count: tabs.length })}
+          <Pressable onPress={showTabs} accessibilityRole="button" accessibilityLabel={t('web.openTabs', { count: browserTabs(tabs).length })}
             className="h-11 w-11 items-center justify-center">
-            <NouText className={`min-w-6 rounded-md border border-zinc-500 text-center text-sm font-bold ${home ? 'text-white' : ''}`}>{tabs.length}</NouText>
+            <NouText className={`min-w-6 rounded-md border border-zinc-500 text-center text-sm font-bold ${home ? 'text-white' : ''}`}>{browserTabs(tabs).length}</NouText>
           </Pressable>
           <MaterialButton
             name="close"
@@ -941,12 +953,12 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
         <View className="flex-1 bg-white dark:bg-zinc-950" style={{ paddingTop: insets.top }}>
           <View className="flex-row items-center px-2">
             <MaterialButton name="arrow-back" accessibilityLabel={t('web.back')} onPress={() => setTabsOpen(false)} />
-            <NouText className="flex-1 text-lg font-bold">{t('web.openTabs', { count: tabs.length })}</NouText>
+            <NouText className="flex-1 text-lg font-bold">{t('web.openTabs', { count: browserTabs(tabs).length })}</NouText>
             <MaterialButton name="add" onPress={addTab} accessibilityLabel={t('web.newTab')} />
             <MaterialButton name="close" onPress={leaveWebBrowser} accessibilityLabel={t('web.close')} />
           </View>
           <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', padding: 6 }}>
-            {tabs.map(tab => {
+            {browserTabs(tabs).map(tab => {
               const label = tab.state.title || (tab.url === 'about:blank' ? 'PK Vidéocaster' : tab.url)
               return <View key={tab.id} style={{ width: '50%', padding: 5 }}>
                 <View
@@ -1063,7 +1075,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
               opacity: tab.id === activeId ? 1 : 0,
             }}
           >
-            <PKWebView
+            {(tab.id === activeId || loadedIds.current.has(tab.id)) && <PKWebView
               ref={(instance) => {
                 refs.current[tab.id] = instance
               }}
@@ -1177,7 +1189,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                   )
                 }
               }}
-            />
+            />}
             {!mini && tab.id === activeId && state.loading && state.progress < 100 ? (
               <View className="absolute left-0 right-0 top-0 h-0.5 bg-zinc-200 dark:bg-zinc-800">
                 <View className="h-full bg-red-600" style={{ width: `${Math.max(4, state.progress)}%` }} />

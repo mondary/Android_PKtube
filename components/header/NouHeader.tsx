@@ -320,9 +320,13 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   // Android shows the playback controls among the leading buttons; elsewhere they stay by the ⋮ menu.
   const isShown = (id: ToolbarButtonId) =>
     isPlaybackToolbarButton(id) ? playbackButtonShown[id] : Boolean(leadingButtons[id])
-  const leadingButtonIds = (isAndroid ? toolbarButtonOrder : defaultToolbarButtonOrder).filter(
+  const visibleLeadingButtonIds = (isAndroid ? toolbarButtonOrder : defaultToolbarButtonOrder).filter(
     (id) => isShown(id) && (isAndroid || !isPlaybackToolbarButton(id)),
   )
+  // Keep History at the same leading position when Watch Later disappears in Music.
+  const leadingButtonIds = isAndroid && visibleLeadingButtonIds.includes('history')
+    ? ['history' as const, ...visibleLeadingButtonIds.filter((id) => id !== 'history')]
+    : visibleLeadingButtonIds
   const trailingPlaybackButtonIds = isAndroid ? [] : playbackToolbarButtons.filter(isShown)
   const leadingToolbarItemCount = leadingButtonIds.length + Number(isWeb) * (2 + Number(showReloadButtonInHeader))
   const trailingToolbarItemCount =

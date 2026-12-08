@@ -1,0 +1,1 @@
+Keeps History in place, separates social-service tabs from Vidéocaster, keeps Back within the browser, and loads restored tabs only when opened.

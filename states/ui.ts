@@ -77,6 +77,7 @@ interface Store {
   // The browser paints the whole window (no inset stripes) while it is open.
   webImmersive: boolean
   webUrl: string
+  webService: string
   webRequest: number
   webExtensionsOpen: boolean
   webHomeOpen: boolean
@@ -143,6 +144,7 @@ export const ui$ = observable<Store>({
   webOverlay: false,
   webImmersive: false,
   webUrl: '',
+  webService: '',
   webRequest: 0,
   webExtensionsOpen: false,
   webHomeOpen: true,
