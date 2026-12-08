@@ -211,6 +211,10 @@ export const WebHome = () => {
   const gridHeight = Math.round(gridWidth * 1.44)
   const linkWidth = Math.floor((windowWidth - 32 - GAP) / 2)
   const linkHeight = Math.round(linkWidth * 0.68)
+  // The tiles read alphabetically, same-named sites by their address.
+  const sortedFavorites = [...favorites].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url),
+  )
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (event) => setKeyboard(event.endCoordinates.height))
@@ -410,7 +414,7 @@ export const WebHome = () => {
             <>
               <SectionTitle title={t('web.favorites')} count={favorites.length} />
               <View className="flex-row flex-wrap px-4" style={{ gap: GAP }}>
-                {favorites.map((site) => (
+                {sortedFavorites.map((site) => (
                   <ArtworkCard
                     key={`favorite-${site.url}`}
                     site={site}

@@ -20,14 +20,14 @@ export type FavoriteSite = { name: string; url: string }
 export const STREAM_SITES: FavoriteSite[] = [
   { name: 'CinePulse', url: 'https://cinepulse.live/' },
   { name: 'Coflix', url: 'https://coflix.gold/' },
-  { name: 'FS3', url: 'https://fs3.site/' },
-  { name: 'Senpai Stream', url: 'https://senpai-stream.center/' },
   { name: 'Coflix', url: 'https://coflix.mom/' },
+  { name: 'FStream', url: 'https://fstream.info/' },
+  { name: 'FS3', url: 'https://fs3.site/' },
   { name: 'Purstream', url: 'https://purstream.wiki/' },
   { name: 'Purstream Eat', url: 'https://purstream.eat/' },
+  { name: 'Senpai Stream', url: 'https://senpai-stream.center/' },
   { name: 'Senpai Wiki', url: 'https://senpai-wiki.com/' },
   { name: 'Zagziv', url: 'https://zagziv.com/' },
-  { name: 'FStream', url: 'https://fstream.info/' },
 ]
 
 export const defaultFavoriteSites: FavoriteSite[] = STREAM_SITES

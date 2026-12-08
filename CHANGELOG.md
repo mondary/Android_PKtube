@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.68]
+
+- Les favoris de l'accueil Vidéocaster s'affichent par ordre alphabétique (même nom : par adresse), les sites demandés sont rangés dans la liste de référence.
+- La liste des onglets gagne un bouton « Fermer tous les onglets » avec confirmation ; un onglet d'accueil vierge reste après la fermeture.
+
 ## [2026.12.67]
 
 - La section « Soutenir » ne garde que le lien Ko-fi de PKTube ; les liens GitHub Sponsors, Liberapay, PayPal et Stripe de l'auteur amont sont retirés.

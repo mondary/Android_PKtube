@@ -1,0 +1,1 @@
+The Vidéocaster home now lists favourite tiles alphabetically (same name: by address), the requested streaming sites are ordered in the reference list, and the tab list gains a confirmed "Close all tabs" button that keeps one blank home tab.

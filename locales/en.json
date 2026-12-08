@@ -624,6 +624,8 @@
     "bookmarkRemoved": "Page removed from saved pages",
     "newTab": "New tab",
     "closeTab": "Close tab {{title}}",
+    "closeAllTabs": "Close all tabs",
+    "closeAllTabsConfirm": "Close all open PK Vidéocaster tabs? A blank home tab will remain.",
     "videoDetected": "Video detected",
     "streamsCount_one": "{{count}} stream detected",
     "streamsCount_other": "{{count}} streams detected",

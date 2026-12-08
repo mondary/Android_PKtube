@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme } from 'react-native'
+import { Alert, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme } from 'react-native'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
@@ -723,6 +723,21 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
 
   const isBookmarked = Boolean(state.url && bookmarks.some((bookmark) => bookmark.url === state.url))
 
+  // One confirmation, then every browser tab closes; a fresh home tab remains.
+  const closeAllTabs = () => {
+    Alert.alert(t('web.closeAllTabs'), t('web.closeAllTabsConfirm'), [
+      { text: t('buttons.cancel'), style: 'cancel' },
+      {
+        text: t('web.closeAllTabs'),
+        style: 'destructive',
+        onPress: () => {
+          for (const tab of browserTabs(tabsRef.current)) closeTab(tab.id)
+          setTabsOpen(false)
+        },
+      },
+    ])
+  }
+
   const showTabs = async () => {
     setTabsOpen(true)
     const id = activeId
@@ -1032,6 +1047,14 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             <MaterialButton name="arrow-back" accessibilityLabel={t('web.back')} onPress={() => setTabsOpen(false)} />
             <NouText className="flex-1 text-lg font-bold">{t('web.openTabs', { count: browserTabs(tabs).length })}</NouText>
             <MaterialButton name="add" onPress={addTab} accessibilityLabel={t('web.newTab')} />
+            {browserTabs(tabs).length > 1 && (
+              <MaterialButton
+                name="delete-sweep"
+                color={scheme === 'dark' ? '#f87171' : '#dc2626'}
+                onPress={closeAllTabs}
+                accessibilityLabel={t('web.closeAllTabs')}
+              />
+            )}
           </View>
           <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', padding: 6 }}>
             {browserTabs(tabs).map(tab => {
