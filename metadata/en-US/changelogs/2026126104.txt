@@ -1,1 +1,1 @@
-The update check now scans the ten most recent GitHub releases and picks the newest, instead of relying on the "latest" flag that two overlapping builds can leave on an older version.
+The update check now scans the ten most recent GitHub releases and picks the newest, instead of relying on the "latest" flag that two overlapping builds can leave on an older version. The Vidéocaster home title bar also swipes left or right to reach another service.

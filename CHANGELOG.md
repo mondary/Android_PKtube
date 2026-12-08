@@ -3,6 +3,7 @@
 ## [2026.12.61]
 
 - La recherche de mise à jour examine les dix dernières versions GitHub et retient la plus récente, au lieu du seul badge « latest » que deux builds finis dans le désordre laissaient sur une version ancienne.
+- La barre de titre de l'accueil Vidéocaster se glisse vers la gauche ou la droite pour rejoindre un autre service (YouTube, Music, réseaux activés), sans passer par le bouton flottant.
 
 ## [2026.12.60]
 

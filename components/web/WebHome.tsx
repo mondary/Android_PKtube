@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -7,6 +7,7 @@ import {
   Image,
   Keyboard,
   Modal,
+  PanResponder,
   Pressable,
   ScrollView,
   TextInput,
@@ -18,7 +19,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { updateUrl } from '@/states/ui'
 import { settings$, type FavoriteSite } from '@/states/settings'
-import { closeWebBrowser, isYouTubeSite, openWebBrowser, playWebStream } from '@/lib/web'
+import { closeWebBrowser, isYouTubeSite, leaveWebBrowser, openWebBrowser, playWebStream } from '@/lib/web'
+import { openServiceHome } from '@/lib/service-home'
 import { isDirectMedia, loadWebLibrary } from '@/lib/web-library'
 import { showToast } from '@/lib/toast'
 import { NouText } from '../NouText'
@@ -194,6 +196,7 @@ export const WebHome = () => {
   const bookmarks = useValue(settings$.webBookmarks)
   const library = useValue(settings$.webLibrary)
   const librarySource = useValue(settings$.webLibrarySource)
+  const socials = useValue(settings$.webServices)
   const [sheet, setSheet] = useState<Sheet>('closed')
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
@@ -318,9 +321,48 @@ export const WebHome = () => {
     setSheet('site')
   }
 
+  // Swiping the title bar is a second way to switch services besides the
+  // floating button. The page never sees the gesture, so a Facebook-style
+  // swipe cannot create a story: this bar belongs to the app alone.
+  const swipeTargets = useRef<{ left: () => void; right: () => void }>({ left: () => {}, right: () => {} })
+  useEffect(() => {
+    const cycle = ['YouTube', 'Music', 'home', ...socials]
+    const index = cycle.indexOf('home')
+    const goto = (service: string) => {
+      if (service === 'YouTube') {
+        leaveWebBrowser()
+        openServiceHome('https://m.youtube.com/')
+      } else if (service === 'Music') {
+        leaveWebBrowser()
+        openServiceHome('https://music.youtube.com/')
+      } else if (service === 'x') {
+        openWebBrowser('https://x.com/', 'https://x.com/')
+      } else if (service === 'instagram') {
+        openWebBrowser('https://www.instagram.com/', 'https://www.instagram.com/')
+      } else if (service === 'facebook') {
+        openWebBrowser('https://www.facebook.com/', 'https://www.facebook.com/')
+      }
+    }
+    swipeTargets.current = {
+      left: () => goto(cycle[(index + 1) % cycle.length]),
+      right: () => goto(cycle[(index - 1 + cycle.length) % cycle.length]),
+    }
+  }, [socials])
+  const titleSwipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_event, gesture) =>
+        Math.abs(gesture.dx) > 24 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+      onPanResponderRelease: (_event, gesture) => {
+        const targets = swipeTargets.current
+        if (gesture.dx < 0) targets.left()
+        else targets.right()
+      },
+    }),
+  ).current
+
   return (
     <View className="flex-1 bg-[#08080a]">
-      <View className="flex-row items-center gap-3 px-4 pb-2 pt-3">
+      <View className="flex-row items-center gap-3 px-4 pb-2 pt-3" {...titleSwipe.panHandlers}>
         <View className="h-9 w-9 items-center justify-center rounded-xl bg-white">
           <MaterialIcons name="play-arrow" size={22} color={isDark ? '#09090b' : '#ffffff'} />
         </View>
