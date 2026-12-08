@@ -1,0 +1,1 @@
+Browser videos (X, Instagram, Facebook, any site) now post a real media notification with working pause/resume, stop, the page title, and a tap that returns to the app. It clears itself when playback stops instead of staying stuck in the shade.

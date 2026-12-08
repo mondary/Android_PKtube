@@ -10,6 +10,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -48,6 +53,7 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebResponse
 
 private typealias PromptResponse = GeckoSession.PromptDelegate.PromptResponse
@@ -58,7 +64,7 @@ private val STREAM_URL = Regex("\\.(m3u8|mpd|mp4|m4v|webm|mov|mkv|flv|avi|m4a|mp
  * A web page on the Firefox engine. Unlike the YouTube WebView, this one runs real
  * extensions (ad blockers included) and is used for every other site.
  */
-class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
+class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, appContext), GeckoSession.MediaSessionDelegate {
   private val onNavigate by EventDispatcher()
   private val onMessage by EventDispatcher()
 
@@ -79,6 +85,156 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
   }
   private var popup: Dialog? = null
+
+  companion object {
+    private const val MEDIA_CHANNEL_ID = "browser-media"
+    private const val MEDIA_NOTIFICATION_ID = 424243
+    private const val MEDIA_NOTIFICATION_TAG = "pkweb-media"
+  }
+
+  // The shade's media notification for the page's own player (X, Instagram,
+  // Facebook...): working pause/resume and stop, and tapping it comes back to
+  // the app where the sound comes from.
+  private val mediaAction = "${context.packageName}.PKWEB_MEDIA_ACTION"
+  private var mediaTitle = ""
+  private var mediaPlaying = false
+
+  private val mediaReceiver = object : BroadcastReceiver() {
+    override fun onReceive(receiverContext: Context?, intent: Intent?) {
+      when (intent?.getStringExtra("action")) {
+        "play" -> {
+          mediaStopped = false
+          mediaPlaying = true
+          media?.play()
+          showMediaNotification()
+        }
+        "pause" -> {
+          mediaPlaying = false
+          media?.pause()
+          showMediaNotification(paused = true)
+        }
+        "stop" -> {
+          mediaPlaying = false
+          mediaStopped = true
+          media?.stop()
+          cancelMediaNotification()
+        }
+      }
+    }
+  }
+
+  init {
+    ContextCompat.registerReceiver(
+      context.applicationContext,
+      mediaReceiver,
+      IntentFilter(mediaAction),
+      ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
+  }
+
+  private fun showMediaNotification(paused: Boolean = false) {
+    try {
+      val appContext = context.applicationContext
+      val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(MEDIA_CHANNEL_ID) == null) {
+        manager.createNotificationChannel(
+          NotificationChannel(MEDIA_CHANNEL_ID, "PK Vidéocaster", NotificationManager.IMPORTANCE_LOW),
+        )
+      }
+      val openIntent = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)
+        ?.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      val openPending = PendingIntent.getActivity(
+        appContext,
+        MEDIA_NOTIFICATION_ID,
+        openIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+      val toggleIntent = Intent(mediaAction).setPackage(appContext.packageName).putExtra("action", if (paused) "play" else "pause")
+      val togglePending = PendingIntent.getBroadcast(
+        appContext,
+        1,
+        toggleIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+      val stopIntent = Intent(mediaAction).setPackage(appContext.packageName).putExtra("action", "stop")
+      val stopPending = PendingIntent.getBroadcast(
+        appContext,
+        2,
+        stopIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+      val notification = androidx.core.app.NotificationCompat.Builder(appContext, MEDIA_CHANNEL_ID)
+        .setSmallIcon(android.R.drawable.ic_media_play)
+        .setContentTitle(mediaTitle.ifBlank { title.ifBlank { "PK Vidéocaster" } })
+        .setContentText(if (paused) "En pause" else "Lecture en cours")
+        .setContentIntent(openPending)
+        .setOngoing(!paused)
+        .addAction(android.R.drawable.ic_media_pause, if (paused) "Lecture" else "Pause", togglePending)
+        .addAction(android.R.drawable.ic_delete, "Stop", stopPending)
+        .build()
+      manager.notify(MEDIA_NOTIFICATION_TAG, MEDIA_NOTIFICATION_ID, notification)
+    } catch (e: Exception) {
+      Log.w(PKWEB_TAG, "media notification failed: ${e.message}")
+    }
+  }
+
+  private fun cancelMediaNotification() {
+    try {
+      val manager = context.applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      manager.cancel(MEDIA_NOTIFICATION_TAG, MEDIA_NOTIFICATION_ID)
+    } catch (_: Exception) {
+    }
+  }
+
+  // The page's own media session: its events drive the notification above, and
+  // the notification's actions drive it back through the same object.
+  private var media: MediaSession? = null
+  private var mediaStopped = false
+
+  override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
+    media = mediaSession
+    mediaStopped = false
+    mediaPlaying = true
+    showMediaNotification()
+  }
+
+  override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
+    mediaPlaying = false
+    showMediaNotification(paused = true)
+  }
+
+  override fun onStop(session: GeckoSession, mediaSession: MediaSession) {
+    mediaPlaying = false
+    cancelMediaNotification()
+  }
+
+  override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
+    media = mediaSession
+  }
+
+  override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+    media = null
+    cancelMediaNotification()
+  }
+
+  override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, metadata: MediaSession.Metadata) {
+    metadata.title?.let {
+      mediaTitle = it
+      if (mediaPlaying) showMediaNotification()
+    }
+  }
+
+  override fun onFeatures(session: GeckoSession, mediaSession: MediaSession, features: Long) {
+    // Nothing to grant here: features are advisory flags about the page media.
+  }
+
+  override fun onPositionState(session: GeckoSession, mediaSession: MediaSession, positionState: MediaSession.PositionState) {
+    // The in-app media bar reads progress through the page's own bridge.
+  }
+
+  override fun onFullscreen(session: GeckoSession, mediaSession: MediaSession, mediaFullScreen: Boolean, elementMetadata: MediaSession.ElementMetadata?) {
+    // The page handles fullscreen itself; the site-fullscreen message reports it.
+  }
 
   private var url = ""
   private var title = ""
@@ -574,6 +730,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     created.contentDelegate = content
     created.promptDelegate = prompts
     created.permissionDelegate = permissions
+    created.setMediaSessionDelegate(this)
     created.open(runtime)
     Gecko.registerVideoSession(created) { type, detectedUrl, detectedTitle ->
       post {
@@ -731,6 +888,11 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     if (closed) return
     closed = true
     popup?.dismiss()
+    try {
+      context.applicationContext.unregisterReceiver(mediaReceiver)
+    } catch (_: Exception) {
+    }
+    cancelMediaNotification()
     Gecko.unregisterVideoSession(session)
     browser.releaseSession()
     session.close()
