@@ -112,7 +112,7 @@ export function leaveWebBrowser() {
 const TABS_KEY = 'pktube.web.tabs'
 
 /** What is kept of a tab between launches: its address and title. The page loads again. */
-export type SavedWebTab = { id: string; url: string; title: string }
+export type SavedWebTab = { id: string; url: string; title: string; service?: string }
 
 export async function readWebTabs(): Promise<{ tabs: SavedWebTab[]; activeUrl: string }> {
   try {

@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.54]
+
+- **Facebook, Instagram et X** s’ouvrent maintenant sans barre d’adresse ni barre de navigateur, en plein écran. **PK Vidéocaster** conserve ses commandes de navigation.
+
 ## [2026.12.53]
 
 - Android Auto : les commandes **Précédent** et **Suivant** remplacent les boutons de saut avant/arrière. La vitesse se règle avec un seul bouton cyclique, sans doublon **1×**.

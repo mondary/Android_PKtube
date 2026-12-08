@@ -20,6 +20,7 @@ import { NouText } from '../NouText'
 import { t } from 'i18next'
 import { isAndroid } from '@/lib/utils'
 import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
+import { isChromelessService } from '@/lib/web-service-mode'
 
 const EMPTY: PKWebState = {
   url: '',
@@ -301,6 +302,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // The start page is the tab that has no address yet. Deriving it from the
   // tab keeps it right whatever a modal does to the shared flags.
   const home = (activeTab?.url ?? 'about:blank') === 'about:blank'
+  const chromelessService = isChromelessService(activeTab?.service)
   const homeRef = useRef(home)
   const detectedVideos = activeTab?.detectedVideos ?? []
   const players = activeTab?.players ?? []
@@ -345,6 +347,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
         .map((entry, index) => ({
           id: `r${index}`,
           url: entry.url,
+          service: entry.service,
           state: { ...EMPTY, url: entry.url, title: entry.title },
         }))
       nextId.current = Math.max(nextId.current, ...live.map((tab) => (Number(tab.id) || 0) + 1))
@@ -370,7 +373,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       writeWebTabs(
         current
           .filter((tab) => /^https?:\/\//i.test(tab.url))
-          .map((tab) => ({ id: tab.id, url: tab.url, title: tab.state.title })),
+          .map((tab) => ({ id: tab.id, url: tab.url, title: tab.state.title, service: tab.service })),
         active && /^https?:\/\//i.test(active.url) ? active.url : '',
       )
     }, 400)
@@ -843,7 +846,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   return (
     <View ref={frameRef} style={frameStyle} {...(mini ? panResponder.panHandlers : {})}>
      <View pointerEvents={mini ? 'none' : 'auto'} style={[pageStyle, pagePadding]}>
-      {!overlay && !chromeHidden && (
+       {!overlay && !chromeHidden && !chromelessService && (
         <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800" style={{ backgroundColor: chromeColor }}>
           <MaterialButton
             name="arrow-back"
