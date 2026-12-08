@@ -345,9 +345,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // Every page player of every tab, by port. Only one that plays, or that PKTube
   // attached its controls to, ever reports.
   const [playback, setPlayback] = useState<Record<string, Playback>>({})
-  // Which media of which tab currently plays, attached or not: the bubble shows
-  // the ones the user cannot see.
-  const [audible, setAudible] = useState<Record<string, { tab: string; playing: boolean; muted: boolean }>>({})
+  // Which media of which tab currently plays, attached or not: the bar shows
+  // a single player, so each source also remembers when it started.
+  const [audible, setAudible] = useState<Record<string, { tab: string; playing: boolean; muted: boolean; startedAt: number }>>({})
   // The player the mini player shows, fixed when the browser shrinks.
   const [miniPlayer, setMiniPlayer] = useState('')
   const [locked, setLocked] = useState(false)
@@ -405,15 +405,22 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     || Object.values(audible).some(item => item.tab === activeId && item.playing)
   // Media that sounds somewhere the user cannot see: not the active tab's
   // overlay player, not the mini player. The bubble lists it permanently.
-  const audibleSources = Object.entries(audible)
-    .filter(([, item]) => item.playing)
-    .filter(([id]) => !(mini || (overlay && id === sitePlayer)))
-    .map(([id, item]) => {
-      const tab = tabs.find((entry) => entry.id === item.tab)
-      const title = tab?.players?.find(player => player.url === id)?.title || tab?.state.title || tab?.url || ''
-      const progress = playback[id]
-      return { key: id, tab: item.tab, label: title, playing: item.playing, current: progress?.current ?? 0, duration: progress?.duration ?? 0 }
-    })
+  const audibleSources = (() => {
+    const playing = Object.entries(audible)
+      .filter(([, item]) => item.playing)
+      .filter(([id]) => !(mini || (overlay && id === sitePlayer)))
+    // One unique player in the bar: what sounds first, otherwise the freshest
+    // — scrolling through autoplay reels must not stack readers.
+    const primary = playing
+      .slice()
+      .sort(([, a], [, b]) => Number(a.muted) - Number(b.muted) || b.startedAt - a.startedAt)[0]
+    if (!primary) return []
+    const [id, item] = primary
+    const tab = tabs.find((entry) => entry.id === item.tab)
+    const title = tab?.players?.find(player => player.url === id)?.title || tab?.state.title || tab?.url || ''
+    const progress = playback[id]
+    return [{ key: id, tab: item.tab, label: title, playing: item.playing, current: progress?.current ?? 0, duration: progress?.duration ?? 0 }]
+  })()
   const audibleSourcesKey = JSON.stringify(audibleSources)
   const audibleRef = useRef(audible)
   useEffect(() => { audibleRef.current = audible })
@@ -1319,7 +1326,18 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                   return
                 }
                 if (message.type === 'site-audible' && message.url) {
-                  setAudible(current => ({ ...current, [message.url!]: { tab: tab.id, playing: message.playing === true, muted: message.muted === true } }))
+                  setAudible(current => {
+                    const prior = current[message.url!]
+                    return {
+                      ...current,
+                      [message.url!]: {
+                        tab: tab.id,
+                        playing: message.playing === true,
+                        muted: message.muted === true,
+                        startedAt: message.playing && !(prior?.playing === true) ? Date.now() : prior?.startedAt ?? 0,
+                      },
+                    }
+                  })
                   return
                 }
                 if ((message.type === 'site-player' || message.type === 'remove-player') && message.url) {

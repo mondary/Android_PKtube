@@ -1,0 +1,1 @@
+The media bar shows a single player now — what sounds first, otherwise the most recent playback — instead of stacking one bar per video while scrolling social feeds.

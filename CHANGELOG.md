@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.74]
+
+- La barre média n'affiche plus qu'un seul lecteur : ce qui sonne en priorité, sinon la lecture la plus récente — défiler un fil X ou Instagram n'empile plus une barre par vidéo.
+
 ## [2026.12.73]
 
 - La notification de lecture des vidéos du navigateur (X, Instagram, Facebook, tout site) devient une vraie notification média : pause/reprise fonctionnels, stop, titre de la page, et un appui qui ramène dans l'application à la source du son. Elle disparaît quand la vidéo s'arrête et ne reste plus bloquée dans la barre.
