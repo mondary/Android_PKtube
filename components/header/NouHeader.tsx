@@ -668,8 +668,11 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
           />,
         )}
         {nIf(trailingPlaybackButtonIds.includes('scripts'), playbackButtons.scripts())}
-        <NouMenu
-          pageThemed
+        {/* Android dropped this menu for its settings and services in the
+         * floating button; the desktop web build still needs its entries. */}
+        {nIf(
+          isWeb,
+          <NouMenu
           trigger={
             isWeb ? <MaterialButton color={headerControlColor} name="more-vert" /> : isIos ? 'ellipsis' : 'filled.MoreVert'
           }
@@ -854,6 +857,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
             },
           ]}
         />
+        )}
       </View>
       </View>
     </Root>

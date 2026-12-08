@@ -48,9 +48,7 @@ export const iconWrapCls =
 
 export type SettingsPage =
   | 'home'
-  | 'content'
   | 'preferences'
-  | 'appearance'
   | 'blocklist'
   | 'styles'
   | 'tools'
@@ -58,7 +56,6 @@ export type SettingsPage =
   | 'sync'
   | 'about'
   | 'changelog'
-  | 'pk'
 
 export const SettingsSection: React.FC<React.PropsWithChildren<{ label?: string; badge?: ReactNode }>> = ({ label, badge, children }) => {
   return (
@@ -174,7 +171,6 @@ export const SettingsTree = forwardRef<
   }
 >(({ version, onExit, renderSync, showShellTools = true }, ref) => {
   const tw = useTwColor()
-  const theme = useValue(settings$.theme)
   const { user, plan } = useValue(auth$)
   const colorScheme = useColorScheme()
   const isDark = colorScheme !== 'light'
@@ -186,12 +182,6 @@ export const SettingsTree = forwardRef<
 
   const currentPage = pageStack[pageStack.length - 1]
   const canGoBack = pageStack.length > 1
-  const themeLabel =
-    theme === 'dark'
-      ? t('settings.theme.dark')
-      : theme === 'light'
-        ? t('settings.theme.light')
-        : t('settings.theme.system')
 
   useEffect(() => {
     void queryClient.prefetchQuery(getReleaseFeedQuery())
@@ -236,9 +226,7 @@ export const SettingsTree = forwardRef<
 
   const pageMeta = {
     home: { title: t('settings.label') },
-    content: { title: t('settings.preferences') },
     preferences: { title: t('settings.preferences') },
-    appearance: { title: t('settings.appearance') },
     blocklist: { title: t('settings.blocklist.label') },
     styles: { title: t('settings.userStyles.label') },
     tools: { title: t('settings.tools') },
@@ -246,7 +234,6 @@ export const SettingsTree = forwardRef<
     sync: { title: t('sync.label') },
     about: { title: t('about.label') },
     changelog: { title: t('changelog.label') },
-    pk: { title: t('settings.pkOptions') },
   } satisfies Record<SettingsPage, { title: string }>
 
   const renderPage = () => {
@@ -257,18 +244,11 @@ export const SettingsTree = forwardRef<
             <SettingsSection label="PKTube" badge={<PkBadge />}>
               <View className={surfaceCls}>
                 <SettingsNavRow
-                  title={t('settings.pkOptions')}
-                  description={t('settings.pkOptionsHint')}
-                  icon="auto-awesome"
+                  title={t('settings.preferences')}
+                  description={t('settings.preferencesAllHint')}
+                  icon="tune"
                   badge={<PkBadge />}
-                  onPress={() => pushPage('pk')}
-                />
-                <SettingsNavRow
-                  title={t('update.check')}
-                  description={`v${version} · ${t('update.checkHint')}`}
-                  icon="system-update"
-                  badge={<PkBadge />}
-                  onPress={() => ui$.updateModalOpen.set(true)}
+                  onPress={() => pushPage('preferences')}
                   isLast
                 />
               </View>
@@ -276,12 +256,6 @@ export const SettingsTree = forwardRef<
 
             <SettingsSection label={t('settings.groupYouTube')}>
               <View className={surfaceCls}>
-                <SettingsNavRow
-                  title={t('settings.preferences')}
-                  description={t('settings.preferencesYouTubeHint')}
-                  icon="tune"
-                  onPress={() => pushPage('content')}
-                />
                 <SettingsNavRow
                   title={t('settings.blocklist.label')}
                   description={t('settings.blocklist.hint')}
@@ -293,25 +267,12 @@ export const SettingsTree = forwardRef<
                   description={t('settings.userStyles.hint')}
                   icon="brush"
                   onPress={() => pushPage('styles')}
-                  isLast
-                />
-              </View>
-            </SettingsSection>
-
-            <SettingsSection label={t('settings.groupNouTube')}>
-              <View className={surfaceCls}>
-                <SettingsNavRow
-                  title={t('settings.preferences')}
-                  description={t('settings.preferencesNouTubeHint')}
-                  icon="toggle-on"
-                  onPress={() => pushPage('preferences')}
                 />
                 <SettingsNavRow
-                  title={t('settings.appearance')}
-                  description={t('settings.appearanceHint')}
-                  icon="palette"
-                  meta={themeLabel}
-                  onPress={() => pushPage('appearance')}
+                  title={t('menus.localHistory')}
+                  description={t('settings.historyHint')}
+                  icon="history"
+                  onPress={() => ui$.historyModalOpen.set(true)}
                   isLast
                 />
               </View>
@@ -354,22 +315,6 @@ export const SettingsTree = forwardRef<
                   icon="info-outline"
                   meta={`v${version}`}
                   onPress={() => pushPage('about')}
-                />
-                {nIf(
-                  updateSupported && !isWeb,
-                  <SettingsActionRow
-                    label={t('update.check')}
-                    description={`v${version} · ${t('update.checkHint')}`}
-                    icon="system-update"
-                    onPress={() => ui$.updateModalOpen.set(true)}
-                    isLast={false}
-                  />,
-                )}
-                <SettingsNavRow
-                  title={t('changelog.label')}
-                  description={t('changelog.hint')}
-                  icon="history"
-                  onPress={() => pushPage('changelog')}
                   isLast
                 />
               </View>
@@ -377,14 +322,15 @@ export const SettingsTree = forwardRef<
           </View>
         )
 
-      case 'content':
-        return <SettingsYouTubeContent />
-
       case 'preferences':
-        return <SettingsPreferencesContent />
-
-      case 'appearance':
-        return <SettingsAppearanceContent />
+        return (
+          <>
+            <SettingsPkContent />
+            <SettingsYouTubeContent />
+            <SettingsPreferencesContent />
+            <SettingsAppearanceContent />
+          </>
+        )
 
       case 'blocklist':
         return <SettingsBlocklistContent />
@@ -411,9 +357,6 @@ export const SettingsTree = forwardRef<
       case 'changelog':
         return <SettingsChangelogContent />
 
-      case 'pk':
-        return <SettingsPkContent />
-
       case 'about':
         return (
           <View className="gap-6">
@@ -432,11 +375,29 @@ export const SettingsTree = forwardRef<
                     description={t('update.checkHint')}
                     icon="system-update"
                     onPress={() => ui$.updateModalOpen.set(true)}
+                  />
+                  <SettingsNavRow
+                    title={t('changelog.label')}
+                    description={t('changelog.hint')}
+                    icon="notes"
+                    onPress={() => pushPage('changelog')}
                     isLast
                   />
                 </View>
               </SettingsSection>
-            ) : null}
+            ) : (
+              <SettingsSection label={t('about.updates')}>
+                <View className={surfaceCls}>
+                  <SettingsNavRow
+                    title={t('changelog.label')}
+                    description={t('changelog.hint')}
+                    icon="notes"
+                    onPress={() => pushPage('changelog')}
+                    isLast
+                  />
+                </View>
+              </SettingsSection>
+            )}
 
             <SettingsSection label={t('about.help')}>
               <View className={surfaceCls}>

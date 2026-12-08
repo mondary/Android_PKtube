@@ -1,0 +1,1 @@
+Removes the three-dot menu on Android: settings and extensions join the floating button. Settings merge preferences, PK options and appearance; About groups version, a single update check and the PKTube changelog.

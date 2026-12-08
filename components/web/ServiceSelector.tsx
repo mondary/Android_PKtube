@@ -5,14 +5,15 @@ import { useValue } from '@legendapp/state/react'
 import Icon from '@react-native-vector-icons/material-design-icons'
 import { t } from 'i18next'
 import { settings$ } from '@/states/settings'
+import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
 import { NouText } from '../NouText'
 
-const SIZE = 48
+const SIZE = 44
 const MARGIN = 14
-// Six 48 px buttons need more than a 144 px radius to avoid overlapping.
-const REACH = 180
+// Eight 44 px petals need a wider quarter-circle to keep their spacing.
+const REACH = 200
 
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
@@ -21,6 +22,8 @@ const services = [
   { name: 'X', id: 'x', icon: null, color: '#171717', url: 'https://x.com/' },
   { name: 'Instagram', id: 'instagram', icon: 'instagram', color: '#a32e69', url: 'https://www.instagram.com/' },
   { name: 'Facebook', id: 'facebook', icon: 'facebook', color: '#215da7', url: 'https://www.facebook.com/' },
+  { name: 'Extensions', i18nKey: 'web.extensions', icon: 'puzzle', color: '#0f766e', url: 'https://addons.mozilla.org/firefox/extensions/' },
+  { name: 'Paramètres', i18nKey: 'settings.label', icon: 'cog', color: '#4f46e5', url: '' },
 ] as const
 
 /**
@@ -114,13 +117,15 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
             <Pressable
               key={service.name}
               accessibilityRole="button"
-              accessibilityLabel={service.name}
+              accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
               style={{ ...button, ...point(index), backgroundColor: service.color, elevation: 2 }}
               onPress={() => {
                 setExpanded(false)
                 if (service.name === 'YouTube' || service.name === 'Music') {
                   leaveWebBrowser()
                   openServiceHome(service.url)
+                } else if (service.name === 'Paramètres') {
+                  ui$.settingsModalOpen.set(true)
                 } else {
                   openWebBrowser(service.url, 'id' in service ? service.url : '')
                 }

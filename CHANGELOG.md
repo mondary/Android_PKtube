@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.60]
+
+- Le menu ⋮ disparaît sur Android : les réglages et les extensions rejoignent le bouton flottant (télévision, popcorn, réseaux, extensions, paramètres).
+- Réglages rationalisés : préférences, options PK et apparence réunies sur une page ; l'À propos regroupe version, vérification de mise à jour (une seule) et journal ; l'historique local se trouve dans les réglages.
+- Le journal des modifications suit désormais les versions PKTube (mondary/Android_PKtube) et non plus celles de NouTube amont.
+
 ## [2026.12.59]
 
 - Le menu flottant montre un popcorn pour PK Vidéocaster et une télévision à la place de la mosaïque.

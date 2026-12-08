@@ -353,6 +353,8 @@
     "sidebar": "Encadré",
     "preferencesYouTubeHint": "Paramètres YouTube",
     "preferencesNouTubeHint": "Préférences NouTube",
+    "preferencesAllHint": "Options PK, préférences YouTube et apparence réunies.",
+    "historyHint": "Vidéos regardées sur cet appareil.",
     "systemCaptionStyle": {
       "label": "Utiliser le style de légende du système",
       "hint": "Applique la couleur des sous-titres, l'arrière-plan et la taille du texte d'Android aux sous-titres de YouTube.",

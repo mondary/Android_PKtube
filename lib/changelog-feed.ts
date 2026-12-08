@@ -1,4 +1,6 @@
-const MOBILE_RELEASES_FEED_URL = 'https://github.com/nonbili/NouTube/releases.atom'
+// PKTube's own releases: the upstream NouTube feed showed changes this app
+// never shipped.
+const MOBILE_RELEASES_FEED_URL = 'https://github.com/mondary/Android_PKtube/releases.atom'
 
 export async function fetchReleaseFeed() {
   const res = await fetch(MOBILE_RELEASES_FEED_URL, {
