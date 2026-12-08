@@ -4,6 +4,7 @@ import { ObservablePersistMMKV } from '@legendapp/state/persist-plugins/mmkv'
 import { isAndroid, isWeb } from '@/lib/utils'
 import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
+import { sanitizeWebServices, type OptionalWebService } from '@/lib/web-services'
 import {
   defaultToolbarButtonOrder,
   sanitizeToolbarButtonOrder,
@@ -60,6 +61,7 @@ export interface SettingsSnapshot {
   pkStreamSitesV1: boolean
   // Pages saved from the PK Vidéocaster address bar.
   webBookmarks: FavoriteSite[]
+  webServices: OptionalWebService[]
   // 2026.12.11 reduces the header to History and Watch Later once, turns
   // Picture-in-Picture on, then the user's own toolbar toggles win again.
   pkToolbarV1: boolean
@@ -168,6 +170,7 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     return data
   }
   data.language = normalizeI18nLanguage(data.language)
+  data.webServices = sanitizeWebServices(data.webServices)
   data.webBookmarks = Array.isArray(data.webBookmarks)
     ? data.webBookmarks.filter(
         (site) => site && typeof site.name === 'string' && typeof site.url === 'string',
@@ -470,6 +473,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
         (site) => site && typeof site.name === 'string' && typeof site.url === 'string',
       )
     : [],
+  webServices: sanitizeWebServices(value?.webServices),
   toolbarButtonOrder: sanitizeToolbarButtonOrder(value?.toolbarButtonOrder),
   toolbarMenuButtons: sanitizeToolbarMenuButtons(value?.toolbarMenuButtons),
   showMediaNotificationPrevButton:
@@ -531,6 +535,7 @@ export const settings$ = observable<Store>({
   pkMediaButtonsV1: true,
   favoriteSites: defaultFavoriteSites,
   webBookmarks: [],
+  webServices: sanitizeWebServices(undefined),
   webFabPosition: { x: 1, y: 1 },
   webLibrary: [],
   webLibrarySource: '',

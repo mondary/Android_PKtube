@@ -569,6 +569,7 @@
     "backupUserStyles": "styles and scripts"
   },
   "web": {
+    "previewAfterVisit": "Preview after opening",
     "services": "Choose a service",
     "closeMenu": "Close controls",
     "play": "Play",

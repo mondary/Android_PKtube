@@ -21,6 +21,7 @@ import { t } from 'i18next'
 import { isAndroid } from '@/lib/utils'
 import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { isChromelessService } from '@/lib/web-service-mode'
+import { saveSitePreview } from '@/lib/web-site-previews'
 
 const EMPTY: PKWebState = {
   url: '',
@@ -452,7 +453,18 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     let active = true
     const timer = setTimeout(() => {
       void refs.current[activeId]?.thumbnail().then(image => {
-        if (active) setPreviews(current => ({ ...current, [activeId]: image }))
+        if (active) {
+          setPreviews(current => ({ ...current, [activeId]: image }))
+          const sites = [...settings$.favoriteSites.peek(), ...settings$.webBookmarks.peek(), ...settings$.webLibrary.peek()]
+          const matching = sites.filter((site) => {
+            try {
+              const saved = new URL(site.url)
+              const current = new URL(state.url)
+              return saved.href === current.href || (saved.pathname === '/' && saved.hostname.replace(/^www\./, '') === current.hostname.replace(/^www\./, ''))
+            } catch { return false }
+          })
+          for (const site of matching) void saveSitePreview(site.url, image).catch(() => {})
+        }
       }).catch(() => {})
     }, 500)
     return () => { active = false; clearTimeout(timer) }
@@ -604,6 +616,11 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
         ? current.filter((bookmark) => bookmark.url !== url)
         : [...current, { name: state.title.trim() || new URL(url).hostname, url }],
     )
+    if (!existing) {
+      void refs.current[activeId]?.thumbnail()
+        .then((image) => saveSitePreview(url, image))
+        .catch(() => {})
+    }
     showToast(t(existing ? 'web.bookmarkRemoved' : 'web.bookmarkAdded'))
   }
 
@@ -836,7 +853,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     shadowOffset: { width: 0, height: 8 },
   } : { flex: 1 }
   const pagePadding = {
-    backgroundColor: fullscreen ? '#000' : chromeColor,
+    backgroundColor: fullscreen ? '#000' : home ? '#08080a' : chromeColor,
     paddingTop: fullscreen ? 0 : insets.top,
     paddingBottom: fullscreen ? 0 : insets.bottom,
     paddingLeft: fullscreen ? 0 : insets.left,
@@ -847,9 +864,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     <View ref={frameRef} style={frameStyle} {...(mini ? panResponder.panHandlers : {})}>
      <View pointerEvents={mini ? 'none' : 'auto'} style={[pageStyle, pagePadding]}>
        {!overlay && !chromeHidden && !chromelessService && (
-        <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800" style={{ backgroundColor: chromeColor }}>
+        <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800" style={{ backgroundColor: home ? '#08080a' : chromeColor, borderBottomColor: home ? '#27272a' : undefined }}>
           <MaterialButton
             name="arrow-back"
+            color={home ? '#f4f4f5' : undefined}
             onPress={() => {
               if (!home && state.canGoBack) void refs.current[activeId]?.goBack()
               else leaveWebBrowser()
@@ -857,7 +875,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             accessibilityLabel={t('web.back')}
           />
           <TextInput
-            className="h-10 flex-1 rounded-full bg-zinc-100 px-3 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100"
+            className={home ? 'h-10 flex-1 rounded-full bg-zinc-900 px-3 text-zinc-100' : 'h-10 flex-1 rounded-full bg-zinc-100 px-3 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100'}
             value={address}
             placeholder={t('web.address')}
             placeholderTextColor="#71717a"
@@ -876,43 +894,43 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             selectTextOnFocus
             accessibilityLabel={t('web.address')}
           />
-          <MaterialButton
+          {!home && <MaterialButton
             name={state.loading ? 'close' : 'refresh'}
-            disabled={home}
             onPress={() => void (state.loading ? refs.current[activeId]?.stop() : refs.current[activeId]?.reload())}
             accessibilityLabel={state.loading ? t('web.stop') : t('web.reload')}
-          />
-          <MaterialButton
+          />}
+          {!home && <MaterialButton
             name={isBookmarked ? 'bookmark' : 'bookmark-border'}
-            disabled={home || !/^https?:\/\//i.test(state.url)}
+            disabled={!/^https?:\/\//i.test(state.url)}
             onPress={toggleBookmark}
             accessibilityLabel={t(isBookmarked ? 'web.removeBookmark' : 'web.addBookmark')}
-          />
-          <MaterialButton
+          />}
+          {!home && <MaterialButton
             name={!home && count > 0 ? 'play-circle' : 'play-circle-outline'}
             color={!home && count > 0 ? (scheme === 'dark' ? '#c7d2fe' : '#3730a3') : undefined}
-            disabled={home}
             onPress={() => setStreamsOpen(true)}
             accessibilityLabel={t('web.streamsCount', { count: home ? 0 : count })}
             style={!home && count > 0 ? {
               borderRadius: 22,
               backgroundColor: scheme === 'dark' ? '#312e81' : '#e0e7ff',
             } : undefined}
-          />
+          />}
           {!home && count > 0 ? (
             <NouText className="text-xs font-bold text-indigo-600 dark:text-indigo-300">{count}</NouText>
           ) : null}
           <MaterialButton
             name="extension"
+            color={home ? '#f4f4f5' : undefined}
             onPress={() => ui$.webExtensionsOpen.set(true)}
             accessibilityLabel={t('web.extensions')}
           />
           <Pressable onPress={showTabs} accessibilityRole="button" accessibilityLabel={t('web.openTabs', { count: tabs.length })}
             className="h-11 w-11 items-center justify-center">
-            <NouText className="min-w-6 rounded-md border border-zinc-500 text-center text-sm font-bold">{tabs.length}</NouText>
+            <NouText className={`min-w-6 rounded-md border border-zinc-500 text-center text-sm font-bold ${home ? 'text-white' : ''}`}>{tabs.length}</NouText>
           </Pressable>
           <MaterialButton
             name="close"
+            color={home ? '#f4f4f5' : undefined}
             onPress={leaveWebBrowser}
             accessibilityLabel={t('web.close')}
             style={{ width: 40 }}

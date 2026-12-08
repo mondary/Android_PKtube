@@ -17,9 +17,9 @@ const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
   { name: 'Music', icon: 'music-circle', color: '#ae173e', url: 'https://music.youtube.com/' },
   { name: 'PK Vidéocaster', icon: 'cast', color: '#5345aa', url: '' },
-  { name: 'X', icon: null, color: '#171717', url: 'https://x.com/' },
-  { name: 'Instagram', icon: 'instagram', color: '#a32e69', url: 'https://www.instagram.com/' },
-  { name: 'Facebook', icon: 'facebook', color: '#215da7', url: 'https://www.facebook.com/' },
+  { name: 'X', id: 'x', icon: null, color: '#171717', url: 'https://x.com/' },
+  { name: 'Instagram', id: 'instagram', icon: 'instagram', color: '#a32e69', url: 'https://www.instagram.com/' },
+  { name: 'Facebook', id: 'facebook', icon: 'facebook', color: '#215da7', url: 'https://www.facebook.com/' },
 ] as const
 
 /**
@@ -31,6 +31,8 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
   const saved = useValue(settings$.webFabPosition)
+  const enabledServices = useValue(settings$.webServices)
+  const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
   const [drag, setDrag] = useState({ x: 0, y: 0 })
   // Coordinates are relative to the area the button lives in, which already
@@ -87,7 +89,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const dirX = fabLeft + SIZE / 2 < width / 2 ? 1 : -1
   const dirY = fabTop + SIZE / 2 < height / 2 ? 1 : -1
   const point = (index: number) => {
-    const angle = (index * Math.PI) / (2 * (services.length - 1))
+    const angle = (index * Math.PI) / (2 * Math.max(1, visibleServices.length - 1))
     const centreX = fabLeft + SIZE / 2 + dirX * REACH * Math.cos(angle)
     const centreY = fabTop + SIZE / 2 + dirY * REACH * Math.sin(angle)
     return {
@@ -107,7 +109,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
             accessibilityLabel={t('web.closeServices')}
             onPress={() => setExpanded(false)}
           />
-          {services.map((service, index) => (
+          {visibleServices.map((service, index) => (
             <Pressable
               key={service.name}
               accessibilityRole="button"

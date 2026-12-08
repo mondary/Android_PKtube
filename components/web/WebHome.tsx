@@ -10,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native'
@@ -24,8 +23,9 @@ import { isDirectMedia, loadWebLibrary } from '@/lib/web-library'
 import { showToast } from '@/lib/toast'
 import { NouText } from '../NouText'
 import { MaterialButton } from '../button/IconButtons'
-import { SiteArt, siteInitial } from './SiteArt'
+import { siteInitial } from './SiteArt'
 import { t } from 'i18next'
+import { readSitePreview } from '@/lib/web-site-previews'
 
 const GAP = 12
 
@@ -114,7 +114,14 @@ const ArtworkCard = ({
   onRemove: () => void
   radius?: number
   titleSize?: number
-}) => (
+}) => {
+  const [preview, setPreview] = useState<string | null>(null)
+  useEffect(() => {
+    let active = true
+    void readSitePreview(site.url).then((image) => { if (active) setPreview(image) }).catch(() => {})
+    return () => { active = false }
+  }, [site.url])
+  return (
   <Pressable
     onPress={onPress}
     onLongPress={onLongPress}
@@ -124,7 +131,13 @@ const ArtworkCard = ({
     accessibilityLabel={site.name}
     style={{ width, height, flexShrink: 0, borderRadius: radius, overflow: 'hidden' }}
   >
-    <SiteArt seed={site.url} title={site.name} />
+    {preview
+      ? <Image source={{ uri: preview }} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }} />
+      : <View className="flex-1 items-center justify-center bg-zinc-800 px-3">
+          <MaterialIcons name="web" size={26} color="#a1a1aa" />
+          <NouText className="mt-1 text-center text-[10px] text-zinc-400">{t('web.previewAfterVisit', 'Preview after opening')}</NouText>
+        </View>}
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 55, backgroundColor: 'rgba(0,0,0,0.65)' }} />
     <View className="absolute left-2 top-2">
       <Favicon site={site} size={24} radius={8} />
     </View>
@@ -146,7 +159,8 @@ const ArtworkCard = ({
       </NouText>
     </View>
   </Pressable>
-)
+  )
+}
 
 const SectionTitle = ({
   title,
@@ -157,11 +171,11 @@ const SectionTitle = ({
   count?: number
   action?: React.ReactNode
 }) => (
-  <View className="mb-3 mt-7 flex-row items-center gap-2 px-4">
-    <NouText className="text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">{title}</NouText>
+    <View className="mb-3 mt-7 flex-row items-center gap-2 px-4">
+    <NouText className="text-[17px] font-bold tracking-tight text-white">{title}</NouText>
     {count ? (
-      <View className="rounded-full bg-black/[0.06] px-2 py-0.5 dark:bg-white/10">
-        <NouText className="text-[10px] font-bold text-zinc-500 dark:text-white/60">{count}</NouText>
+      <View className="rounded-full bg-white/10 px-2 py-0.5">
+        <NouText className="text-[10px] font-bold text-white/60">{count}</NouText>
       </View>
     ) : null}
     <View className="flex-1" />
@@ -175,7 +189,7 @@ type Action = { label: string; onPress: () => void; destructive?: boolean }
 export const WebHome = () => {
   const insets = useSafeAreaInsets()
   const { width: windowWidth } = useWindowDimensions()
-  const isDark = useColorScheme() !== 'light'
+  const isDark = true
   const favorites = useValue(settings$.favoriteSites)
   const bookmarks = useValue(settings$.webBookmarks)
   const library = useValue(settings$.webLibrary)
@@ -305,22 +319,22 @@ export const WebHome = () => {
   }
 
   return (
-    <View className="flex-1 bg-[#f5f2ec] dark:bg-[#08080a]">
+    <View className="flex-1 bg-[#08080a]">
       <View className="flex-row items-center gap-3 px-4 pb-2 pt-3">
-        <View className="h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 dark:bg-white">
+        <View className="h-9 w-9 items-center justify-center rounded-xl bg-white">
           <MaterialIcons name="play-arrow" size={22} color={isDark ? '#09090b' : '#ffffff'} />
         </View>
         <View className="flex-1">
-          <NouText className="text-[9px] font-semibold uppercase tracking-[0.3em] text-zinc-400 dark:text-white/40">
+          <NouText className="text-[9px] font-semibold uppercase tracking-[0.3em] text-white/40">
             PK
           </NouText>
-          <NouText className="mt-0.5 text-[19px] font-bold tracking-tight text-zinc-900 dark:text-white">
+          <NouText className="mt-0.5 text-[19px] font-bold tracking-tight text-white">
             Vidéocaster
           </NouText>
         </View>
         <Pressable
           onPress={addSiteSheet}
-          className="h-10 w-10 items-center justify-center rounded-full bg-zinc-900 active:opacity-70 dark:bg-white"
+          className="h-10 w-10 items-center justify-center rounded-full bg-white active:opacity-70"
           accessibilityRole="button"
           accessibilityLabel={t('web.addSite')}
         >
@@ -341,12 +355,12 @@ export const WebHome = () => {
               onPress={addSiteSheet}
               accessibilityRole="button"
               accessibilityLabel={t('web.addSite')}
-              className="mx-4 mt-4 flex-row items-center gap-3 rounded-2xl border border-dashed border-black/15 bg-black/[0.02] px-4 py-4 active:bg-black/[0.04] dark:border-white/20 dark:bg-white/[0.03] dark:active:bg-white/[0.06]"
+              className="mx-4 mt-4 flex-row items-center gap-3 rounded-2xl border border-dashed border-white/20 bg-white/[0.03] px-4 py-4 active:bg-white/[0.06]"
             >
-              <View className="h-10 w-10 items-center justify-center rounded-full bg-zinc-900 dark:bg-white">
+              <View className="h-10 w-10 items-center justify-center rounded-full bg-white">
                 <MaterialIcons name="add" size={22} color={isDark ? '#09090b' : '#ffffff'} />
               </View>
-              <NouText className="flex-1 text-sm leading-5 text-zinc-600 dark:text-white/60">
+              <NouText className="flex-1 text-sm leading-5 text-white/60">
                 {t('web.noFavorites')}
               </NouText>
             </Pressable>
@@ -380,7 +394,7 @@ export const WebHome = () => {
                     onPress={() => void refreshLibrary()}
                     disabled={!librarySource || busy}
                     hitSlop={8}
-                    className="h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] active:bg-black/10 disabled:opacity-30 dark:bg-white/10 dark:active:bg-white/20"
+                    className="h-8 w-8 items-center justify-center rounded-full bg-white/10 active:bg-white/20 disabled:opacity-30"
                     accessibilityLabel={t('web.libraryRefresh')}
                   >
                     {busy ? (
@@ -424,11 +438,11 @@ export const WebHome = () => {
               ))}
             </View>
           ) : (
-            <NouText className="px-4 text-sm text-zinc-500 dark:text-white/40">{t('web.noBookmarks')}</NouText>
+            <NouText className="px-4 text-sm text-white/40">{t('web.noBookmarks')}</NouText>
           )}
 
           {favorites.length > 0 ? (
-            <NouText className="mx-6 mt-8 text-center text-[11px] leading-4 text-zinc-400 dark:text-white/25">
+            <NouText className="mx-6 mt-8 text-center text-[11px] leading-4 text-white/25">
               {t('web.longPressHint')}
             </NouText>
           ) : null}

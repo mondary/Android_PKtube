@@ -1,0 +1,1 @@
+Darkens the Vidéocaster home, hides page-only controls there, saves local previews of visited favorite pages, and lets you choose which social networks appear in the floating menu.

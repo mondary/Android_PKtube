@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.56]
+
+- Accueil Vidéocaster sombre, sans commandes de page inutiles ; les sites visités affichent une capture locale au lieu d'une illustration.
+- Les réseaux X, Instagram et Facebook peuvent être activés ou masqués dans les préférences du menu flottant.
+
 ## [2026.12.55]
 
 - **Accueil PK Vidéocaster simplifié** : chaque site favori apparaît une seule fois en vignette avec son favicon ; les pages enregistrées restent distinctes.

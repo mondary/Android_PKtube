@@ -6,6 +6,7 @@ import { clsx, isAndroid, isIos, isWeb, nIf } from '@/lib/utils'
 import { isDynamicColorAvailable } from '@/lib/dynamic-palette'
 import { useValue } from '@legendapp/state/react'
 import { settings$, ZOOM_PRESETS } from '@/states/settings'
+import { optionalWebServices } from '@/lib/web-services'
 import { Segmented } from '../picker/Segmented'
 import { NouMenu } from '../menu/NouMenu'
 import { getDocumentAsync } from 'expo-document-picker'
@@ -424,6 +425,29 @@ export const SettingsPreferencesContent = () => {
           )}
         </View>
       </SettingsSection>
+
+      {isAndroid && (
+        <View className="mt-8">
+          <SettingsSection label={t('web.services')}>
+            <View className={surfaceCls}>
+              {optionalWebServices.map((service, index) => (
+                <SettingsToggleRow
+                  key={service.id}
+                  label={service.name}
+                  icon="public"
+                  value={settings.webServices.includes(service.id)}
+                  onPress={() => settings$.webServices.set(
+                    settings.webServices.includes(service.id)
+                      ? settings.webServices.filter((id) => id !== service.id)
+                      : [...settings.webServices, service.id],
+                  )}
+                  isLast={index === optionalWebServices.length - 1}
+                />
+              ))}
+            </View>
+          </SettingsSection>
+        </View>
+      )}
 
       <View className="mt-8">
         <SettingsSection label={t('settings.protectionSection', 'Ad and sponsor blocking')}>

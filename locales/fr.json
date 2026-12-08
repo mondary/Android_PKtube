@@ -562,6 +562,7 @@
     "removed": "Le dossier {{name}} a été supprimé"
   },
   "web": {
+    "previewAfterVisit": "Aperçu après ouverture",
     "services": "Choisir un service",
     "closeMenu": "Fermer les commandes",
     "play": "Lire",
