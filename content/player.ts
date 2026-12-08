@@ -395,7 +395,7 @@ export function handleVideoPlayer(el: any) {
     }
     if (state == 0 && !isYTMusic) {
       nouStorage.removeItem(keys.playing)
-      emit('playback-end')
+      emit('playback-end', { videoId: videoDetails.videoId })
     }
     const { title: _title, author, thumbnail, lengthSeconds, videoId } = videoDetails
     renderFullscreenTitle(_title)

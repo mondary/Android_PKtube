@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.53]
+
+- Android Auto : les commandes **Précédent** et **Suivant** remplacent les boutons de saut avant/arrière. La vitesse se règle avec un seul bouton cyclique, sans doublon **1×**.
+- Android Auto : **À regarder plus tard** et les playlists enchaînent leurs vidéos, avec navigation précédente/suivante depuis l’écran de la voiture.
+- Watch Later : à la fin d’une vidéo, PKTube passe au suivant même si l’autoplay général de YouTube est désactivé.
+
 ## [2026.12.52]
 
 - **Performances des réseaux sociaux** : le détecteur de vidéos ne parcourt plus tous les liens ni toutes les ressources de la page, limite les lecteurs suivis et ne remonte l’état que du lecteur attaché (ou plein écran). Les fils X, Instagram et Facebook sont nettement moins sollicités.

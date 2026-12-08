@@ -861,6 +861,32 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
               : source === 'player'
                 ? ui$.playerPageUrl.get() || currentPageUrl
                 : currentPageUrl
+          const playlistId = (() => {
+            try {
+              return new URL(endedUrl).searchParams.get('list')
+            } catch {
+              return null
+            }
+          })()
+          if (!manualNext && playlistId === 'WL') {
+            // Watch Later is a queue even when YouTube's general autoplay
+            // toggle is off. Only advance if this same video is still current;
+            // YouTube may already have moved on by the time the event arrives.
+            const ref = source === 'player' ? playerRef.current : nativeRef.current
+            const videoId = typeof data?.videoId === 'string' ? data.videoId : ''
+            const stillCurrent = videoId && ref
+              ? await ref.executeJavaScript(`NouTube.isCurrentVideo(${JSON.stringify(videoId)})`)
+              : 'true'
+            if (stillCurrent === 'true') {
+              const advancedCarQueue = videoId
+                ? await NouTubeViewModule.advanceCarQueue?.(videoId)
+                : false
+              if (!advancedCarQueue) {
+                ref?.executeJavaScript(`NouTube.skipToNext(${JSON.stringify(videoId)})`)
+              }
+            }
+            break
+          }
           const hasPlaylistParam = endedUrl.includes('list=')
           if (manualNext || !hasPlaylistParam) {
             const nextUrl = advanceQueue(endedUrl, { manual: manualNext, ytMusic: data?.ytMusic === true })

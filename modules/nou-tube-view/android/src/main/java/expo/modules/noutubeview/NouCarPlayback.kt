@@ -12,6 +12,7 @@ import org.json.JSONArray
 internal class NouCarPlayback(
   context: Context,
   private val progress: (playing: Boolean, position: Long, duration: Long, liked: Boolean) -> Unit,
+  private val ended: () -> Unit,
   private val failed: () -> Unit,
 ) {
   private val view = context.createCarWebView(autoplay = true)
@@ -19,6 +20,7 @@ internal class NouCarPlayback(
   private var generation = 0
   private var wantsPlayback = true
   private var started = false
+  private var endReported = false
   private var videoId = ""
   private val startTimeout = Runnable { failed() }
   private val tick = Runnable { poll() }
@@ -36,6 +38,7 @@ internal class NouCarPlayback(
     handler.removeCallbacksAndMessages(null)
     wantsPlayback = true
     started = false
+    endReported = false
     videoId = id
     view.loadUrl("$CAR_YOUTUBE/watch?v=$id&autoplay=1")
     handler.postDelayed(startTimeout, 30_000L)
@@ -131,6 +134,7 @@ internal class NouCarPlayback(
           }
           return [!video.paused && !video.ended, Math.floor(video.currentTime),
             Number.isFinite(video.duration) ? Math.floor(video.duration) : 0,
+            video.ended,
             (() => {
               const selectors = ['like-button-view-model button', 'ytm-like-button-renderer button',
                 '#like-button button', 'segmented-like-dislike-button-view-model button'];
@@ -155,7 +159,11 @@ internal class NouCarPlayback(
           handler.removeCallbacks(startTimeout)
         }
         if (started || !wantsPlayback) {
-          progress(playing, state.optLong(1), state.optLong(2), state.optBoolean(3))
+          progress(playing, state.optLong(1), state.optLong(2), state.optBoolean(4))
+        }
+        if (state.optBoolean(3) && !endReported) {
+          endReported = true
+          ended()
         }
       }
       handler.postDelayed(tick, 1_000L)

@@ -35,6 +35,12 @@ jobs:
         run: ./gradlew assembleFullRelease
         working-directory: android
 
+      - name: keep arm64 apk for the updater
+        run: |
+          cd android/app/build/outputs/apk/full/release
+          test -s app-full-arm64-v8a-release-unsigned.apk
+          find . -maxdepth 1 -type f -name '*.apk' ! -name 'app-full-arm64-v8a-release-unsigned.apk' -delete
+
       # https://github.com/r0adkll/sign-android-release/issues/84#issuecomment-1889636075
       - name: set build tool version
         shell: bash
@@ -43,6 +49,7 @@ jobs:
           echo "BUILD_TOOL_VERSION=$BUILD_TOOL_VERSION" >> $GITHUB_ENV
           echo build tool version: $BUILD_TOOL_VERSION
           echo "VERSION_CODE=$(jq -r '.versionCode' package.json)" >> $GITHUB_ENV
+          echo "VERSION=$(jq -r '.version' package.json)" >> $GITHUB_ENV
 
       - uses: r0adkll/sign-android-release@v1
         name: sign apk
@@ -60,10 +67,12 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y rename
           rename 's/release-unsigned-signed/release/' *.apk
+          mv app-full-arm64-v8a-release.apk "PKTube-${VERSION}-arm64.apk"
         working-directory: android/app/build/outputs/apk/full/release
 
       - uses: softprops/action-gh-release@v2
         name: upload apk
         with:
+          name: PKTube ${{ env.VERSION }}
           body_path: metadata/en-US/changelogs/${{ env.VERSION_CODE }}04.txt
-          files: android/app/build/outputs/apk/full/release/*-release.apk
+          files: android/app/build/outputs/apk/full/release/PKTube-${{ env.VERSION }}-arm64.apk

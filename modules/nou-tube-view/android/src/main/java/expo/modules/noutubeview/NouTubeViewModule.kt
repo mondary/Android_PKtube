@@ -513,6 +513,10 @@ class NouTubeViewModule : Module() {
       AsyncFunction("setLiked") { value: Boolean ->
         nouController.service?.setLiked(value)
       }
+
+      AsyncFunction("advanceCarQueue") { videoId: String ->
+        nouController.service?.advanceCarQueue(videoId) ?: false
+      }
     }
   }
 

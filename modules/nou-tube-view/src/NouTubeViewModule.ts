@@ -15,6 +15,8 @@ declare class NouTubeViewModule extends NativeModule {
   claimMediaSession(): Promise<void>
   /* Fills or empties the car's like button (see content/like.ts). */
   setLiked?(value: boolean): Promise<void>
+  /* Advances the Android Auto playlist queue when its current song ends. */
+  advanceCarQueue?(videoId: string): Promise<boolean>
   fetchFeed(url: string): Promise<{ ok: boolean; status: number; statusText: string; body: string }>
   setSettings(settings: {
     proxyEnabled?: boolean

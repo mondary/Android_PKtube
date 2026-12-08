@@ -1,0 +1,1 @@
+Android Auto now offers previous, play/pause, like, next and one cycling speed control, with no duplicate 1× button. Watch Later and browsed playlists advance to the next video, even when YouTube autoplay is off.

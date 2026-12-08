@@ -127,7 +127,9 @@ function skipToPrevious() {
   player?.previousVideo()
 }
 
-function skipToNext() {
+function skipToNext(expectedVideoId?: string) {
+  const player = getPlayer()
+  if (expectedVideoId && player?.getVideoData?.()?.video_id !== expectedVideoId) return
   const button = pressedNextButton
   pressedNextButton = undefined
   if (button?.isConnected) {
@@ -142,7 +144,7 @@ function skipToNext() {
     return
   }
   if (skipInPlaylist('next')) return
-  getPlayer()?.nextVideo()
+  player?.nextVideo()
 }
 
 function next() {
@@ -245,6 +247,7 @@ export function initNouTube() {
     next,
     // What next falls back to once the app found nothing left in the queue.
     skipToNext,
+    isCurrentVideo: (videoId: string) => getPlayer()?.getVideoData?.()?.video_id === videoId,
     seekBy: (delta: number) => getPlayer()?.seekBy(delta),
     seekTo: (seconds: number) => getPlayer()?.seekTo(seconds),
     getVideoUrl: () => getPlayer()?.getVideoUrl?.() || '',

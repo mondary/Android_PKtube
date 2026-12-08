@@ -132,4 +132,13 @@ describe('media navigation', () => {
     expect(clicks).toEqual(['next'])
     expect(page.calls).toEqual(['next'])
   })
+
+  it('does not auto-skip again if YouTube already advanced past the ended video', () => {
+    const page = browser('singleColumnWatchNextResults', ['aaa', 'bbb', 'ccc'], 'ccc')
+    const controls = initNouTube()
+    expect(controls.isCurrentVideo('bbb')).toBe(false)
+    controls.skipToNext('bbb')
+    expect(page.navigations).toEqual([])
+    expect(page.calls).toEqual([])
+  })
 })

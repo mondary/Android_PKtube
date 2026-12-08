@@ -47,10 +47,9 @@ import org.json.JSONObject
 // The speed button is a custom action, so it cannot ride on a media button
 // intent the way play/pause and skip do; it gets its own service intent.
 const val ACTION_CYCLE_PLAYBACK_RATE = "expo.modules.noutubeview.CYCLE_PLAYBACK_RATE"
-// The car's like button and its "back to normal speed" button are custom
-// actions, so they ride their own service intents like the speed cycle does.
+// The car's like button is a custom action, so it rides its own service intent
+// like the speed cycle does.
 const val ACTION_TOGGLE_LIKE = "expo.modules.noutubeview.TOGGLE_LIKE"
-const val ACTION_SET_NORMAL_RATE = "expo.modules.noutubeview.SET_NORMAL_RATE"
 private const val CAR_TAG = "NouService"
 private const val ROOT_ID = "root"
 private const val WATCH_LATER_ID = "watch-later"
@@ -68,6 +67,13 @@ private val GOOGLE_MEDIA_CLIENTS = setOf(
 // A single button can only walk one way through the rates, so keep the list
 // short: the full set lives behind the toolbar's speed control.
 private val PLAYBACK_RATE_CYCLE = listOf(1.0, 1.25, 1.5, 1.75, 2.0)
+
+private data class NouCarPlayable(
+  val item: NouCarItem,
+  val queueId: String? = null,
+  val queue: List<NouCarItem>? = null,
+  val index: Int = -1,
+)
 
 // The button shows the rate it is set to rather than a fixed icon, and a custom
 // action's icon has to be a resource, so every rate the toolbar offers has one
@@ -115,10 +121,13 @@ class NouService : MediaBrowserServiceCompat() {
   private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
   private val carScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private val catalog by lazy { NouCarCatalog(this) }
-  private val carItems = android.util.LruCache<String, NouCarItem>(400)
+  private val carItems = android.util.LruCache<String, NouCarPlayable>(400)
   private var carSearch: Job? = null
   @Volatile private var carPlayback: NouCarPlayback? = null
   private var carItem: NouCarItem? = null
+  private var carQueue: List<NouCarItem>? = null
+  private var carQueueId: String? = null
+  private var carQueueIndex = -1
   private var carDuration = 0L
   // What the like button draws, kept from the page that plays.
   private var liked = false
@@ -204,13 +213,16 @@ class NouService : MediaBrowserServiceCompat() {
         folder("library", getString(R.string.car_library)),
       ))
       parentId == "history" || parentId == "library" -> result.sendResult(localItems(parentId))
-      parentId == WATCH_LATER_ID -> loadItems(result) { catalog.playlist("WL")?.map(::playable) }
+      parentId == WATCH_LATER_ID -> loadItems(result) {
+        catalog.playlist("WL")?.let { playlistItems("WL", it) }
+      }
       parentId == PLAYLISTS_ID -> loadItems(result) {
         catalog.playlists()?.map { folder(PLAYLIST_PREFIX + it.id, it.title, artwork = it.artwork) }
       }
       parentId == YOUTUBE_HISTORY_ID -> loadItems(result) { catalog.history()?.map(::playable) }
       parentId.startsWith(PLAYLIST_PREFIX) -> loadItems(result) {
-        catalog.playlist(parentId.removePrefix(PLAYLIST_PREFIX))?.map(::playable)
+        val playlistId = parentId.removePrefix(PLAYLIST_PREFIX)
+        catalog.playlist(playlistId)?.let { playlistItems(playlistId, it) }
       }
       else -> result.sendResult(mutableListOf())
     }
@@ -253,9 +265,28 @@ class NouService : MediaBrowserServiceCompat() {
       MediaBrowserCompat.MediaItem.FLAG_BROWSABLE,
     )
 
-  private fun playable(item: NouCarItem): MediaBrowserCompat.MediaItem {
-    val id = VIDEO_PREFIX + item.id
-    carItems.put(id, item)
+  private fun playlistItems(playlistId: String, items: List<NouCarItem>): List<MediaBrowserCompat.MediaItem> =
+    items.mapIndexed { index, item ->
+      playable(NouCarPlayable(item, playlistId, items, index))
+    }
+
+  private fun playable(item: NouCarItem): MediaBrowserCompat.MediaItem = playable(NouCarPlayable(item))
+
+  private fun playable(playable: NouCarPlayable): MediaBrowserCompat.MediaItem {
+    val item = playable.item
+    // Include playlist identity in the media id so the same video can be
+    // selected from different lists without losing the queue it belongs to.
+    val id = buildString {
+      append(VIDEO_PREFIX)
+      append(item.id)
+      if (playable.queue != null && playable.queueId != null) {
+        append(':')
+        append(playable.queueId)
+        append(':')
+        append(playable.index)
+      }
+    }
+    carItems.put(id, playable)
     return MediaBrowserCompat.MediaItem(MediaDescriptionCompat.Builder()
       .setMediaId(id)
       .setTitle(item.title)
@@ -315,9 +346,6 @@ class NouService : MediaBrowserServiceCompat() {
     if (intent?.action == ACTION_TOGGLE_LIKE && mediaSession != null) {
       toggleLike()
     }
-    if (intent?.action == ACTION_SET_NORMAL_RATE && mediaSession != null) {
-      setNormalRate()
-    }
     // The car or the phone binds again when it needs this service.
     return START_NOT_STICKY
   }
@@ -371,9 +399,31 @@ class NouService : MediaBrowserServiceCompat() {
     carPlayback?.close()
     carPlayback = null
     carItem = null
+    carQueue = null
+    carQueueId = null
+    carQueueIndex = -1
     carDuration = 0
     stateBuilder = null
   }
+
+  private fun skipCarQueue(direction: Int): Boolean {
+    val queue = carQueue ?: return false
+    val nextIndex = carQueueIndex + direction
+    if (nextIndex !in queue.indices) return true
+    playCar(NouCarPlayable(queue[nextIndex], carQueueId, queue, nextIndex))
+    return true
+  }
+
+  fun advanceCarQueue(expectedVideoId: String): Boolean {
+    if (carItem?.id != expectedVideoId) return false
+    return skipCarQueue(1)
+  }
+
+  private fun canSkipPrevious(): Boolean =
+    carQueue?.let { carQueueIndex > 0 } ?: (carItem == null)
+
+  private fun canSkipNext(): Boolean =
+    carQueue?.let { carQueueIndex in 0 until it.lastIndex } ?: (carItem == null)
 
   private fun seekPlayback(offset: Long) {
     val player = carPlayback
@@ -396,10 +446,14 @@ class NouService : MediaBrowserServiceCompat() {
     postNotification()
   }
 
-  private fun playCar(item: NouCarItem) {
+  private fun playCar(playable: NouCarPlayable) {
+    val item = playable.item
     phoneCommand("NouTube.pause()")
     carSearch?.cancel()
     carItem = item
+    carQueue = playable.queue
+    carQueueId = playable.queueId
+    carQueueIndex = playable.index
     carDuration = 0
     stateBuilder = null
     notificationDismissed = false
@@ -415,7 +469,8 @@ class NouService : MediaBrowserServiceCompat() {
     // any other YouTube playback, the car included. The hidden player stays as
     // the fallback for when that page cannot take the video (app gone, a page
     // that is not YouTube).
-    val url = "$CAR_YOUTUBE/watch?v=${item.id}"
+    val playlist = playable.queueId?.let { "&list=${Uri.encode(it)}" }.orEmpty()
+    val url = "$CAR_YOUTUBE/watch?v=${item.id}$playlist"
     try {
       phone.evaluateJavascript(
         "window.NouTube?.navigateWatch?.(${JSONObject.quote(url)}) ? 'ok' : 'no'",
@@ -444,6 +499,7 @@ class NouService : MediaBrowserServiceCompat() {
           }
           notifyMediaProgress(playing, position)
         },
+        ended = { skipCarQueue(1) },
         failed = {
           closeCarPlayback()
           carError(R.string.car_playback_failed)
@@ -469,9 +525,13 @@ class NouService : MediaBrowserServiceCompat() {
       override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
         if (mediaId == null || !mediaId.startsWith(VIDEO_PREFIX)) return
         val value = mediaId.removePrefix(VIDEO_PREFIX)
-        val id = value.takeIf(CAR_VIDEO_ID::matches) ?: youtubeVideoId(Uri.parse(value)) ?: return
+        val playable = carItems.get(mediaId)
+        val id = playable?.item?.id
+          ?: value.substringBefore(':').takeIf(CAR_VIDEO_ID::matches)
+          ?: youtubeVideoId(Uri.parse(value))
+          ?: return
         carSearch?.cancel()
-        playCar(carItems.get(mediaId) ?: NouCarItem(id, "YouTube"))
+        playCar(playable ?: NouCarPlayable(NouCarItem(id, "YouTube")))
       }
 
       override fun onPlayFromSearch(query: String?, extras: Bundle?) {
@@ -489,7 +549,7 @@ class NouService : MediaBrowserServiceCompat() {
             null
           }
           val first = matches?.firstOrNull()
-          if (first != null) playCar(first)
+          if (first != null) playCar(NouCarPlayable(first))
           else carError(if (matches == null) R.string.car_browse_failed else R.string.car_no_results)
         }
       }
@@ -499,11 +559,11 @@ class NouService : MediaBrowserServiceCompat() {
       }
 
       override fun onSkipToPrevious() {
-        if (carPlayback == null) phoneCommand("NouTube.prev()")
+        if (!skipCarQueue(-1) && carPlayback == null) phoneCommand("NouTube.prev()")
       }
 
       override fun onSkipToNext() {
-        if (carPlayback == null) phoneCommand("NouTube.next()")
+        if (!skipCarQueue(1) && carPlayback == null) phoneCommand("NouTube.next()")
       }
 
       override fun onRewind() {
@@ -522,10 +582,7 @@ class NouService : MediaBrowserServiceCompat() {
 
       override fun onCustomAction(action: String?, extras: Bundle?) {
         when (action) {
-          "Rewind" -> seekPlayback(-10)
-          "Forward" -> seekPlayback(30)
           "Speed" -> cyclePlaybackRate()
-          "NormalSpeed" -> setNormalRate()
           "Like" -> toggleLike()
           "Close" -> {
             onStop()
@@ -552,14 +609,6 @@ class NouService : MediaBrowserServiceCompat() {
     NouMediaButtons.playbackRate = next
     val player = carPlayback
     if (player != null) player.setRate(next) else phoneCommand("NouTube.setPlaybackRate($next)")
-    refreshNotification()
-  }
-
-  // One tap back to 1×: a podcast speed otherwise follows into the next song.
-  private fun setNormalRate() {
-    NouMediaButtons.playbackRate = 1.0
-    val player = carPlayback
-    if (player != null) player.setRate(1.0) else phoneCommand("NouTube.setPlaybackRate(1)")
     refreshNotification()
   }
 
@@ -642,12 +691,6 @@ class NouService : MediaBrowserServiceCompat() {
       Intent(this, NouService::class.java).setAction(ACTION_TOGGLE_LIKE),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
-    val normalSpeedActionIntent = PendingIntent.getService(
-      this,
-      3,
-      Intent(this, NouService::class.java).setAction(ACTION_SET_NORMAL_RATE),
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
 
     val statePlaying = mediaSession?.getController()?.getPlaybackState()?.state == PlaybackStateCompat.STATE_PLAYING
     val builder = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -664,7 +707,7 @@ class NouService : MediaBrowserServiceCompat() {
     // of the optional buttons are on.
     val compactActions = mutableListOf<Int>()
     var actionIndex = 0
-    if (NouMediaButtons.showPrev && carItem == null) {
+    if (NouMediaButtons.showPrev && canSkipPrevious()) {
       builder.addAction(android.R.drawable.ic_media_previous, "Previous", prevActionIntent)
       compactActions.add(actionIndex++)
     }
@@ -674,7 +717,7 @@ class NouService : MediaBrowserServiceCompat() {
       playActionIntent
     )
     compactActions.add(actionIndex++)
-    if (NouMediaButtons.showNext && carItem == null) {
+    if (NouMediaButtons.showNext && canSkipNext()) {
       builder.addAction(android.R.drawable.ic_media_next, "Next", nextActionIntent)
       compactActions.add(actionIndex)
     }
@@ -685,9 +728,6 @@ class NouService : MediaBrowserServiceCompat() {
     // are more buttons on than the shade will draw.
     if (NouMediaButtons.showLike) {
       builder.addAction(if (liked) R.drawable.liked else R.drawable.like, if (liked) "Liked" else "Like", likeActionIntent)
-    }
-    if (NouMediaButtons.showSpeed && NouMediaButtons.playbackRate != 1.0) {
-      builder.addAction(R.drawable.speed_1x, "1×", normalSpeedActionIntent)
     }
     if (NouMediaButtons.showRewind) {
       builder.addAction(R.drawable.rewind, "Rewind", rewindActionIntent)
@@ -730,22 +770,6 @@ class NouService : MediaBrowserServiceCompat() {
           ).build()
         )
       }
-      // Only while it can do something: a "1×" button at 1× would be a dead slot.
-      if (NouMediaButtons.showSpeed && NouMediaButtons.playbackRate != 1.0) {
-        builder.addCustomAction(
-          PlaybackStateCompat.CustomAction.Builder("NormalSpeed", "1×", R.drawable.speed_1x).build()
-        )
-      }
-      if (NouMediaButtons.showRewind) {
-        builder.addCustomAction(
-          PlaybackStateCompat.CustomAction.Builder("Rewind", "Rewind", R.drawable.rewind).build()
-        )
-      }
-      if (NouMediaButtons.showForward) {
-        builder.addCustomAction(
-          PlaybackStateCompat.CustomAction.Builder("Forward", "Forward", R.drawable.forward).build()
-        )
-      }
       if (NouMediaButtons.showSpeed) {
         builder.addCustomAction(
           PlaybackStateCompat.CustomAction.Builder(
@@ -770,17 +794,11 @@ class NouService : MediaBrowserServiceCompat() {
         PlaybackStateCompat.ACTION_SEEK_TO or
         PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or
         PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH
-      if (NouMediaButtons.showPrev && carItem == null) {
+      if (NouMediaButtons.showPrev && canSkipPrevious()) {
         actions = actions or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
       }
-      if (NouMediaButtons.showNext && carItem == null) {
+      if (NouMediaButtons.showNext && canSkipNext()) {
         actions = actions or PlaybackStateCompat.ACTION_SKIP_TO_NEXT
-      }
-      if (NouMediaButtons.showRewind) {
-        actions = actions or PlaybackStateCompat.ACTION_REWIND
-      }
-      if (NouMediaButtons.showForward) {
-        actions = actions or PlaybackStateCompat.ACTION_FAST_FORWARD
       }
       stateBuilder = builder.setActions(actions)
     }
