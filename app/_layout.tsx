@@ -14,6 +14,7 @@ import { nIf } from '@/lib/utils'
 import { applyPalette, getDynamicPalette } from '@/lib/dynamic-palette'
 import { dynamicPalette$ } from '@/lib/theme'
 import { syncFeedNotificationTask } from '@/lib/feed-notifications'
+import { listenUpdateChecks, syncUpdateCheckTask } from '@/lib/update-checker'
 
 function RootLayoutContent() {
   const feedsEnabled = useValue(settings$.feedsEnabled)
@@ -21,12 +22,17 @@ function RootLayoutContent() {
   useEffect(() => {
     const reconcile = () => {
       void syncFeedNotificationTask().catch((error) => console.error('Feed background task registration failed:', error))
+      void syncUpdateCheckTask().catch((error) => console.error('Update background task registration failed:', error))
     }
     reconcile()
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') reconcile()
     })
-    return () => subscription.remove()
+    const stopUpdateChecks = listenUpdateChecks()
+    return () => {
+      subscription.remove()
+      stopUpdateChecks()
+    }
   }, [feedsEnabled, feedNotificationsEnabled])
 
   useObserveEffect(settings$.theme, ({ value }) => {

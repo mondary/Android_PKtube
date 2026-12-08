@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.71]
+
+- L'application vérifie les mises à jour à l'ouverture (au plus une fois par heure) et via une tâche d'arrière-plan légère (environ toutes les 6 h) : une nouvelle version annonce par un toast dans l'app ou une notification, une seule fois par version, avec raccourci vers l'installation.
+
 ## [2026.12.70]
 
 - Mini-lecture déclenchée par toute lecture, y compris muette, et même depuis un autre onglet : quitter le service met dans le coin ce qui joue vraiment.

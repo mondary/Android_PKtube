@@ -547,6 +547,7 @@
     "current": "Version actuelle",
     "checking": "Vérification des mises à jour…",
     "available": "La version {{version}} est disponible",
+    "availableToast": "Mise à jour {{version}} disponible — appuie pour l'installer.",
     "size": "Taille : {{size}}",
     "notes": "Nouveautés",
     "download": "Télécharger la mise à jour",

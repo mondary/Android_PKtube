@@ -1,0 +1,1 @@
+The app now checks for updates on open (at most hourly) and through a light background task (about every 6 hours); a new version announces once via an in-app toast or a notification, tapping it opens the installer.

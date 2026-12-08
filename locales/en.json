@@ -137,6 +137,7 @@
     "current": "Current version",
     "checking": "Checking for updates…",
     "available": "Version {{version}} is available",
+    "availableToast": "Update {{version}} available — tap to install.",
     "size": "Size: {{size}}",
     "notes": "What's new",
     "download": "Download update",
