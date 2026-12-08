@@ -1,0 +1,1 @@
+The corner mini player now triggers on any playing media, muted included, even from another tab. Leaving the app with a browser video playing hands it to Android picture-in-picture. The bubble becomes a permanent media bar with play/pause, progress, source and a way back to the playing tab.

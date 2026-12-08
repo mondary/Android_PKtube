@@ -106,6 +106,9 @@ export function closeWebBrowser() {
  * follows in the corner mini player; without one the browser simply closes.
  */
 export function leaveWebBrowser() {
+  // The corner must show what actually plays, even from another tab.
+  const promote = ui$.promoteAudible.peek() as (() => void) | undefined
+  promote?.()
   if (ui$.webMiniReady.peek()) ui$.webMini.set(true)
   else closeWebBrowser()
 }

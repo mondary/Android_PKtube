@@ -83,8 +83,11 @@ interface Store {
   webHomeOpen: boolean
   // Media that plays in the browser's tabs, so a sounding background page can
   // always be identified and stopped from the small bubble.
-  audibleSources: { key: string; label: string }[]
-  audibleCommand: { key: string; action: 'pause' | 'focus' } | null
+  audibleSources: { key: string; label: string; playing: boolean; current: number; duration: number }[]
+  audibleCommand: { key: string; action: 'pause' | 'play' | 'focus' } | null
+  // Set by the browser page: before shrinking to the corner, promote the tab
+  // whose media plays so the mini shows what actually sounds.
+  promoteAudible?: () => void
   shareModalUrls: { pageUrl: string; videoUrl: string } | null
 
   translation: {
@@ -154,6 +157,7 @@ export const ui$ = observable<Store>({
   webHomeOpen: true,
   audibleSources: [],
   audibleCommand: null,
+  promoteAudible: undefined,
   shareModalUrls: null,
 
   translation: null,

@@ -112,10 +112,10 @@
       }
       const sendState = (force = false) => {
         if (!video.isConnected) return
-        // Only a player PKTube attached its controls to, or the one the page
-        // put in fullscreen, reports: a social feed can hold many autoplay
-        // videos and each report crosses the native bridge.
-        if (!wanted && fullscreenPlayer !== video) return
+      // Only a player PKTube attached its controls to, the one the page put
+      // in fullscreen, or a playing one reports: a paused unknown video would
+      // only add noise, but the playing ones feed the unified media bar.
+      if (!wanted && fullscreenPlayer !== video && video.paused) return
         const now = Date.now()
         if (!force && now - lastState < 450) return
         lastState = now

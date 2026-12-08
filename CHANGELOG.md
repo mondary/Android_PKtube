@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.70]
+
+- Mini-lecture déclenchée par toute lecture, y compris muette, et même depuis un autre onglet : quitter le service met dans le coin ce qui joue vraiment.
+- En quittant l'application avec une vidéo de navigateur en lecture, le Picture-in-Picture système Android l'affiche, comme pour YouTube (réglable via l'option Picture-in-Picture).
+- La bulle devient une barre média permanente : play/pause, progression (temps / durée), nom de la source, retour à l'onglet qui joue, et stop.
+
 ## [2026.12.69]
 
 - La mini-lecture devient universelle : quitter X, Instagram, Facebook ou n'importe quel site garde dans le coin la vidéo qui a du son ; lancer une vidéo YouTube la remplace en coupant la lecture de la page. Une vidéo muette (reels automatiques) ne déclenche pas la mini-lecture, et la bulle reste là pour l'identifier et la couper.

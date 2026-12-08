@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme } from 'react-native'
+import { Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme } from 'react-native'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import PKWebModule, { PKWebView, type PKWebViewRef, type PKWebState } from '@/modules/pk-web'
+import NouTubeViewModule from '@/modules/nou-tube-view'
 import { ui$, updateUrl } from '@/states/ui'
 import { settings$ } from '@/states/settings'
 import { retryNativeViewCall } from '@/lib/native-view-call'
@@ -248,42 +249,60 @@ export const WebBrowser = () => {
   ) : null
 }
 
-/** The always-present list of media that plays where the user cannot see it. */
+/** The always-present media bar: what plays where, with its controls. */
 function AudibleBubble() {
   const sources = useValue(ui$.audibleSources)
   if (!sources.length) return null
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, bottom: 96, gap: 6, zIndex: 30 }}>
-      {sources.map(source => (
-        <View
-          key={source.key}
-          pointerEvents="auto"
-          className="flex-row items-center gap-1 rounded-full bg-[#27272aF2] py-1 pl-3 pr-1"
-          style={{ elevation: 6 }}
-        >
-          <Pressable
-            onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'focus' })}
-            hitSlop={6}
-            className="flex-1 flex-row items-center gap-2"
-            accessibilityRole="button"
-            accessibilityLabel={source.label}
-          >
-            <MaterialIcons name="volume-up" size={16} color="#c7d2fe" />
-            <NouText numberOfLines={1} className="max-w-[220px] text-xs font-semibold text-white">
-              {source.label || t('web.sitePlayer')}
-            </NouText>
-          </Pressable>
-          <Pressable
-            onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'pause' })}
-            hitSlop={6}
-            className="h-7 w-7 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
-            accessibilityRole="button"
-            accessibilityLabel={t('web.stop')}
-          >
-            <MaterialIcons name="stop" size={14} color="white" />
-          </Pressable>
-        </View>
-      ))}
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 96, gap: 6, zIndex: 30 }}>
+      {sources.map(source => {
+        const ratio = source.duration > 0 ? Math.min(1, Math.max(0, source.current / source.duration)) : 0
+        return (
+          <View key={source.key} pointerEvents="auto" className="rounded-2xl bg-[#27272aF2] p-1.5" style={{ elevation: 6 }}>
+            <View className="flex-row items-center gap-1.5">
+              <Pressable
+                onPress={() => ui$.audibleCommand.set({ key: source.key, action: source.playing ? 'pause' : 'play' })}
+                hitSlop={6}
+                className="h-9 w-9 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
+                accessibilityRole="button"
+                accessibilityLabel={source.playing ? t('menus.pause', 'Pause') : t('menus.play', 'Play')}
+              >
+                <MaterialIcons name={source.playing ? 'pause' : 'play-arrow'} size={22} color="#c7d2fe" />
+              </Pressable>
+              <Pressable
+                onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'focus' })}
+                hitSlop={6}
+                className="flex-1 flex-row items-center justify-between gap-2"
+                accessibilityRole="button"
+                accessibilityLabel={source.label}
+              >
+                <NouText numberOfLines={1} className="flex-1 text-xs font-semibold text-white">
+                  {source.label || t('web.sitePlayer')}
+                </NouText>
+                {source.duration > 0 ? (
+                  <NouText className="text-[10px] text-white/60">
+                    {clock(source.current)} / {clock(source.duration)}
+                  </NouText>
+                ) : null}
+              </Pressable>
+              <Pressable
+                onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'pause' })}
+                hitSlop={6}
+                className="h-8 w-8 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
+                accessibilityRole="button"
+                accessibilityLabel={t('web.stop')}
+              >
+                <MaterialIcons name="close" size={16} color="white" />
+              </Pressable>
+            </View>
+            {source.duration > 0 ? (
+              <View className="ml-11 mt-1 h-1 overflow-hidden rounded-full bg-white/15">
+                <View className="h-full bg-indigo-400" style={{ width: `${Math.max(2, ratio * 100)}%` }} />
+              </View>
+            ) : null}
+          </View>
+        )
+      })}
     </View>
   )
 }
@@ -381,9 +400,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // A video can follow into the corner when the page is in fullscreen (the
   // picture fills the view) or when the player is in the page itself.
   const miniReady = (!!playingId && (fullscreen || playback[playingId]?.top === true))
-    // A sounding video of the active tab can follow into the corner even
-    // without controls: the mini shows the page, so it works on any site.
-    || Object.values(audible).some(item => item.tab === activeId && item.playing && !item.muted)
+    // Any playing media of the active tab can follow into the corner — sound
+    // alone counts: the mini shows the page, so it works on any site.
+    || Object.values(audible).some(item => item.tab === activeId && item.playing)
   // Media that sounds somewhere the user cannot see: not the active tab's
   // overlay player, not the mini player. The bubble lists it permanently.
   const audibleSources = Object.entries(audible)
@@ -392,21 +411,53 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     .map(([id, item]) => {
       const tab = tabs.find((entry) => entry.id === item.tab)
       const title = tab?.players?.find(player => player.url === id)?.title || tab?.state.title || tab?.url || ''
-      return { key: id, tab: item.tab, label: title }
+      const progress = playback[id]
+      return { key: id, tab: item.tab, label: title, playing: item.playing, current: progress?.current ?? 0, duration: progress?.duration ?? 0 }
     })
   const audibleSourcesKey = JSON.stringify(audibleSources)
   const audibleRef = useRef(audible)
   useEffect(() => { audibleRef.current = audible })
   useEffect(() => {
-    ui$.audibleSources.set(JSON.parse(audibleSourcesKey) as { key: string; label: string }[])
+    ui$.audibleSources.set(JSON.parse(audibleSourcesKey) as { key: string; label: string; playing: boolean; current: number; duration: number }[])
   }, [audibleSourcesKey])
-  useEffect(() => () => ui$.audibleSources.set([]), [])
+  // Before the browser shrinks to the corner, bring forward the tab whose
+  // media plays, so the mini shows what actually sounds.
+  useEffect(() => {
+    ui$.promoteAudible.set(() => {
+      const playing = Object.entries(audibleRef.current).filter(([, item]) => item.playing)
+      const chosen = playing.find(([, item]) => item.tab === activeIdRef.current) ?? playing[0]
+      if (!chosen) return
+      const tab = tabsRef.current.find((entry) => entry.id === chosen[1].tab)
+      if (tab && tab.id !== activeIdRef.current) selectTab(tab)
+    })
+  }, [])
+  useEffect(() => () => {
+    ui$.audibleSources.set([])
+    ui$.promoteAudible.set(undefined)
+  }, [])
+  // Leaving the app with playing page media hands it to the system picture in
+  // picture, like the YouTube player already does.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'background' || !ui$.webOpen.peek() || !settings$.pictureInPicture.peek()) return
+      const playing = Object.entries(audibleRef.current).filter(([, item]) => item.playing)
+      if (!playing.length) return
+      const chosen = playing.find(([, item]) => item.tab === activeIdRef.current) ?? playing[0]
+      const tab = tabsRef.current.find((entry) => entry.id === chosen[1].tab)
+      if (tab && tab.id !== activeIdRef.current) selectTab(tab)
+      ui$.webMini.set(false)
+      void (NouTubeViewModule as { enterPictureInPicture?: () => Promise<unknown> }).enterPictureInPicture?.()
+    })
+    return () => subscription.remove()
+  }, [])
   useEffect(() => {
     if (!audibleCommand) return
     const item = audibleRef.current[audibleCommand.key]
     if (item) {
       if (audibleCommand.action === 'pause') {
         void refs.current[item.tab]?.controlVideo(audibleCommand.key, 'pause', 0).catch(() => false)
+      } else if (audibleCommand.action === 'play') {
+        void refs.current[item.tab]?.controlVideo(audibleCommand.key, 'play', 0).catch(() => false)
       } else if (ui$.webOpen.peek()) {
         const tab = tabsRef.current.find((entry) => entry.id === item.tab)
         if (tab) {
