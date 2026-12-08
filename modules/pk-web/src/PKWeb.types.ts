@@ -71,6 +71,7 @@ export type PKWebViewProps = {
       referer?: string
       cookies?: string
       userAgent?: string
+      playing?: boolean
     }
   }) => void
 }

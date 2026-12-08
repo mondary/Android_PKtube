@@ -1,0 +1,1 @@
+Adds a permanent bubble for any video or audio playing in a browser tab, even in the background, with its source and a stop button; tapping it opens the playing tab.

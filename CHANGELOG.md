@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.62]
+
+- Nouvelle bulle permanente : toute vidéo ou son qui joue dans un onglet du navigateur, même en arrière-plan, s'affiche avec sa source et un bouton stop — plus de son mystère sans savoir d'où il vient. Un appui sur la bulle rejoint l'onglet qui joue.
+
 ## [2026.12.61]
 
 - La recherche de mise à jour examine les dix dernières versions GitHub et retient la plus récente, au lieu du seul badge « latest » que deux builds finis dans le désordre laissaient sur une version ancienne.

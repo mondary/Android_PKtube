@@ -232,17 +232,60 @@ export const WebBrowser = () => {
   if (!isAndroid) return null
   return (visited || open) ? (
     <View
-      style={[StyleSheet.absoluteFill, { display: open ? 'flex' : 'none' }]}
-      pointerEvents={mini ? 'box-none' : 'auto'}
+      style={[StyleSheet.absoluteFill, { display: 'flex' }]}
+      pointerEvents="box-none"
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout
         setArea((current) => (current.width === width && current.height === height ? current : { width, height }))
         if (!mini) setPageSize((current) => (current.width === width && current.height === height ? current : { width, height }))
       }}
     >
-      <WebBrowserPage open={open} mini={mini} area={area} pageSize={pageSize} />
+      <View style={{ flex: 1, display: open ? 'flex' : 'none' }} pointerEvents={mini ? 'box-none' : 'auto'}>
+        <WebBrowserPage open={open} mini={mini} area={area} pageSize={pageSize} />
+      </View>
+      <AudibleBubble />
     </View>
   ) : null
+}
+
+/** The always-present list of media that plays where the user cannot see it. */
+function AudibleBubble() {
+  const sources = useValue(ui$.audibleSources)
+  if (!sources.length) return null
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, bottom: 96, gap: 6, zIndex: 30 }}>
+      {sources.map(source => (
+        <View
+          key={source.key}
+          pointerEvents="auto"
+          className="flex-row items-center gap-1 rounded-full bg-[#27272aF2] py-1 pl-3 pr-1"
+          style={{ elevation: 6 }}
+        >
+          <Pressable
+            onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'focus' })}
+            hitSlop={6}
+            className="flex-1 flex-row items-center gap-2"
+            accessibilityRole="button"
+            accessibilityLabel={source.label}
+          >
+            <MaterialIcons name="volume-up" size={16} color="#c7d2fe" />
+            <NouText numberOfLines={1} className="max-w-[220px] text-xs font-semibold text-white">
+              {source.label || t('web.sitePlayer')}
+            </NouText>
+          </Pressable>
+          <Pressable
+            onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'pause' })}
+            hitSlop={6}
+            className="h-7 w-7 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
+            accessibilityRole="button"
+            accessibilityLabel={t('web.stop')}
+          >
+            <MaterialIcons name="stop" size={14} color="white" />
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  )
 }
 
 function WebBrowserPage({ open, mini, area, pageSize }: {
@@ -255,6 +298,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const request = useValue(ui$.webRequest)
   const target = useValue(ui$.webUrl)
   const requestedService = useValue(ui$.webService)
+  const audibleCommand = useValue(ui$.audibleCommand)
   const extensionsOpen = useValue(ui$.webExtensionsOpen)
   const bookmarks = useValue(settings$.webBookmarks)
   const insets = useSafeAreaInsets()
@@ -282,6 +326,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // Every page player of every tab, by port. Only one that plays, or that PKTube
   // attached its controls to, ever reports.
   const [playback, setPlayback] = useState<Record<string, Playback>>({})
+  // Which media of which tab currently plays, attached or not: the bubble shows
+  // the ones the user cannot see.
+  const [audible, setAudible] = useState<Record<string, { tab: string; playing: boolean }>>({})
   // The player the mini player shows, fixed when the browser shrinks.
   const [miniPlayer, setMiniPlayer] = useState('')
   const [locked, setLocked] = useState(false)
@@ -334,6 +381,39 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // A video can follow into the corner when the page is in fullscreen (the
   // picture fills the view) or when the player is in the page itself.
   const miniReady = !!playingId && (fullscreen || playback[playingId]?.top === true)
+  // Media that sounds somewhere the user cannot see: not the active tab's
+  // overlay player, not the mini player. The bubble lists it permanently.
+  const audibleSources = Object.entries(audible)
+    .filter(([, item]) => item.playing)
+    .filter(([id]) => !((mini && id === miniPlayer) || (overlay && id === sitePlayer)))
+    .map(([id, item]) => {
+      const tab = tabs.find((entry) => entry.id === item.tab)
+      const title = tab?.players?.find(player => player.url === id)?.title || tab?.state.title || tab?.url || ''
+      return { key: id, tab: item.tab, label: title }
+    })
+  const audibleSourcesKey = JSON.stringify(audibleSources)
+  const audibleRef = useRef(audible)
+  useEffect(() => { audibleRef.current = audible })
+  useEffect(() => {
+    ui$.audibleSources.set(JSON.parse(audibleSourcesKey) as { key: string; label: string }[])
+  }, [audibleSourcesKey])
+  useEffect(() => () => ui$.audibleSources.set([]), [])
+  useEffect(() => {
+    if (!audibleCommand) return
+    const item = audibleRef.current[audibleCommand.key]
+    if (item) {
+      if (audibleCommand.action === 'pause') {
+        void refs.current[item.tab]?.controlVideo(audibleCommand.key, 'pause', 0).catch(() => false)
+      } else if (ui$.webOpen.peek()) {
+        const tab = tabsRef.current.find((entry) => entry.id === item.tab)
+        if (tab) {
+          ui$.webMini.set(false)
+          selectTab(tab)
+        }
+      }
+    }
+    ui$.audibleCommand.set(null)
+  }, [audibleCommand])
   const stateRef = useRef(state)
   const fullscreenRef = useRef(fullscreen)
   const playingRef = useRef(playingId)
@@ -591,6 +671,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     refs.current[id] = null
     loadedIds.current.delete(id)
     setPreviews(current => { const next = { ...current }; delete next[id]; return next })
+    setAudible(current => Object.fromEntries(Object.entries(current).filter(([, item]) => item.tab !== id)))
     if (current.length === 1) {
       const replacement = { id: String(nextId.current++), url: 'about:blank', state: EMPTY }
       setTabs([replacement])
@@ -1141,6 +1222,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                     fullscreenPlayer: message.type === 'site-fullscreen' ? message.url
                       : entry.fullscreenPlayer === message.url ? undefined : entry.fullscreenPlayer,
                   }))
+                  return
+                }
+                if (message.type === 'site-audible' && message.url) {
+                  setAudible(current => ({ ...current, [message.url!]: { tab: tab.id, playing: message.playing === true } }))
                   return
                 }
                 if ((message.type === 'site-player' || message.type === 'remove-player') && message.url) {

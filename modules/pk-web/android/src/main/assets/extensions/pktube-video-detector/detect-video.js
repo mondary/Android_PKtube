@@ -143,9 +143,21 @@
       for (const name of stateEvents) {
         video.addEventListener(name, onStateChange)
       }
+      // Playing or not reaches the app for every media element, attached or
+      // not: a background tab that sounds must stay identifiable.
+      const audibleEvents = ['play', 'pause', 'ended']
+      const onAudible = () => {
+        try {
+          port.postMessage(JSON.stringify({ kind: 'audible', playing: !video.paused }))
+        } catch { /* the port is closing */ }
+      }
+      for (const name of audibleEvents) {
+        video.addEventListener(name, onAudible)
+      }
       port.onDisconnect.addListener(() => {
         clearInterval(timer)
         for (const name of stateEvents) video.removeEventListener(name, onStateChange)
+        for (const name of audibleEvents) video.removeEventListener(name, onAudible)
         restoreFit()
         players.delete(video)
       })
@@ -202,7 +214,7 @@
         port.disconnect()
       }
     }
-    const videos = Array.from(document.querySelectorAll('video'))
+    const videos = Array.from(document.querySelectorAll('video, audio'))
     if (isYouTubeVideoPage() && videos.length > 0) report(location.href, true)
     for (const video of videos) {
       attach(video)
