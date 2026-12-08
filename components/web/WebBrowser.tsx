@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme } from 'react-native'
+import { Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
@@ -249,60 +250,167 @@ export const WebBrowser = () => {
   ) : null
 }
 
-/** The always-present media bar: what plays where, with its controls. */
+const MEDIA_CHIP_SIZE = 44
+const MEDIA_CHIP_MARGIN = 14
+const MEDIA_CHIP_POSITION_KEY = 'pktube.mediaChip.position'
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
+
+/**
+ * One discreet, draggable chip for the single media player. A tap unfolds the
+ * controls above it; scrolling a social feed never stacks more of them.
+ */
 function AudibleBubble() {
   const sources = useValue(ui$.audibleSources)
+  const insets = useSafeAreaInsets()
+  const { width, height } = useWindowDimensions()
+  const [expanded, setExpanded] = useState(false)
+  const [saved, setSaved] = useState<{ x: number; y: number } | null>(null)
+  const [drag, setDrag] = useState({ x: 0, y: 0 })
+  const roomX = Math.max(1, width - MEDIA_CHIP_SIZE - MEDIA_CHIP_MARGIN * 2)
+  const roomY = Math.max(1, height - insets.top - insets.bottom - MEDIA_CHIP_SIZE - MEDIA_CHIP_MARGIN * 2)
+  const position = saved ?? { x: 0, y: 1 }
+  const left = MEDIA_CHIP_MARGIN + position.x * roomX
+  const top = insets.top + MEDIA_CHIP_MARGIN + position.y * roomY
+  const frame = useRef({ left, top })
+  useEffect(() => {
+    frame.current = { left, top }
+  })
+  useEffect(() => {
+    let active = true
+    void AsyncStorage.getItem(MEDIA_CHIP_POSITION_KEY).then((raw) => {
+      if (!active || !raw) return
+      try {
+        const parsed = JSON.parse(raw) as { x: number; y: number }
+        if (Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) setSaved({ x: clamp01(parsed.x), y: clamp01(parsed.y) })
+      } catch { /* A damaged position falls back to the default corner. */ }
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [])
+  useEffect(() => {
+    if (!sources.length) setExpanded(false)
+  }, [sources.length])
+  const drop = (dx: number, dy: number) => {
+    const next = {
+      x: clamp01((frame.current.left + dx - MEDIA_CHIP_MARGIN) / roomX),
+      y: clamp01((frame.current.top + dy - insets.top - MEDIA_CHIP_MARGIN) / roomY),
+    }
+    setSaved(next)
+    setDrag({ x: 0, y: 0 })
+    void AsyncStorage.setItem(MEDIA_CHIP_POSITION_KEY, JSON.stringify(next)).catch(() => undefined)
+  }
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_event, gesture) => {
+        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6) setDrag({ x: gesture.dx, y: gesture.dy })
+      },
+      onPanResponderRelease: (_event, gesture) => {
+        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) < 6) {
+          setDrag({ x: 0, y: 0 })
+          setExpanded((value) => !value)
+          return
+        }
+        drop(gesture.dx, gesture.dy)
+      },
+      onPanResponderTerminate: (_event, gesture) => drop(gesture.dx, gesture.dy),
+    }),
+  ).current
   if (!sources.length) return null
+  const source = sources[0]
+  const ratio = source.duration > 0 ? Math.min(1, Math.max(0, source.current / source.duration)) : 0
+  const chipTop = top + drag.y
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 96, gap: 6, zIndex: 30 }}>
-      {sources.map(source => {
-        const ratio = source.duration > 0 ? Math.min(1, Math.max(0, source.current / source.duration)) : 0
-        return (
-          <View key={source.key} pointerEvents="auto" className="rounded-2xl bg-[#27272aF2] p-1.5" style={{ elevation: 6 }}>
-            <View className="flex-row items-center gap-1.5">
-              <Pressable
-                onPress={() => ui$.audibleCommand.set({ key: source.key, action: source.playing ? 'pause' : 'play' })}
-                hitSlop={6}
-                className="h-9 w-9 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
-                accessibilityRole="button"
-                accessibilityLabel={source.playing ? t('menus.pause', 'Pause') : t('menus.play', 'Play')}
-              >
-                <MaterialIcons name={source.playing ? 'pause' : 'play-arrow'} size={22} color="#c7d2fe" />
-              </Pressable>
-              <Pressable
-                onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'focus' })}
-                hitSlop={6}
-                className="flex-1 flex-row items-center justify-between gap-2"
-                accessibilityRole="button"
-                accessibilityLabel={source.label}
-              >
-                <NouText numberOfLines={1} className="flex-1 text-xs font-semibold text-white">
-                  {source.label || t('web.sitePlayer')}
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 30 }]}>
+      {expanded && (
+        <View
+          pointerEvents="auto"
+          className="rounded-2xl bg-[#27272aF2] p-1.5"
+          style={{ position: 'absolute', left: 12, right: 12, top: Math.max(insets.top + 8, chipTop - 62), elevation: 6 }}
+        >
+          <View className="flex-row items-center gap-1.5">
+            <Pressable
+              onPress={() => ui$.audibleCommand.set({ key: source.key, action: source.playing ? 'pause' : 'play' })}
+              hitSlop={6}
+              className="h-9 w-9 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
+              accessibilityRole="button"
+              accessibilityLabel={source.playing ? t('menus.pause', 'Pause') : t('menus.play', 'Play')}
+            >
+              <MaterialIcons name={source.playing ? 'pause' : 'play-arrow'} size={22} color="#c7d2fe" />
+            </Pressable>
+            <Pressable
+              onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'focus' })}
+              hitSlop={6}
+              className="flex-1 flex-row items-center justify-between gap-2"
+              accessibilityRole="button"
+              accessibilityLabel={source.label}
+            >
+              <NouText numberOfLines={1} className="flex-1 text-xs font-semibold text-white">
+                {source.label || t('web.sitePlayer')}
+              </NouText>
+              {source.duration > 0 ? (
+                <NouText className="text-[10px] text-white/60">
+                  {clock(source.current)} / {clock(source.duration)}
                 </NouText>
-                {source.duration > 0 ? (
-                  <NouText className="text-[10px] text-white/60">
-                    {clock(source.current)} / {clock(source.duration)}
-                  </NouText>
-                ) : null}
-              </Pressable>
-              <Pressable
-                onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'pause' })}
-                hitSlop={6}
-                className="h-8 w-8 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
-                accessibilityRole="button"
-                accessibilityLabel={t('web.stop')}
-              >
-                <MaterialIcons name="close" size={16} color="white" />
-              </Pressable>
-            </View>
-            {source.duration > 0 ? (
-              <View className="ml-11 mt-1 h-1 overflow-hidden rounded-full bg-white/15">
-                <View className="h-full bg-indigo-400" style={{ width: `${Math.max(2, ratio * 100)}%` }} />
-              </View>
-            ) : null}
+              ) : null}
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                ui$.audibleCommand.set({ key: source.key, action: 'pause' })
+                setExpanded(false)
+              }}
+              hitSlop={6}
+              className="h-8 w-8 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
+              accessibilityRole="button"
+              accessibilityLabel={t('web.stop')}
+            >
+              <MaterialIcons name="close" size={16} color="white" />
+            </Pressable>
           </View>
-        )
-      })}
+          {source.duration > 0 ? (
+            <View className="ml-11 mt-1 h-1 overflow-hidden rounded-full bg-white/15">
+              <View className="h-full bg-indigo-400" style={{ width: `${Math.max(2, ratio * 100)}%` }} />
+            </View>
+          ) : null}
+        </View>
+      )}
+      <View
+        {...pan.panHandlers}
+        style={{ position: 'absolute', left: left + drag.x, top: chipTop, width: MEDIA_CHIP_SIZE, height: MEDIA_CHIP_SIZE }}
+      >
+        <View
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={source.label || t('web.sitePlayer')}
+          style={{
+            width: MEDIA_CHIP_SIZE,
+            height: MEDIA_CHIP_SIZE,
+            borderRadius: MEDIA_CHIP_SIZE / 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#27272aF2',
+            elevation: 6,
+          }}
+        >
+          <MaterialIcons name={source.playing ? 'play-circle-filled' : 'pause-circle-filled'} size={26} color="#c7d2fe" />
+          {source.duration > 0 ? (
+            <View
+              style={{
+                position: 'absolute',
+                left: 6,
+                right: 6,
+                bottom: 5,
+                height: 2,
+                borderRadius: 1,
+                backgroundColor: '#ffffff33',
+              }}
+            >
+              <View style={{ width: `${Math.max(4, ratio * 100)}%`, height: 2, borderRadius: 1, backgroundColor: '#a5b4fc' }} />
+            </View>
+          ) : null}
+        </View>
+      </View>
     </View>
   )
 }

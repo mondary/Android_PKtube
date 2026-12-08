@@ -627,6 +627,7 @@
     "closeTab": "Close tab {{title}}",
     "closeAllTabs": "Close all tabs",
     "closeAllTabsConfirm": "Close all open PK Vidéocaster tabs? A blank home tab will remain.",
+    "castLocalNetwork": "Allow local network access to find Chromecast devices.",
     "videoDetected": "Video detected",
     "streamsCount_one": "{{count}} stream detected",
     "streamsCount_other": "{{count}} streams detected",

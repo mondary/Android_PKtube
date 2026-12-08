@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { PermissionsAndroid, Platform } from 'react-native'
 import i18next from 'i18next'
-import PKWebModule, { type VideoSource } from '@/modules/pk-web'
+import PKWebModule, { type CastResult, type VideoSource } from '@/modules/pk-web'
 import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { isAndroid } from './utils'
@@ -18,7 +19,16 @@ export async function playWebStream(sources: VideoSource[], initialIndex = 0) {
 }
 
 /** Sends a detected stream to a Cast device; the phone player is untouched. */
-export async function castWebStream(video: { url: string; title: string }) {
+export async function castWebStream(video: { url: string; title: string }): Promise<CastResult> {
+  // Android 16 gates mDNS discovery behind the local network permission.
+  if (Platform.OS === 'android' && Number(Platform.Version) >= 36) {
+    const request = PermissionsAndroid.request as unknown as (permission: string) => Promise<string>
+    const granted = await request('android.permission.ACCESS_LOCAL_NETWORK').catch(() => PermissionsAndroid.RESULTS.DENIED)
+    if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+      showToast(i18next.t('web.castLocalNetwork'))
+      return { started: false, reason: 'unavailable' }
+    }
+  }
   const result = await PKWebModule.castVideo(video.url, video.title)
   if (result.started) {
     showToast(i18next.t(result.reason === 'chooser' ? 'web.castChooseDevice' : 'web.castStarted'))

@@ -60,6 +60,7 @@ module.exports = ({ config }: { config: ExpoConfig }) => {
       './plugins/withCleartextTraffic.ts',
       './plugins/withIosPlugin.ts',
       './plugins/withAndroidUpdater.ts',
+      './plugins/withAndroidCast.ts',
       'expo-router',
       'expo-background-task',
       'expo-notifications',

@@ -1,0 +1,1 @@
+Chromecast now works: the Cast SDK options provider is declared and Android 16's local network permission is requested, so the chooser opens and finds devices. Vidéocaster gets a clapperboard icon, the floating button drags on every page, and the media bar becomes a discreet draggable chip that unfolds its controls on tap.

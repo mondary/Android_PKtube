@@ -620,6 +620,7 @@
     "closeTab": "Fermer l’onglet {{title}}",
     "closeAllTabs": "Fermer tous les onglets",
     "closeAllTabsConfirm": "Fermer tous les onglets ouverts de PK Vidéocaster ? Un onglet d’accueil vierge restera.",
+    "castLocalNetwork": "Autorise l’accès au réseau local pour trouver les appareils Chromecast.",
     "videoDetected": "Vidéo détectée",
     "streamsCount_one": "{{count}} flux détecté",
     "streamsCount_other": "{{count}} flux détectés",

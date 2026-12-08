@@ -18,7 +18,7 @@ const REACH = 180
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
   { name: 'Music', icon: 'music-circle', color: '#ae173e', url: 'https://music.youtube.com/' },
-  { name: 'PK Vidéocaster', icon: 'popcorn', color: '#5345aa', url: '' },
+  { name: 'PK Vidéocaster', icon: 'movie-open-play', color: '#5345aa', url: '' },
   { name: 'X', id: 'x', icon: null, color: '#171717', url: 'https://x.com/' },
   { name: 'Instagram', id: 'instagram', icon: 'instagram', color: '#a32e69', url: 'https://www.instagram.com/' },
   { name: 'Facebook', id: 'facebook', icon: 'facebook', color: '#215da7', url: 'https://www.facebook.com/' },
@@ -61,10 +61,22 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
 
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_event, gesture) =>
-        !frame.current.expanded && Math.abs(gesture.dx) + Math.abs(gesture.dy) > 8,
-      onPanResponderMove: (_event, gesture) => setDrag({ x: gesture.dx, y: gesture.dy }),
-      onPanResponderRelease: (_event, gesture) => drop(gesture.dx, gesture.dy),
+      // The button is the responder from the first touch: a page that swallows
+      // moves (social feeds) cannot keep it from being dragged, and a release
+      // without movement counts as a tap.
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onPanResponderMove: (_event, gesture) => {
+        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6) setDrag({ x: gesture.dx, y: gesture.dy })
+      },
+      onPanResponderRelease: (_event, gesture) => {
+        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) < 6) {
+          setDrag({ x: 0, y: 0 })
+          setExpanded(!frame.current.expanded)
+          return
+        }
+        drop(gesture.dx, gesture.dy)
+      },
       onPanResponderTerminate: (_event, gesture) => drop(gesture.dx, gesture.dy),
       onPanResponderTerminationRequest: () => false,
     }),
@@ -143,15 +155,15 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
         {...pan.panHandlers}
         style={{ position: 'absolute', left: fabLeft, top: fabTop, width: SIZE, height: SIZE }}
       >
-        <Pressable
-          style={{ ...button, left: 0, top: 0, backgroundColor: '#4338a0', elevation: 3 }}
+        <View
+          accessible
           accessibilityRole="button"
           accessibilityLabel={expanded ? t('web.closeMenu') : t('web.services')}
           accessibilityState={{ expanded }}
-          onPress={() => setExpanded(!expanded)}
+          style={{ ...button, left: 0, top: 0, backgroundColor: '#4338a0', elevation: 3 }}
         >
           <Icon name={expanded ? 'close' : 'television'} size={24} color="white" />
-        </Pressable>
+        </View>
       </View>
     </View>
   )

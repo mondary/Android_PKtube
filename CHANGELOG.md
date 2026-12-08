@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.75]
+
+- Chromecast : le fournisseur d'options du SDK Cast est désormais déclaré dans le manifeste et la permission « réseau local » d'Android 16 est demandée — le sélecteur s'ouvre et trouve les appareils au lieu de répondre « indisponible ».
+- PK Vidéocaster adopte une icône clap de cinéma (le popcorn disparaît) et le bouton flottant se déplace désormais sur toutes les pages, même celles qui captent les gestes (fils X, Instagram).
+- La barre média laisse place à une pastille discrète et déplaçable (position mémorisée) ; un appui déplie play/pause, progression, source et stop.
+
 ## [2026.12.74]
 
 - La barre média n'affiche plus qu'un seul lecteur : ce qui sonne en priorité, sinon la lecture la plus récente — défiler un fil X ou Instagram n'empile plus une barre par vidéo.
