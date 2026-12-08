@@ -329,8 +329,18 @@ export const SettingsTree = forwardRef<
                   icon="info-outline"
                   meta={`v${version}`}
                   onPress={() => pushPage('about')}
-                  isLast
+                  isLast={!updateSupported}
                 />
+                {nIf(
+                  updateSupported,
+                  <SettingsActionRow
+                    label={t('update.check')}
+                    description={`v${version} · ${t('update.checkHint')}`}
+                    icon="system-update"
+                    onPress={() => ui$.updateModalOpen.set(true)}
+                    isLast
+                  />,
+                )}
               </View>
             </SettingsSection>
           </View>
@@ -381,37 +391,17 @@ export const SettingsTree = forwardRef<
               <NouText className="mt-2 text-xl font-semibold tracking-tight">v{version}</NouText>
             </View>
 
-            {updateSupported ? (
-              <SettingsSection label={t('about.updates')}>
-                <View className={surfaceCls}>
-                  <SettingsActionRow
-                    label={t('update.check')}
-                    description={t('update.checkHint')}
-                    icon="system-update"
-                    onPress={() => ui$.updateModalOpen.set(true)}
-                  />
-                  <SettingsNavRow
-                    title={t('changelog.label')}
-                    description={t('changelog.hint')}
-                    icon="notes"
-                    onPress={() => pushPage('changelog')}
-                    isLast
-                  />
-                </View>
-              </SettingsSection>
-            ) : (
-              <SettingsSection label={t('about.updates')}>
-                <View className={surfaceCls}>
-                  <SettingsNavRow
-                    title={t('changelog.label')}
-                    description={t('changelog.hint')}
-                    icon="notes"
-                    onPress={() => pushPage('changelog')}
-                    isLast
-                  />
-                </View>
-              </SettingsSection>
-            )}
+            <SettingsSection label={t('about.updates')}>
+              <View className={surfaceCls}>
+                <SettingsNavRow
+                  title={t('changelog.label')}
+                  description={t('changelog.hint')}
+                  icon="notes"
+                  onPress={() => pushPage('changelog')}
+                  isLast
+                />
+              </View>
+            </SettingsSection>
 
             <SettingsSection label={t('about.help')}>
               <View className={surfaceCls}>

@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.65]
+
+- Le bouton « Vérifier la mise à jour » revient directement sous « À propos » dans les réglages, sans passer par la page À propos.
+
 ## [2026.12.64]
 
 - Nouveaux sites ajoutés à l'accueil Vidéocaster : Senpai Stream, Coflix (.mom), Purstream, Purstream Eat, Senpai Wiki, Zagziv et FStream. L'ajout se fait une seule fois et ne recrée pas les sites que tu as retirés.
