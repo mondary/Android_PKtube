@@ -26,10 +26,10 @@ import {
 } from './SettingsModalTabSettings'
 import { SettingsChangelogContent } from './SettingsModalTabChangelog'
 import { SettingsPkContent } from './SettingsModalTabSettings'
+import { FaqContent } from './FaqContent'
 import { SettingsUserStylesContent } from './SettingsUserStylesContent'
 import { SettingsBlocklistContent } from './SettingsBlocklistContent'
 import { useTwColor } from '@/lib/theme'
-import { FAQ_URL } from '@/lib/help'
 import { SettingsScrollContext, useSettingsScrollView } from './settings-scroll'
 import { PkBadge } from './PkBadge'
 
@@ -57,6 +57,7 @@ export type SettingsPage =
   | 'sync'
   | 'about'
   | 'changelog'
+  | 'faq'
 
 export const SettingsSection: React.FC<React.PropsWithChildren<{ label?: string; badge?: ReactNode }>> = ({ label, badge, children }) => {
   return (
@@ -235,6 +236,7 @@ export const SettingsTree = forwardRef<
     sync: { title: t('sync.label') },
     about: { title: t('about.label') },
     changelog: { title: t('changelog.label') },
+    faq: { title: t('about.faq') },
   } satisfies Record<SettingsPage, { title: string }>
 
   const renderPage = () => {
@@ -381,6 +383,9 @@ export const SettingsTree = forwardRef<
       case 'changelog':
         return <SettingsChangelogContent />
 
+      case 'faq':
+        return <FaqContent />
+
       case 'about':
         return (
           <View className="gap-6">
@@ -405,11 +410,11 @@ export const SettingsTree = forwardRef<
 
             <SettingsSection label={t('about.help')}>
               <View className={surfaceCls}>
-                <SettingsExternalRow
+                <SettingsNavRow
                   title={t('about.faq')}
-                  detail={t('about.faqHint')}
-                  href={FAQ_URL}
+                  description={t('about.faqHint')}
                   icon="help-outline"
+                  onPress={() => pushPage('faq')}
                   isLast
                 />
               </View>

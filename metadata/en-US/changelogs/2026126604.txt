@@ -1,0 +1,1 @@
+Adds a built-in PKTube FAQ (French and English) covering updates, extensions, the floating button, the title-bar swipe, the media bubble, named streams, downloads, local tiles, history and Google sign-in, replacing the upstream NouTube FAQ in Settings → About → FAQ.

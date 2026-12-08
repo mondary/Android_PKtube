@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.66]
+
+- Nouvelle FAQ intégrée, propre à PKTube : mise à jour, extensions, bouton flottant, glisser de la barre de titre, bulle des médias, flux nommés, téléchargement, vignettes locales, historique et connexion Google — en français et en anglais. Elle remplace la FAQ de NouTube amont dans Réglages → À propos → FAQ.
+
 ## [2026.12.65]
 
 - Le bouton « Vérifier la mise à jour » revient directement sous « À propos » dans les réglages, sans passer par la page À propos.
