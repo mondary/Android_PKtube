@@ -1,0 +1,1 @@
+PK Vidéocaster home is simpler: each favourite appears once as a visual tile with its favicon. Imported libraries and saved pages stay in separate sections. Library import is available from the + button.

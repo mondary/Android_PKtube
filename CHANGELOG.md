@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.55]
+
+- **Accueil PK Vidéocaster simplifié** : chaque site favori apparaît une seule fois en vignette avec son favicon ; les pages enregistrées restent distinctes.
+- La bibliothèque importée n’apparaît que lorsqu’elle contient des entrées. Son import reste accessible depuis **+**, comme l’ajout d’un site.
+- Les favicons essaient maintenant une source de secours par domaine avant d’afficher l’initiale du site.
+
 ## [2026.12.54]
 
 - **Facebook, Instagram et X** s’ouvrent maintenant sans barre d’adresse ni barre de navigateur, en plein écran. **PK Vidéocaster** conserve ses commandes de navigation.

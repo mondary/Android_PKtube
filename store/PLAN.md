@@ -22,6 +22,7 @@
 
 - `screenshots/01-youtube.png` : recherche « Big Buck Bunny » dans PKTube (émulateur Android, données réelles).
 - `screenshots/02-videocaster.png` : accueil PK Vidéocaster, favoris CinePulse / Coflix / FS3 (favori de test supprimé avant capture).
+- Cette capture montre encore l’ancien carrousel de la 2026.12.49 ; refaire une capture réelle du nouvel accueil avant toute nouvelle publication de la landing.
 - `screenshots/03-mini-player.png` : mini-lecteur d’une vidéo YouTube au-dessus de l’accueil PK Vidéocaster.
 - Pas de capture Android Auto : l’écran voiture n’est pas disponible sur l’émulateur ; la section utilise un panneau illustratif, sans prétendre à une capture.
 

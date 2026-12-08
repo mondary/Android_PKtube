@@ -27,7 +27,6 @@ import { MaterialButton } from '../button/IconButtons'
 import { SiteArt, siteInitial } from './SiteArt'
 import { t } from 'i18next'
 
-const HERO_HEIGHT = 214
 const GAP = 12
 
 const normalizeUrl = (value: string) => {
@@ -60,10 +59,14 @@ const hostOf = (url: string) => {
 }
 
 const Favicon = ({ site, size, radius }: { site: FavoriteSite; size: number; radius: number }) => {
-  const [failed, setFailed] = useState(false)
-  let icon = ''
+  const [iconIndex, setIconIndex] = useState(0)
+  let icons: string[] = []
   try {
-    icon = `${new URL(site.url).origin}/favicon.ico`
+    const url = new URL(site.url)
+    icons = [
+      `${url.origin}/favicon.ico`,
+      `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(url.origin)}&sz=128`,
+    ]
   } catch {}
   return (
     <View
@@ -77,10 +80,10 @@ const Favicon = ({ site, size, radius }: { site: FavoriteSite; size: number; rad
       }}
       className="items-center justify-center overflow-hidden"
     >
-      {icon && !failed ? (
+      {icons[iconIndex] ? (
         <Image
-          source={{ uri: icon }}
-          onError={() => setFailed(true)}
+          source={{ uri: icons[iconIndex] }}
+          onError={() => setIconIndex((current) => current + 1)}
           resizeMode="contain"
           style={{ width: Math.round(size * 0.56), height: Math.round(size * 0.56) }}
         />
@@ -92,68 +95,6 @@ const Favicon = ({ site, size, radius }: { site: FavoriteSite; size: number; rad
     </View>
   )
 }
-
-const HeroCard = ({
-  site,
-  width,
-  onPress,
-  onDetails,
-}: {
-  site: FavoriteSite
-  width: number
-  onPress: () => void
-  onDetails: () => void
-}) => (
-  <Pressable
-    onPress={onPress}
-    onLongPress={onDetails}
-    delayLongPress={350}
-    android_ripple={{ color: 'rgba(255,255,255,0.14)' }}
-    accessibilityRole="button"
-    accessibilityLabel={site.name}
-    style={{ width, height: HERO_HEIGHT, flexShrink: 0, borderRadius: 24, overflow: 'hidden' }}
-  >
-    <SiteArt seed={site.url} title={site.name} />
-    <View className="flex-1 justify-between p-4">
-      <View className="flex-row items-start">
-        <Favicon site={site} size={38} radius={12} />
-        <View className="flex-1" />
-        <Pressable
-          onPress={onDetails}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t('web.details')}
-          className="h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/30 active:bg-black/60"
-        >
-          <MaterialIcons name="more-horiz" size={18} color="white" />
-        </Pressable>
-      </View>
-      <View>
-        <NouText className="text-[25px] font-extrabold leading-7 tracking-tight text-white" numberOfLines={2}>
-          {site.name}
-        </NouText>
-        <NouText className="mt-1 text-[10px] uppercase tracking-[0.16em] text-white/55" numberOfLines={1}>
-          {hostOf(site.url)}
-        </NouText>
-        <View className="mt-3 flex-row items-center gap-2">
-          <View className="flex-row items-center gap-1 rounded-full bg-white px-3.5 py-1.5">
-            <MaterialIcons name="play-arrow" size={18} color="#09090b" />
-            <NouText className="text-[13px] font-bold text-black dark:text-black">{t('web.open')}</NouText>
-          </View>
-          <Pressable
-            onPress={onDetails}
-            accessibilityRole="button"
-            accessibilityLabel={t('web.details')}
-            className="flex-row items-center gap-1 rounded-full border border-white/25 bg-black/25 px-3.5 py-1.5 active:bg-black/50"
-          >
-            <MaterialIcons name="info-outline" size={14} color="white" />
-            <NouText className="text-[13px] font-semibold text-white">{t('web.details')}</NouText>
-          </Pressable>
-        </View>
-      </View>
-    </View>
-  </Pressable>
-)
 
 const ArtworkCard = ({
   site,
@@ -246,15 +187,13 @@ export const WebHome = () => {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [actions, setActions] = useState<{ title: string; items: Action[] } | null>(null)
-  const [heroIndex, setHeroIndex] = useState(0)
   // The modal window is not resized by the keyboard: lift the sheet ourselves.
   const [keyboard, setKeyboard] = useState(0)
   const [enter] = useState(() => new Animated.Value(0))
-  const heroWidth = Math.max(260, windowWidth - 32)
   const gridWidth = Math.floor((windowWidth - 32 - GAP * 2) / 3)
   const gridHeight = Math.round(gridWidth * 1.44)
   const linkWidth = Math.floor((windowWidth - 32 - GAP) / 2)
-  const linkHeight = Math.round(linkWidth * 0.58)
+  const linkHeight = Math.round(linkWidth * 0.68)
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (event) => setKeyboard(event.endCoordinates.height))
@@ -397,70 +336,21 @@ export const WebHome = () => {
         }}
       >
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
-          {favorites.length > 0 ? (
-            <>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                decelerationRate="fast"
-                style={{ height: HERO_HEIGHT, flexGrow: 0, flexShrink: 0 }}
-                snapToInterval={heroWidth + GAP}
-                snapToAlignment="start"
-                contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, width: favorites.length * (heroWidth + GAP) + 32 }}
-                onMomentumScrollEnd={(event) => {
-                  const index = Math.round(event.nativeEvent.contentOffset.x / (heroWidth + GAP))
-                  setHeroIndex(Math.max(0, Math.min(favorites.length - 1, index)))
-                }}
-              >
-                {favorites.map((site) => (
-                  <HeroCard
-                    key={`hero-${site.url}`}
-                    site={site}
-                    width={heroWidth}
-                    onPress={() => openEntry(site.url)}
-                    onDetails={() => siteActions(site, 'favorite')}
-                  />
-                ))}
-              </ScrollView>
-              {favorites.length > 1 ? (
-                <View className="mt-3 flex-row items-center justify-center gap-1.5">
-                  {favorites.map((site, index) => (
-                    <View
-                      key={`dot-${site.url}`}
-                      style={{
-                        height: 5,
-                        width: index === heroIndex ? 18 : 5,
-                        borderRadius: 3,
-                        backgroundColor: index === heroIndex
-                          ? isDark ? '#ffffff' : '#18181b'
-                          : isDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)',
-                      }}
-                    />
-                  ))}
-                </View>
-              ) : null}
-            </>
-          ) : (
+          {favorites.length === 0 ? (
             <Pressable
               onPress={addSiteSheet}
               accessibilityRole="button"
-              accessibilityLabel={t('web.emptyHeroTitle')}
-              style={{ width: heroWidth, height: HERO_HEIGHT, borderRadius: 24, marginHorizontal: 16, marginTop: 6 }}
-              className="items-center justify-center border border-dashed border-black/15 bg-black/[0.02] active:bg-black/[0.04] dark:border-white/20 dark:bg-white/[0.03] dark:active:bg-white/[0.06]"
+              accessibilityLabel={t('web.addSite')}
+              className="mx-4 mt-4 flex-row items-center gap-3 rounded-2xl border border-dashed border-black/15 bg-black/[0.02] px-4 py-4 active:bg-black/[0.04] dark:border-white/20 dark:bg-white/[0.03] dark:active:bg-white/[0.06]"
             >
-              <View className="h-12 w-12 items-center justify-center rounded-full bg-zinc-900 dark:bg-white">
-                <MaterialIcons name="add" size={26} color={isDark ? '#09090b' : '#ffffff'} />
+              <View className="h-10 w-10 items-center justify-center rounded-full bg-zinc-900 dark:bg-white">
+                <MaterialIcons name="add" size={22} color={isDark ? '#09090b' : '#ffffff'} />
               </View>
-              <NouText className="mt-4 text-[17px] font-bold text-zinc-900 dark:text-white">
-                {t('web.emptyHeroTitle')}
-              </NouText>
-              <NouText className="mt-1 px-10 text-center text-sm leading-5 text-zinc-500 dark:text-white/50">
-                {t('web.emptyHeroHint')}
+              <NouText className="flex-1 text-sm leading-5 text-zinc-600 dark:text-white/60">
+                {t('web.noFavorites')}
               </NouText>
             </Pressable>
-          )}
-
-          {favorites.length > 0 ? (
+          ) : (
             <>
               <SectionTitle title={t('web.favorites')} count={favorites.length} />
               <View className="flex-row flex-wrap px-4" style={{ gap: GAP }}>
@@ -468,8 +358,9 @@ export const WebHome = () => {
                   <ArtworkCard
                     key={`favorite-${site.url}`}
                     site={site}
-                    width={gridWidth}
-                    height={gridHeight}
+                    width={linkWidth}
+                    height={linkHeight}
+                    titleSize={14}
                     onPress={() => openEntry(site.url)}
                     onLongPress={() => siteActions(site, 'favorite')}
                     onRemove={() => settings$.favoriteSites.set(favorites.filter((entry) => entry.url !== site.url))}
@@ -477,32 +368,9 @@ export const WebHome = () => {
                 ))}
               </View>
             </>
-          ) : null}
+          )}
 
-          {library.length === 0 ? (
-            <>
-              <SectionTitle title={t('web.library')} />
-              <Pressable
-                onPress={() => setSheet('library')}
-                accessibilityRole="button"
-                accessibilityLabel={t('web.importLibrary')}
-                className="mx-4 flex-row items-center gap-3 rounded-2xl border border-dashed border-black/15 bg-black/[0.02] px-4 py-4 active:bg-black/[0.04] dark:border-white/20 dark:bg-white/[0.03] dark:active:bg-white/[0.06]"
-              >
-                <View className="h-10 w-10 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/10">
-                  <MaterialIcons name="playlist-add" size={21} color={isDark ? '#e4e4e7' : '#3f3f46'} />
-                </View>
-                <View className="flex-1">
-                  <NouText className="text-sm font-semibold text-zinc-900 dark:text-white">
-                    {t('web.importLibrary')}
-                  </NouText>
-                  <NouText className="mt-0.5 text-xs leading-4 text-zinc-500 dark:text-white/40" numberOfLines={2}>
-                    {t('web.libraryEmptyHint')}
-                  </NouText>
-                </View>
-                <MaterialIcons name="chevron-right" size={20} color={isDark ? '#71717a' : '#a1a1aa'} />
-              </Pressable>
-            </>
-          ) : (
+          {library.length > 0 ? (
             <>
               <SectionTitle
                 title={t('web.library')}
@@ -537,7 +405,7 @@ export const WebHome = () => {
                 ))}
               </View>
             </>
-          )}
+          ) : null}
 
           <SectionTitle title={t('web.bookmarks')} count={bookmarks.length} />
           {bookmarks.length > 0 ? (
