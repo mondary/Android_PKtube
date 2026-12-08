@@ -148,7 +148,11 @@
       const audibleEvents = ['play', 'pause', 'ended']
       const onAudible = () => {
         try {
-          port.postMessage(JSON.stringify({ kind: 'audible', playing: !video.paused }))
+          port.postMessage(JSON.stringify({
+            kind: 'audible',
+            playing: !video.paused,
+            muted: video.muted || video.volume === 0,
+          }))
         } catch { /* the port is closing */ }
       }
       for (const name of audibleEvents) {

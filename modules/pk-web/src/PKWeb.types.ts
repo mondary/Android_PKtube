@@ -72,6 +72,7 @@ export type PKWebViewProps = {
       cookies?: string
       userAgent?: string
       playing?: boolean
+      muted?: boolean
     }
   }) => void
 }

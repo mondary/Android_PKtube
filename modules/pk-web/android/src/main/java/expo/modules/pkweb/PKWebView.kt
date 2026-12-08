@@ -582,7 +582,12 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
         onMessage(
           when (type) {
             "scroll" -> mapOf("type" to "scroll", "direction" to detectedUrl)
-            "site-audible" -> mapOf("type" to type, "url" to detectedUrl, "playing" to (detectedTitle == "1"))
+            "site-audible" -> mapOf(
+              "type" to type,
+              "url" to detectedUrl,
+              "playing" to detectedTitle.startsWith("1"),
+              "muted" to (detectedTitle.length > 1 && detectedTitle[1] == '1'),
+            )
             // A site player port: the url field carries its id, not an address.
             "site-player", "remove-player", "site-fullscreen", "site-fullscreen-exit" ->
               mapOf("type" to type, "url" to detectedUrl, "title" to detectedTitle)

@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.69]
+
+- La mini-lecture devient universelle : quitter X, Instagram, Facebook ou n'importe quel site garde dans le coin la vidéo qui a du son ; lancer une vidéo YouTube la remplace en coupant la lecture de la page. Une vidéo muette (reels automatiques) ne déclenche pas la mini-lecture, et la bulle reste là pour l'identifier et la couper.
+
 ## [2026.12.68]
 
 - Les favoris de l'accueil Vidéocaster s'affichent par ordre alphabétique (même nom : par adresse), les sites demandés sont rangés dans la liste de référence.

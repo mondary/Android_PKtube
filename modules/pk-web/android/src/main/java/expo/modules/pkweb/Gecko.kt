@@ -111,7 +111,11 @@ internal object Gecko {
             "fullscreen" -> callback?.invoke("site-fullscreen", id, "")
             "fullscreen-exit" -> callback?.invoke("site-fullscreen-exit", id, "")
             "title" -> callback?.invoke("site-player", id, payload.optString("title").take(180))
-            "audible" -> callback?.invoke("site-audible", id, if (payload.optBoolean("playing")) "1" else "0")
+            "audible" -> callback?.invoke(
+              "site-audible",
+              id,
+              (if (payload.optBoolean("playing")) "1" else "0") + (if (payload.optBoolean("muted")) "1" else "0"),
+            )
             // Content scripts from before the envelope only sent their title.
             else -> callback?.invoke("site-player", id, message.take(180))
           }

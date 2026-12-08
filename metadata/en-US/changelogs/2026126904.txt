@@ -1,0 +1,1 @@
+Makes the corner mini player universal: leaving X, Instagram, Facebook or any site keeps its sounding video in the corner, and starting a YouTube video replaces it by pausing the page. Muted autoplay reels do not trigger the mini player.

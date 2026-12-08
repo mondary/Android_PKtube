@@ -328,7 +328,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const [playback, setPlayback] = useState<Record<string, Playback>>({})
   // Which media of which tab currently plays, attached or not: the bubble shows
   // the ones the user cannot see.
-  const [audible, setAudible] = useState<Record<string, { tab: string; playing: boolean }>>({})
+  const [audible, setAudible] = useState<Record<string, { tab: string; playing: boolean; muted: boolean }>>({})
   // The player the mini player shows, fixed when the browser shrinks.
   const [miniPlayer, setMiniPlayer] = useState('')
   const [locked, setLocked] = useState(false)
@@ -380,12 +380,15 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const progress = playback[sitePlayer] ?? INITIAL_PROGRESS
   // A video can follow into the corner when the page is in fullscreen (the
   // picture fills the view) or when the player is in the page itself.
-  const miniReady = !!playingId && (fullscreen || playback[playingId]?.top === true)
+  const miniReady = (!!playingId && (fullscreen || playback[playingId]?.top === true))
+    // A sounding video of the active tab can follow into the corner even
+    // without controls: the mini shows the page, so it works on any site.
+    || Object.values(audible).some(item => item.tab === activeId && item.playing && !item.muted)
   // Media that sounds somewhere the user cannot see: not the active tab's
   // overlay player, not the mini player. The bubble lists it permanently.
   const audibleSources = Object.entries(audible)
     .filter(([, item]) => item.playing)
-    .filter(([id]) => !((mini && id === miniPlayer) || (overlay && id === sitePlayer)))
+    .filter(([id]) => !(mini || (overlay && id === sitePlayer)))
     .map(([id, item]) => {
       const tab = tabs.find((entry) => entry.id === item.tab)
       const title = tab?.players?.find(player => player.url === id)?.title || tab?.state.title || tab?.url || ''
@@ -414,6 +417,23 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     }
     ui$.audibleCommand.set(null)
   }, [audibleCommand])
+  // One unique player: a new YouTube video pauses the page's media and takes
+  // the corner back from the mini player.
+  const lastPlayerUrl = useRef('')
+  useEffect(() => {
+    if (!playerUrl) {
+      lastPlayerUrl.current = ''
+      return
+    }
+    if (lastPlayerUrl.current === playerUrl) return
+    const knownPlayer = lastPlayerUrl.current !== ''
+    lastPlayerUrl.current = playerUrl
+    if (!knownPlayer && !ui$.webMini.peek()) return
+    for (const [id, item] of Object.entries(audibleRef.current)) {
+      if (item.playing) void refs.current[item.tab]?.controlVideo(id, 'pause', 0).catch(() => false)
+    }
+    if (ui$.webMini.peek()) closeWebBrowser()
+  }, [playerUrl])
   const stateRef = useRef(state)
   const fullscreenRef = useRef(fullscreen)
   const playingRef = useRef(playingId)
@@ -1248,7 +1268,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                   return
                 }
                 if (message.type === 'site-audible' && message.url) {
-                  setAudible(current => ({ ...current, [message.url!]: { tab: tab.id, playing: message.playing === true } }))
+                  setAudible(current => ({ ...current, [message.url!]: { tab: tab.id, playing: message.playing === true, muted: message.muted === true } }))
                   return
                 }
                 if ((message.type === 'site-player' || message.type === 'remove-player') && message.url) {
