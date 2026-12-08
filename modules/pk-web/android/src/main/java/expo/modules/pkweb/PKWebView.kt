@@ -13,6 +13,7 @@ import android.content.Intent
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -64,7 +65,7 @@ private val STREAM_URL = Regex("\\.(m3u8|mpd|mp4|m4v|webm|mov|mkv|flv|avi|m4a|mp
  * A web page on the Firefox engine. Unlike the YouTube WebView, this one runs real
  * extensions (ad blockers included) and is used for every other site.
  */
-class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, appContext), GeckoSession.MediaSessionDelegate {
+class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, appContext), MediaSession.Delegate {
   private val onNavigate by EventDispatcher()
   private val onMessage by EventDispatcher()
 

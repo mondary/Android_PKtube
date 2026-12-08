@@ -1,6 +1,6 @@
 # Changelog PKTube
 
-## [2026.12.72]
+## [2026.12.73]
 
 - La notification de lecture des vidéos du navigateur (X, Instagram, Facebook, tout site) devient une vraie notification média : pause/reprise fonctionnels, stop, titre de la page, et un appui qui ramène dans l'application à la source du son. Elle disparaît quand la vidéo s'arrête et ne reste plus bloquée dans la barre.
 
