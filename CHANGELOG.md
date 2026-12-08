@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.61]
+
+- La recherche de mise à jour examine les dix dernières versions GitHub et retient la plus récente, au lieu du seul badge « latest » que deux builds finis dans le désordre laissaient sur une version ancienne.
+
 ## [2026.12.60]
 
 - Le menu ⋮ disparaît sur Android : les réglages et les extensions rejoignent le bouton flottant (télévision, popcorn, réseaux, extensions, paramètres).

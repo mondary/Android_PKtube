@@ -3,7 +3,7 @@ package expo.modules.noutubeview
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
-import org.json.JSONObject
+import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -12,14 +12,17 @@ import java.net.URL
 /**
  * In-app updater for PKTube.
  *
- * GitHub Releases is the source of truth: the latest release must carry an
+ * GitHub Releases is the source of truth: the newest release must carry an
  * `.apk` asset. The APK is downloaded to the app cache and handed to Android's
  * package installer through a FileProvider. Android still shows its own
  * "install this app?" confirmation; a normal app cannot install silently.
  */
 object NouUpdater {
   private const val REPO = "mondary/Android_PKtube"
-  private const val API = "https://api.github.com/repos/$REPO/releases/latest"
+  // The recent releases list, not releases/latest: two builds finishing out of
+  // order leave GitHub's "latest" flag on an older version, which would tell
+  // up-to-date apps to stay put. The newest comparable version wins instead.
+  private const val API = "https://api.github.com/repos/$REPO/releases?per_page=10"
   private const val USER_AGENT = "PKTube-Updater"
 
   data class Release(
@@ -64,22 +67,27 @@ object NouUpdater {
         throw IllegalStateException("GitHub a répondu $code")
       }
       val body = conn.inputStream.bufferedReader().use { it.readText() }
-      val json = JSONObject(body)
-      val version = json.optString("tag_name").removePrefix("v")
-      val assets = json.optJSONArray("assets") ?: return null
-      for (i in 0 until assets.length()) {
-        val asset = assets.optJSONObject(i) ?: continue
-        val name = asset.optString("name")
-        if (name.endsWith(".apk", ignoreCase = true)) {
-          return Release(
+      val releases = JSONArray(body)
+      var best: Release? = null
+      for (i in 0 until releases.length()) {
+        val json = releases.optJSONObject(i) ?: continue
+        if (json.optBoolean("draft") || json.optBoolean("prerelease")) continue
+        val version = json.optString("tag_name").removePrefix("v")
+        val assets = json.optJSONArray("assets") ?: continue
+        for (j in 0 until assets.length()) {
+          val asset = assets.optJSONObject(j) ?: continue
+          if (!asset.optString("name").endsWith(".apk", ignoreCase = true)) continue
+          val candidate = Release(
             version = version,
             apkUrl = asset.optString("browser_download_url"),
             size = asset.optLong("size", 0L),
             notes = json.optString("body"),
           )
+          if (best == null || isNewer(candidate.version, best.version)) best = candidate
+          break
         }
       }
-      return null
+      return best
     } finally {
       conn.disconnect()
     }
