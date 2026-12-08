@@ -509,6 +509,7 @@
     "preferencesNouTubeHint": "NouTube preferences",
     "preferencesAllHint": "PK options, YouTube preferences and appearance in one place.",
     "historyHint": "Videos watched on this device.",
+    "extensionsHint": "Enable, disable and add extensions for the built-in browser.",
     "playerResize": {
       "label": "Video display mode",
       "hint": "Fit shows the whole picture, Fill crops it to cover the screen, Stretch distorts it to fill everything.",

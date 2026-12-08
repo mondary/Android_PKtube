@@ -1,10 +1,11 @@
 import { Pressable, ScrollView, View, useColorScheme } from 'react-native'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useState, type ReactNode } from 'react'
-import { clsx, isWeb, nIf } from '@/lib/utils'
+import { clsx, isAndroid, isWeb, nIf } from '@/lib/utils'
 import { useValue } from '@legendapp/state/react'
 import { auth$ } from '@/states/auth'
 import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
+import { openWebBrowser } from '@/lib/web'
 import { t } from 'i18next'
 import { capitalize } from 'es-toolkit'
 import MaterialIcons, { type MaterialIconsIconName } from '@react-native-vector-icons/material-icons'
@@ -280,6 +281,19 @@ export const SettingsTree = forwardRef<
 
             <SettingsSection label={t('settings.tools')}>
               <View className={surfaceCls}>
+                {nIf(
+                  isAndroid,
+                  <SettingsNavRow
+                    title={t('web.extensions')}
+                    description={t('settings.extensionsHint')}
+                    icon="extension"
+                    onPress={() => {
+                      ui$.settingsModalOpen.set(false)
+                      openWebBrowser()
+                      ui$.webExtensionsOpen.set(true)
+                    }}
+                  />,
+                )}
                 <SettingsNavRow
                   title={t('sync.label')}
                   description={user?.email || t('settings.syncHintShort')}

@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.63]
+
+- Le bouton flottant ne garde que les services et Paramètres ; **Extensions** devient une entrée des réglages (section Outils) et rouvre le gestionnaire complet — activer, désactiver, ajouter — au lieu du store direct.
+
 ## [2026.12.62]
 
 - Nouvelle bulle permanente : toute vidéo ou son qui joue dans un onglet du navigateur, même en arrière-plan, s'affiche avec sa source et un bouton stop — plus de son mystère sans savoir d'où il vient. Un appui sur la bulle rejoint l'onglet qui joue.

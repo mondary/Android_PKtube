@@ -12,8 +12,8 @@ import { NouText } from '../NouText'
 
 const SIZE = 44
 const MARGIN = 14
-// Eight 44 px petals need a wider quarter-circle to keep their spacing.
-const REACH = 200
+// Seven 44 px petals fit a quarter-circle at this radius without overlapping.
+const REACH = 180
 
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
@@ -22,7 +22,6 @@ const services = [
   { name: 'X', id: 'x', icon: null, color: '#171717', url: 'https://x.com/' },
   { name: 'Instagram', id: 'instagram', icon: 'instagram', color: '#a32e69', url: 'https://www.instagram.com/' },
   { name: 'Facebook', id: 'facebook', icon: 'facebook', color: '#215da7', url: 'https://www.facebook.com/' },
-  { name: 'Extensions', i18nKey: 'web.extensions', icon: 'puzzle', color: '#0f766e', url: 'https://addons.mozilla.org/firefox/extensions/' },
   { name: 'Paramètres', i18nKey: 'settings.label', icon: 'cog', color: '#4f46e5', url: '' },
 ] as const
 

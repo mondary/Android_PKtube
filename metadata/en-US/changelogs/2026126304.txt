@@ -1,0 +1,1 @@
+The floating button keeps services and Settings only; Extensions becomes a settings entry that reopens the full manager (enable, disable, add) instead of the store page.

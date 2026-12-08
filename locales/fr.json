@@ -355,6 +355,7 @@
     "preferencesNouTubeHint": "Préférences NouTube",
     "preferencesAllHint": "Options PK, préférences YouTube et apparence réunies.",
     "historyHint": "Vidéos regardées sur cet appareil.",
+    "extensionsHint": "Activer, désactiver et ajouter des extensions du navigateur intégré.",
     "systemCaptionStyle": {
       "label": "Utiliser le style de légende du système",
       "hint": "Applique la couleur des sous-titres, l'arrière-plan et la taille du texte d'Android aux sous-titres de YouTube.",
