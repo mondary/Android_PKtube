@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.58]
+
+- L'icône extensions reste sur l'accueil Vidéocaster et disparaît sur les pages ; la croix qui quittait le navigateur est supprimée, le bouton flottant fait le changement de service.
+
 ## [2026.12.57]
 
 - L'historique reste à gauche d'À regarder plus tard dans la barre Android, y compris au passage vers YouTube Music.

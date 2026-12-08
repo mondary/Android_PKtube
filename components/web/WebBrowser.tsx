@@ -930,23 +930,16 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           {!home && count > 0 ? (
             <NouText className="text-xs font-bold text-indigo-600 dark:text-indigo-300">{count}</NouText>
           ) : null}
-          <MaterialButton
+          {home && <MaterialButton
             name="extension"
-            color={home ? '#f4f4f5' : undefined}
+            color="#f4f4f5"
             onPress={() => ui$.webExtensionsOpen.set(true)}
             accessibilityLabel={t('web.extensions')}
-          />
+          />}
           <Pressable onPress={showTabs} accessibilityRole="button" accessibilityLabel={t('web.openTabs', { count: browserTabs(tabs).length })}
             className="h-11 w-11 items-center justify-center">
             <NouText className={`min-w-6 rounded-md border border-zinc-500 text-center text-sm font-bold ${home ? 'text-white' : ''}`}>{browserTabs(tabs).length}</NouText>
           </Pressable>
-          <MaterialButton
-            name="close"
-            color={home ? '#f4f4f5' : undefined}
-            onPress={leaveWebBrowser}
-            accessibilityLabel={t('web.close')}
-            style={{ width: 40 }}
-          />
         </View>
       )}
       <Modal visible={tabsOpen} onRequestClose={() => setTabsOpen(false)}>
@@ -955,7 +948,6 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             <MaterialButton name="arrow-back" accessibilityLabel={t('web.back')} onPress={() => setTabsOpen(false)} />
             <NouText className="flex-1 text-lg font-bold">{t('web.openTabs', { count: browserTabs(tabs).length })}</NouText>
             <MaterialButton name="add" onPress={addTab} accessibilityLabel={t('web.newTab')} />
-            <MaterialButton name="close" onPress={leaveWebBrowser} accessibilityLabel={t('web.close')} />
           </View>
           <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', padding: 6 }}>
             {browserTabs(tabs).map(tab => {

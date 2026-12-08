@@ -1,0 +1,1 @@
+Keeps the extensions icon on the Vidéocaster home only and removes the toolbar close button; use the floating button to switch services.

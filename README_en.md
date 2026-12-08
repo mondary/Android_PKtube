@@ -17,7 +17,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Video downloads and an RSS reader for YouTube channels.
 - Live chat, original audio tracks, Shorts hiding and custom CSS.
 - The floating button opens services in a fan and remembers its position. Preferences can hide **X, Instagram or Facebook**; these networks open full-screen. The dark **PK Vidéocaster** home hides page-only controls. Favourites, imported library entries and saved pages remain separate: once opened, their tiles show a local screenshot kept on the device. Long-press an image to download it or copy its address.
-- Social networks opened from the floating button stay separate from Vidéocaster tabs; a social URL opened manually in the browser remains a normal tab. Back stays in Vidéocaster and returns to its home at the start of the history.
+- Social networks opened from the floating button stay separate from Vidéocaster tabs; a social URL opened manually in the browser remains a normal tab. Back stays in Vidéocaster and returns to its home at the start of the history, with no close button: the floating button switches services.
 - The home page's **+** button enters an address or imports a JSON/M3U library from a link (or pasted text) without adding it to the app.
 - **One mini player for the whole app**: a YouTube video keeps playing in a corner while you open another service, and a browser video keeps playing there when you return to YouTube. Tap the mini player to expand it, tap its cross to close it. PK Vidéocaster tabs are kept between sessions.
 - In fullscreen, PK controls appear automatically over the site player and fold away to reveal the site's controls. They offer play/pause, speed (up to 2×), picture fit, brightness, volume and access to detected streams.
