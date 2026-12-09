@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.84] - 2026-12-09
+
+### Fixed
+
+- Navigation par stickers : une petite poignée remplace le dock au repos ; touchez-la pour l'ouvrir, puis choisissez un service ou touchez ailleurs pour le refermer.
+- Le dock respecte les zones de sécurité Android dans Vidéocaster et les réseaux sociaux, sans chevaucher la barre d'état.
+
 ## [2026.12.83] - 2026-12-09
 
 ### Added

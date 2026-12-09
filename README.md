@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.83** · Android · arm64
+Version **2026.12.84** · Android · arm64
 
 PKTube est une application Android pour YouTube et YouTube Music, issue de [NouTube](https://github.com/nonbili/NouTube).
 
@@ -19,7 +19,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Téléchargement de vidéos et lecteur des flux RSS des chaînes YouTube.
 - Chat en direct, piste audio originale, masquage des Shorts et styles CSS personnalisés.
 - Le bouton flottant ouvre les services en pétales et garde sa position : YouTube, Music, Vidéocaster, les réseaux choisis et **Paramètres**. Le menu ⋮ disparaît sur Android ; les réglages réunissent préférences, options PK et apparence, l’**Extensions** y gère activer/désactiver/ajouter, et le bouton de mise à jour suit directement « À propos ». L’accueil sombre de **PK Vidéocaster** masque les commandes réservées aux pages. Les favoris, la bibliothèque importée et les pages enregistrées restent distincts : après ouverture, leur vignette affiche une capture locale de la page, conservée sur l’appareil. Un appui long sur une image permet de la télécharger ou de copier son adresse.
-- Dans **Paramètres → Navigation**, choisissez le bouton flottant et sa couleur, ou un dock de stickers de services placé en haut, en bas, à gauche ou à droite.
+- Dans **Paramètres → Navigation**, choisissez le bouton flottant et sa couleur, ou un dock de stickers placé sur le bord de votre choix. Une petite poignée ouvre le dock ; touchez un service ou l’extérieur pour le refermer.
 - Les réseaux ouverts par le bouton flottant restent séparés des onglets de Vidéocaster ; une adresse de réseau ouverte manuellement dans le navigateur reste un onglet normal. Le retour reste dans Vidéocaster et rejoint son accueil au début de l’historique, sans bouton de fermeture : le bouton flottant change de service, et la barre de titre de l’accueil se glisse aussi vers la gauche ou la droite pour changer. Les flux détectés d’une page portent le nom du serveur et la qualité, un seul flux par dossier de serveur. Une **bulle permanente** signale toute vidéo ou tout son qui joue dans un onglet, même en arrière-plan : elle nomme la source, propose un bouton stop et rejoint l’onglet qui joue.
 - Le bouton **+** de l’accueil saisit une adresse ou importe une bibliothèque JSON/M3U depuis un lien (ou collée), sans l’inscrire dans l’application.
 - **Un seul mini-lecteur pour toute l’application** : une vidéo YouTube continue dans un coin quand vous ouvrez un autre service, et une vidéo du navigateur y continue quand vous revenez sur YouTube. Les commandes lecture/pause et lien permettent de reprendre la vidéo en plein écran à la position actuelle. Les onglets de PK Vidéocaster sont conservés d’une session à l’autre.
