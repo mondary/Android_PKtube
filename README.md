@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.79** · Android · arm64
+Version **2026.12.81** · Android · arm64
 
 PKTube est une application Android pour YouTube et YouTube Music, issue de [NouTube](https://github.com/nonbili/NouTube).
 
@@ -21,7 +21,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Le bouton flottant ouvre les services en pétales et garde sa position : YouTube, Music, Vidéocaster, les réseaux choisis et **Paramètres**. Le menu ⋮ disparaît sur Android ; les réglages réunissent préférences, options PK et apparence, l’**Extensions** y gère activer/désactiver/ajouter, et le bouton de mise à jour suit directement « À propos ». L’accueil sombre de **PK Vidéocaster** masque les commandes réservées aux pages. Les favoris, la bibliothèque importée et les pages enregistrées restent distincts : après ouverture, leur vignette affiche une capture locale de la page, conservée sur l’appareil. Un appui long sur une image permet de la télécharger ou de copier son adresse.
 - Les réseaux ouverts par le bouton flottant restent séparés des onglets de Vidéocaster ; une adresse de réseau ouverte manuellement dans le navigateur reste un onglet normal. Le retour reste dans Vidéocaster et rejoint son accueil au début de l’historique, sans bouton de fermeture : le bouton flottant change de service, et la barre de titre de l’accueil se glisse aussi vers la gauche ou la droite pour changer. Les flux détectés d’une page portent le nom du serveur et la qualité, un seul flux par dossier de serveur. Une **bulle permanente** signale toute vidéo ou tout son qui joue dans un onglet, même en arrière-plan : elle nomme la source, propose un bouton stop et rejoint l’onglet qui joue.
 - Le bouton **+** de l’accueil saisit une adresse ou importe une bibliothèque JSON/M3U depuis un lien (ou collée), sans l’inscrire dans l’application.
-- **Un seul mini-lecteur pour toute l’application** : une vidéo YouTube continue dans un coin quand vous ouvrez un autre service, et une vidéo du navigateur y continue quand vous revenez sur YouTube. Un appui sur le mini-lecteur le rallonge, sa croix le ferme. Les onglets de PK Vidéocaster sont conservés d’une session à l’autre.
+- **Un seul mini-lecteur pour toute l’application** : une vidéo YouTube continue dans un coin quand vous ouvrez un autre service, et une vidéo du navigateur y continue quand vous revenez sur YouTube. Les commandes lecture/pause et lien permettent de reprendre la vidéo en plein écran à la position actuelle. Les onglets de PK Vidéocaster sont conservés d’une session à l’autre.
 - En plein écran, les commandes PK s’affichent automatiquement par-dessus le lecteur du site et se replient pour laisser accès à ses commandes. Elles donnent accès à la lecture/pause, à la vitesse (jusqu’à 2×), au cadrage, à la luminosité, au volume et aux flux détectés.
 - Maintenez le doigt sur une vidéo en lecture pour passer temporairement à 2× ; relâchez pour retrouver la vitesse précédente. Fonctionne dans YouTube, Vidéocaster et le lecteur de flux.
 - Ouvrez un flux direct compatible dans le lecteur Android pour changer de source sans quitter le lecteur, ou touchez l’icône **Chromecast** de la feuille des flux pour l’envoyer sur un appareil Cast. Choisissez la vitesse, le **zoom** (0–100 %) et la qualité avec les boutons du lecteur. Un double appui à gauche ou à droite recule ou avance de 10 s. **Éco** utilise le débit le plus bas proposé par la source. Glissez à gauche pour la luminosité et à droite pour le volume.
@@ -32,9 +32,9 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 
 ## Captures
 
-<img src="store/screenshots/01-youtube.png" width="240" alt="YouTube sans publicité dans PKTube"> <img src="store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster et ses sites favoris"> <img src="store/screenshots/03-mini-player.png" width="240" alt="Mini-lecteur d’une vidéo YouTube">
+<img src="PKTube/store/screenshots/01-youtube.png" width="240" alt="YouTube sans publicité dans PKTube"> <img src="PKTube/store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster et ses sites favoris"> <img src="PKTube/store/screenshots/03-mini-player.png" width="240" alt="Mini-lecteur d’une vidéo YouTube">
 
-La page de présentation, la bannière et le kit média vivent dans [`store/`](store/index.html).
+La page de présentation, la bannière et le kit média vivent dans [`PKTube/store/`](PKTube/store/index.html). Le projet Android et ses outils sont regroupés dans [`PKTube/`](PKTube/).
 
 ## Projet d’origine
 

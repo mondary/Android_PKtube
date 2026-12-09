@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.79** · Android · arm64
+Version **2026.12.81** · Android · arm64
 
 PKTube is an Android app for YouTube and YouTube Music, forked from [NouTube](https://github.com/nonbili/NouTube).
 
@@ -21,7 +21,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - The floating button opens services in a fan and remembers its position: YouTube, Music, Vidéocaster, the chosen networks and **Settings**. The three-dot menu is gone on Android; settings merge preferences, PK options and appearance, **Extensions** there manages enable/disable/add, and the update button sits directly under "About". The dark **PK Vidéocaster** home hides page-only controls. Favourites, imported library entries and saved pages remain separate: once opened, their tiles show a local screenshot kept on the device. Long-press an image to download it or copy its address.
 - Social networks opened from the floating button stay separate from Vidéocaster tabs; a social URL opened manually in the browser remains a normal tab. Back stays in Vidéocaster and returns to its home at the start of the history, with no close button: the floating button switches services, and the Vidéocaster home title bar also swipes left or right to switch. Detected streams of a page are named by server and quality, one stream per server directory. A **permanent bubble** reports any video or audio playing in a tab, even in the background: it names the source, offers a stop button and opens the playing tab.
 - The home page's **+** button enters an address or imports a JSON/M3U library from a link (or pasted text) without adding it to the app.
-- **One mini player for the whole app**: a YouTube video keeps playing in a corner while you open another service, and a browser video keeps playing there when you return to YouTube. Tap the mini player to expand it, tap its cross to close it. PK Vidéocaster tabs are kept between sessions.
+- **One mini player for the whole app**: a YouTube video keeps playing in a corner while you open another service, and a browser video keeps playing there when you return to YouTube. Play/pause and link controls let you return to the full video at its current position. PK Vidéocaster tabs are kept between sessions.
 - In fullscreen, PK controls appear automatically over the site player and fold away to reveal the site's controls. They offer play/pause, speed (up to 2×), picture fit, brightness, volume and access to detected streams.
 - Hold a playing video to temporarily switch to 2×; release to restore its previous speed. Works in YouTube, Vidéocaster and the stream player.
 - Open a compatible direct stream in the Android player to switch sources without leaving the player, or tap the **Chromecast** icon in the stream sheet to send it to a Cast device. Use the player buttons to choose speed, **zoom** (0–100%) and quality. Double-tap on the left or right to skip back or forward 10 s. **Data saver** uses the lowest bitrate offered by the source. Swipe on the left for brightness and on the right for volume.
@@ -32,9 +32,9 @@ See the [changelog](CHANGELOG.md) for the release history.
 
 ## Screenshots
 
-<img src="store/screenshots/01-youtube.png" width="240" alt="Ad-free YouTube in PKTube"> <img src="store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster and its favourite sites"> <img src="store/screenshots/03-mini-player.png" width="240" alt="YouTube video mini player">
+<img src="PKTube/store/screenshots/01-youtube.png" width="240" alt="Ad-free YouTube in PKTube"> <img src="PKTube/store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster and its favourite sites"> <img src="PKTube/store/screenshots/03-mini-player.png" width="240" alt="YouTube video mini player">
 
-The presentation page, banner and media kit live in [`store/`](store/index.html).
+The presentation page, banner and media kit live in [`PKTube/store/`](PKTube/store/index.html). The Android project and its tooling are grouped in [`PKTube/`](PKTube/).
 
 ## Upstream project
 

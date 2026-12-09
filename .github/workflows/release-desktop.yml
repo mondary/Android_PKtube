@@ -7,7 +7,7 @@ on:
 
 defaults:
   run:
-    working-directory: desktop
+    working-directory: PKTube/desktop
 
 jobs:
   build:
@@ -93,15 +93,15 @@ jobs:
         with:
           name: ${{ matrix.os }}
           path: |
-            desktop/dist/latest.yml
-            desktop/dist/latest-*.yml
-            desktop/dist/*.AppImage
-            desktop/dist/*.snap
-            desktop/dist/*.appx
-            desktop/dist/*.blockmap
-            desktop/dist/*.dmg
-            desktop/dist/*.exe
-            desktop/dist/*.zip
+            PKTube/desktop/dist/latest.yml
+            PKTube/desktop/dist/latest-*.yml
+            PKTube/desktop/dist/*.AppImage
+            PKTube/desktop/dist/*.snap
+            PKTube/desktop/dist/*.appx
+            PKTube/desktop/dist/*.blockmap
+            PKTube/desktop/dist/*.dmg
+            PKTube/desktop/dist/*.exe
+            PKTube/desktop/dist/*.zip
 
   release:
     needs: build
@@ -117,10 +117,11 @@ jobs:
 
       - name: prepare release note
         run: |
-          VER=$(jq -r '.version' package.json)
-          sed -i "s/{VER}/$VER/g" changelogs/template.txt
-          cat changelogs/template.txt changelogs/v$VER.txt > note.txt
+          VER=$(jq -r '.version' PKTube/package.json)
+          sed -i "s/{VER}/$VER/g" PKTube/desktop/changelogs/template.txt
+          cat PKTube/desktop/changelogs/template.txt PKTube/desktop/changelogs/v$VER.txt > PKTube/desktop/note.txt
           echo "TAG=v$VER" >> $GITHUB_ENV
+        working-directory: .
 
       - name: find snap artifact
         id: snap
@@ -147,7 +148,7 @@ jobs:
       - name: release
         uses: softprops/action-gh-release@v2
         with:
-          body_path: desktop/note.txt
+          body_path: PKTube/desktop/note.txt
           files: dist/*
           repository: nonbili/NouTube-Desktop
           token: ${{ secrets.GH_RELEASE_TOKEN }}

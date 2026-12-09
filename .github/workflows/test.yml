@@ -19,9 +19,11 @@ jobs:
         run: |
           bun link
           bun install --frozen-lockfile
+        working-directory: PKTube
 
       - name: test
         run: bun test
+        working-directory: PKTube
 
   android-test:
     runs-on: ubuntu-latest
@@ -45,7 +47,8 @@ jobs:
           bun link
           bun install --frozen-lockfile
           bun expo prebuild -p android --clean --no-install
+        working-directory: PKTube
 
       - name: test Android module
         run: ./gradlew :nou-tube-view:testFullDebugUnitTest :nou-tube-view:testFossDebugUnitTest
-        working-directory: android
+        working-directory: PKTube/android

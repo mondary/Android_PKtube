@@ -1,0 +1,1 @@
+The mini player now has play/pause and a link button to return to the video at its current position.

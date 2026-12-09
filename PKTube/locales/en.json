@@ -578,6 +578,7 @@
     "closeMenu": "Close controls",
     "play": "Play",
     "pause": "Pause",
+    "returnToVideo": "Return to video",
     "openTabs_one": "{{count}} open tab",
     "openTabs_other": "{{count}} open tabs",
     "sitePlayer": "Play with the site player",

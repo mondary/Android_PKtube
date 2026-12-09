@@ -571,6 +571,7 @@
     "closeMenu": "Fermer les commandes",
     "play": "Lire",
     "pause": "Mettre en pause",
+    "returnToVideo": "Revenir à la vidéo",
     "openTabs_one": "{{count}} onglet ouvert",
     "openTabs_other": "{{count}} onglets ouverts",
     "sitePlayer": "Lire avec le lecteur du site",

@@ -1,5 +1,17 @@
 # Changelog PKTube
 
+## [2026.12.81] - 2026-12-09
+
+### Changed
+
+- Le mini-lecteur propose lecture/pause et un bouton de lien pour revenir à la vidéo, sans perdre sa position.
+
+## [2026.12.80] - 2026-12-09
+
+### Changed
+
+- Regroupement du workspace de l’application sous `PKTube/` ; les documents de projet et l’icône restent à la racine.
+
 ## [2026.12.79] - 2026-12-09
 
 ### Added

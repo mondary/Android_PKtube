@@ -2,8 +2,9 @@
 
 ## Build
 
-- Le script de page (`assets/scripts/main.bjs`) n'est **pas** régénéré par Gradle :
-  lancer `bun run bundle` avant `./gradlew assembleFullRelease`, sinon l'APK embarque
+- Le script de page (`PKTube/assets/scripts/main.bjs`) n'est **pas** régénéré par Gradle :
+  lancer `bun run bundle` depuis `PKTube/` avant `./gradlew assembleFullRelease` depuis
+  `PKTube/android/`, sinon l'APK embarque
   l'ancien script (contrôles YouTube, SponsorBlock et détection peuvent disparaître).
 
 L'utilisateur demande que chaque modification de l'application Android soit

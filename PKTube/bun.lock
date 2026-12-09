@@ -99,7 +99,7 @@
         "eslint-plugin-react": "^7.37.5",
         "eslint-plugin-react-hooks": "^5.2.0",
         "eslint-plugin-react-refresh": "^0.4.20",
-        "noutube": "link:noutube",
+        "noutube": "workspace:*",
         "react-hot-toast": "^2.5.2",
         "vite": "^7.0.6",
         "vite-plugin-react-native-web": "^2.2.1",
@@ -1944,7 +1944,7 @@
 
     "normalize-url": ["normalize-url@6.1.0", "", {}, "sha512-DlL+XwOy3NxAQ8xuC0okPgK46iuVNAK01YN7RueYBqqFeGsBjV9XmCAzAdgt+667bCl5kPh9EqKKDwnaPG1I7A=="],
 
-    "noutube": ["noutube@link:noutube", {}],
+    "noutube": ["noutube@root:", {}],
 
     "noutube-desktop": ["noutube-desktop@workspace:desktop"],
 

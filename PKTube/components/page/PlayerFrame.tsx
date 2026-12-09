@@ -3,9 +3,10 @@ import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } fro
 import { useValue } from '@legendapp/state/react'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useTranslation } from 'react-i18next'
 import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
-import { closePlayer, showPlayer } from '@/lib/split-view'
+import { showPlayer } from '@/lib/split-view'
 
 const MARGIN = 12
 const MAX_WIDTH = 260
@@ -41,6 +42,7 @@ export const PlayerFrame: React.FC<{
   playing: boolean
   onTogglePlay: () => void
 }> = ({ children, mode, playing, onTogglePlay }) => {
+  const { t } = useTranslation()
   const isMini = mode === 'mini'
   const isFull = mode === 'full'
   // Measured rather than taken from the window: the frame lives inside the
@@ -140,12 +142,29 @@ export const PlayerFrame: React.FC<{
         {/* Over the webview, so the page never sees these taps. */}
         {isMini ? (
           <>
-            <Pressable style={StyleSheet.absoluteFill} onPress={showPlayer} accessibilityLabel="Expand video" />
-            <Pressable style={[buttonStyle, { left: 6 }]} onPress={onTogglePlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={showPlayer}
+              accessibilityRole="button"
+              accessibilityLabel={t('web.returnToVideo')}
+            />
+            <Pressable
+              style={[buttonStyle, { left: 6 }]}
+              onPress={onTogglePlay}
+              accessibilityRole="button"
+              accessibilityLabel={t(playing ? 'web.pause' : 'web.play')}
+              hitSlop={8}
+            >
               <MaterialIcons name={playing ? 'pause' : 'play-arrow'} size={18} color="#fff" />
             </Pressable>
-            <Pressable style={[buttonStyle, { right: 6 }]} onPress={closePlayer}>
-              <MaterialIcons name="close" size={18} color="#fff" />
+            <Pressable
+              style={[buttonStyle, { left: 40 }]}
+              onPress={showPlayer}
+              accessibilityRole="button"
+              accessibilityLabel={t('web.returnToVideo')}
+              hitSlop={8}
+            >
+              <MaterialIcons name="link" size={18} color="#fff" />
             </Pressable>
           </>
         ) : null}

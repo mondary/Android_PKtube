@@ -2,3 +2,5 @@
 
 - `pk-commits`: versioning, changelog, validation and release workflow.
 - `app-presence-sync`: synchronize user-facing feature documentation and app presence.
+- `plan-fetch-github`: architecture planning and open-source project research.
+- `skill-releases-and-repo-architecture`: product, submodule and release folder conventions.

@@ -28,6 +28,7 @@ jobs:
         run: |
           bun link
           bun install
+        working-directory: PKTube
 
       - name: setup qemu
         if: matrix.arch == 'arm64'
@@ -39,14 +40,14 @@ jobs:
         if: matrix.arch == 'arm64'
         run: |
             docker run --rm --platform ${{ matrix.platform }} \
-              -v "$(pwd):/work" -w /work \
+              -v "$(pwd)/PKTube:/work" -w /work \
               oven/bun:1 \
               /bin/bash -c "bun link && bun install"
 
       - name: zip source and node_modules
         run: |
-          git archive --format=tar.gz --output=source.tar.gz HEAD
-          tar -czf node_modules-${{ matrix.arch }}.tar.gz node_modules
+          git archive --format=tar.gz --output=source.tar.gz HEAD -- PKTube
+          tar -czf node_modules-${{ matrix.arch }}.tar.gz -C PKTube node_modules
 
       - name: upload artifacts
         uses: actions/upload-artifact@v4
@@ -69,7 +70,7 @@ jobs:
 
       - name: get version
         run: |
-          echo "TAG=v$(jq -r '.version' desktop/package.json)" >> $GITHUB_ENV
+          echo "TAG=v$(jq -r '.version' PKTube/desktop/package.json)" >> $GITHUB_ENV
 
       - name: release
         uses: softprops/action-gh-release@v2
