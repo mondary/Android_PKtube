@@ -1,0 +1,1 @@
+Vidéocaster no longer briefly shows its home page when a link opens a site such as X, Instagram, or Facebook directly.

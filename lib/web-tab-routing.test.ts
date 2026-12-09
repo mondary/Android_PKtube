@@ -1,5 +1,19 @@
 import { describe, expect, test } from 'bun:test'
-import { browserTabs, requestedTab } from './web-tab-routing'
+import { browserTabs, isBrowserHome, requestedTab } from './web-tab-routing'
+
+describe('isBrowserHome', () => {
+  test('hides the home page during a direct-link handoff', () => {
+    expect(isBrowserHome('about:blank', 'https://x.com', true)).toBe(false)
+  })
+
+  test('keeps the home page for an empty browser tab', () => {
+    expect(isBrowserHome('about:blank', '', true)).toBe(true)
+  })
+
+  test('does not hide home for a pending URL while the browser is closed', () => {
+    expect(isBrowserHome('about:blank', 'https://x.com', false)).toBe(true)
+  })
+})
 
 const tabs = [
   { id: 'home', url: 'about:blank' },

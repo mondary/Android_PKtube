@@ -23,7 +23,7 @@ import { t } from 'i18next'
 import { isAndroid } from '@/lib/utils'
 import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { isChromelessService } from '@/lib/web-service-mode'
-import { browserTabs, requestedTab } from '@/lib/web-tab-routing'
+import { browserTabs, isBrowserHome, requestedTab } from '@/lib/web-tab-routing'
 import { preferStream, streamGroup, streamLabel, streamQuality } from '@/lib/web-streams'
 import { saveSitePreview } from '@/lib/web-site-previews'
 
@@ -480,7 +480,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0]
   // The start page is the tab that has no address yet. Deriving it from the
   // tab keeps it right whatever a modal does to the shared flags.
-  const home = (activeTab?.url ?? 'about:blank') === 'about:blank'
+  // When opened by a link, the initial blank tab exists for one render before
+  // the request effect routes it to the destination. Do not flash the home
+  // page during that hand-off.
+  const home = isBrowserHome(activeTab?.url, target, open)
   const chromelessService = isChromelessService(activeTab?.service)
   const homeRef = useRef(home)
   const detectedVideos = activeTab?.detectedVideos ?? []

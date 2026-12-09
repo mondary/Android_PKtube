@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.78]
+
+- Vidéocaster n'affiche plus brièvement sa page d'accueil lorsqu'un lien ouvre directement un site comme X, Instagram ou Facebook.
+
 ## [2026.12.77]
 
 - Paramètres : libellés et descriptions harmonisés, notamment pour les boutons « À voir » et « Historique », avec des traductions françaises plus claires.
