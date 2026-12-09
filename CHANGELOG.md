@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.92] - 2026-12-09
+
+### Changed
+
+- Retrait de la vitesse 0,5× des lecteurs de Vidéocaster ; 0,75× et 1,75× restent disponibles.
+
 ## [2026.12.91] - 2026-12-09
 
 ### Fixed

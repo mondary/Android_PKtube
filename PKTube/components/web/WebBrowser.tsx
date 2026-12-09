@@ -67,7 +67,7 @@ type Playback = {
   at: number
 }
 const INITIAL_PROGRESS = { tab: '', current: 0, duration: 0, paused: true, at: 0 }
-const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2]
 const YOUTUBE_VIDEO = /^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i
 const MINI_MARGIN = 12
 const MINI_MAX_WIDTH = 260
