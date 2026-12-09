@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.95] - 2026-12-09
+
+### Fixed
+
+- La fermeture du PiP de Vidéocaster demande l'arrêt de la lecture, y compris lors de sa suppression par Android ; sur Android 13 et plus la croix utilise l'action de fermeture système.
+
 ## [2026.12.94] - 2026-12-09
 
 ### Added

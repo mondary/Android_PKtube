@@ -1,0 +1,2 @@
+- Stop the browser video when Android dismisses or closes picture-in-picture
+- Use Android's close action on Android 13 and later

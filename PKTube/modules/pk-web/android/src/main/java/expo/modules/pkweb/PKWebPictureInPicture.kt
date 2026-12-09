@@ -24,6 +24,10 @@ object PKWebPictureInPicture {
   private var playerId = ""
   private var playing = false
   private var active = false
+  // Keep the owner until onResume/onStop resolves whether PiP was expanded or
+  // dismissed: Android may send onModeChanged(false) before onStop.
+  private var sessionOwner: PKWebView? = null
+  private var sessionPlayerId = ""
   private var registered = false
   private var decor: View? = null
   private val hidden = mutableSetOf<View>()
@@ -44,7 +48,8 @@ object PKWebPictureInPicture {
           view.pipActivity()?.let { updateParams(it) }
         }
         "close" -> {
-          view.controlVideo(playerId, "pause", 0.0)
+          view.pausePipMedia(playerId)
+          playing = false
           view.pipActivity()?.finishAndRemoveTask()
         }
       }
@@ -90,13 +95,16 @@ object PKWebPictureInPicture {
       return RemoteAction(Icon.createWithResource(activity, icon), title, title, pending)
     }
     val french = java.util.Locale.getDefault().language == "fr"
-    return PictureInPictureParams.Builder()
+    val close = action("close", if (french) "Fermer" else "Close", android.R.drawable.ic_menu_close_clear_cancel, 2)
+    val builder = PictureInPictureParams.Builder()
       .setAspectRatio(Rational(16, 9))
       .setActions(listOf(
         action("toggle", if (playing) (if (french) "Pause" else "Pause") else (if (french) "Lecture" else "Play"),
           if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, 1),
-        action("close", if (french) "Fermer" else "Close", android.R.drawable.ic_menu_close_clear_cancel, 2),
-      )).build()
+        close,
+      ))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) builder.setCloseAction(close)
+    return builder.build()
   }
 
   private fun updateParams(activity: Activity) {
@@ -116,16 +124,39 @@ object PKWebPictureInPicture {
     view.controlVideo(playerId, "pip-enter", 0.0)
     return try {
       active = true
+      sessionOwner = view
+      sessionPlayerId = playerId
       val entered = activity.enterPictureInPictureMode(params(activity))
       if (!entered) {
         active = false
+        sessionOwner = null
+        sessionPlayerId = ""
         view.controlVideo(playerId, "pip-exit", 0.0)
       }
       entered
     } catch (_: Exception) {
       active = false
+      sessionOwner = null
+      sessionPlayerId = ""
       view.controlVideo(playerId, "pip-exit", 0.0)
       false
+    }
+  }
+
+  /** A stopped PiP activity was dismissed; expanding it resumes instead. */
+  fun onActivityStopped(activity: Activity) {
+    if (activity.isChangingConfigurations) return
+    val view = sessionOwner ?: return
+    view.pausePipMedia(sessionPlayerId)
+    playing = false
+    sessionOwner = null
+    sessionPlayerId = ""
+  }
+
+  fun onActivityResumed() {
+    if (!active) {
+      sessionOwner = null
+      sessionPlayerId = ""
     }
   }
 

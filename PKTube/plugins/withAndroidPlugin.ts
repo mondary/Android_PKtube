@@ -77,6 +77,7 @@ ${DESKTOP_MODE_NOTIFY}
 
   override fun onResume() {
     super.onResume()
+    expo.modules.pkweb.PKWebPictureInPicture.onActivityResumed()
     syncDisplayMetricsToCurrentDisplay()
   }
 
@@ -174,6 +175,11 @@ const PICTURE_IN_PICTURE = `
     if (!expo.modules.pkweb.PKWebPictureInPicture.onUserLeaveHint(this)) {
       expo.modules.noutubeview.NouPictureInPicture.onUserLeaveHint(this)
     }
+  }
+
+  override fun onStop() {
+    expo.modules.pkweb.PKWebPictureInPicture.onActivityStopped(this)
+    super.onStop()
   }
 `
 

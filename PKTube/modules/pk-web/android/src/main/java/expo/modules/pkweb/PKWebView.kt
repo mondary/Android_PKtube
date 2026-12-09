@@ -793,6 +793,11 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   fun setPipCandidate(id: String, playing: Boolean, enabled: Boolean) =
     PKWebPictureInPicture.setCandidate(this, id, playing, enabled)
 
+  internal fun pausePipMedia(id: String) {
+    controlVideo(id, "pause", 0.0)
+    media?.pause()
+  }
+
   private fun publish() {
     if (closed) return
     onNavigate(
