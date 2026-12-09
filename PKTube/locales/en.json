@@ -465,6 +465,21 @@
       "light": "Light",
       "hint": "Applies to the app and YouTube. Restart manually if change not reflected in webview."
     },
+    "floatingButtonColor": {
+      "label": "Floating button color",
+      "hint": "Choose the service button color, or use the default.",
+      "colors": {
+        "default": "Default",
+        "red": "Red",
+        "orange": "Orange",
+        "amber": "Amber",
+        "green": "Green",
+        "teal": "Teal",
+        "blue": "Blue",
+        "purple": "Purple",
+        "pink": "Pink"
+      }
+    },
     "dynamicColor": {
       "label": "Dynamic color",
       "hint": "Use your system color palette."

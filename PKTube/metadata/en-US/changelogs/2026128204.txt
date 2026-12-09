@@ -1,0 +1,1 @@
+Choose the floating service button color in Settings → Appearance. Multiple colors are available, with an option to restore the default.

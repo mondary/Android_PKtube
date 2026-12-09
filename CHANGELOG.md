@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.82] - 2026-12-09
+
+### Added
+
+- Apparence : choisissez la couleur du bouton flottant des services parmi plusieurs teintes ou rétablissez la couleur par défaut.
+
 ## [2026.12.81] - 2026-12-09
 
 ### Changed

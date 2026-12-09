@@ -138,6 +138,21 @@
       "light": "Clair",
       "hint": "S'applique à l'application et à YouTube. Redémarrez manuellement si la modification n'apparaît pas dans la vue Web."
     },
+    "floatingButtonColor": {
+      "label": "Couleur du bouton flottant",
+      "hint": "Choisissez la couleur du bouton des services ou rétablissez la couleur par défaut.",
+      "colors": {
+        "default": "Par défaut",
+        "red": "Rouge",
+        "orange": "Orange",
+        "amber": "Ambre",
+        "green": "Vert",
+        "teal": "Sarcelle",
+        "blue": "Bleu",
+        "purple": "Violet",
+        "pink": "Rose"
+      }
+    },
     "login": {
       "label": "Essayez ceci si vous ne parvenez pas à vous connecter depuis Webview",
       "button": "Connexion YouTube"
