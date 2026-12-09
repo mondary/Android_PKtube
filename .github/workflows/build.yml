@@ -27,6 +27,15 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
+      # Downloads live on GitHub's cache, not on the runner: the install step
+      # below then resolves packages from disk instead of the network.
+      - name: cache bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('PKTube/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
       - name: install and prebuild
         run: |
           bun link
@@ -35,8 +44,31 @@ jobs:
           bun expo prebuild -p android --clean --no-install
         working-directory: PKTube
 
+      # prebuild --clean regenerates android/, but node_modules survives: the
+      # CMake output of the React Native libraries (reanimated, worklets,
+      # screens, gesture handler) is what costs the most, and it only depends
+      # on the locked packages.
+      - name: restore native library builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            PKTube/node_modules/react-native-reanimated/android/build
+            PKTube/node_modules/react-native-worklets/android/build
+            PKTube/node_modules/react-native-screens/android/build
+            PKTube/node_modules/react-native-gesture-handler/android/build
+            PKTube/node_modules/react-native-svg/android/build
+            PKTube/node_modules/react-native-safe-area-context/android/build
+          key: native-${{ runner.os }}-${{ hashFiles('PKTube/bun.lock') }}
+          restore-keys: native-${{ runner.os }}-
+
+      # Caches the Gradle distribution, its dependencies and the build cache,
+      # so a run reuses compiled tasks instead of rebuilding them.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
       - name: build apk
-        run: ./gradlew assembleFullRelease -PreactNativeArchitectures=arm64-v8a
+        run: ./gradlew assembleFullRelease -PreactNativeArchitectures=arm64-v8a --build-cache
         working-directory: PKTube/android
 
       - name: keep arm64 apk for the updater
