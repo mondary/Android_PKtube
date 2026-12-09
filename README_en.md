@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.89** · Android · arm64
+Version **2026.12.90** · Android · arm64
 
 PKTube is an Android app for YouTube and YouTube Music, forked from [NouTube](https://github.com/nonbili/NouTube).
 
@@ -19,7 +19,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Video downloads and an RSS reader for YouTube channels.
 - Live chat, original audio tracks, Shorts hiding and custom CSS.
 - The floating button opens a scrollable service list and remembers its position: YouTube, Music, Vidéocaster, the chosen networks and **Settings**. The three-dot menu is gone on Android; settings merge preferences, PK options and appearance, **Extensions** there manages enable/disable/add, and the update button sits directly under "About". The dark **PK Vidéocaster** home hides page-only controls. Favourites, imported library entries and saved pages remain separate: once opened, their tiles show a local screenshot kept on the device. Long-press an image to download it or copy its address.
-- Under **Settings → Navigation**, choose the floating button and its color, a service sticker dock on any edge, or swipeable service cards. Social cards show a page preview when available, kept only for the session. The menu also lets you share or copy the active web page address. Tap the small handle to open the dock, then choose a service or tap outside to close it.
+- Under **Settings → Navigation**, choose the floating button, the sticker dock, or the early Stage Manager, Tinder and Time Machine views. Social cards show a page preview when available, kept only for the session. The menu also lets you share or copy the active web page address. Tap the small handle to open the dock, then choose a service or tap outside to close it.
 - Social networks opened from the floating button stay separate from Vidéocaster tabs; a social URL opened manually in the browser remains a normal tab. Links opened from X or another site now open in a new tab in that same browser, with its controls, sharing, downloads and extensions. Back stays in Vidéocaster and returns to its home at the start of the history, with no close button: the floating button switches services, and the Vidéocaster home title bar also swipes left or right to switch. Detected streams of a page are named by server and quality, one stream per server directory. The **media pill** remains available after pausing and offers play/pause or a return to the video, even while another service is shown.
 - The home page's **+** button enters an address or imports a JSON/M3U library from a link (or pasted text) without adding it to the app.
 - **One mini player for the whole app**: a YouTube video keeps playing in a corner while you open another service, and a browser video keeps playing there when you return to YouTube. Play/pause and link controls let you return to the full video at its current position. PK Vidéocaster tabs are kept between sessions.

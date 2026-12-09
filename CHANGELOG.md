@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.90] - 2026-12-09
+
+### Changed
+
+- Trois choix de cartes distincts remplacent le prototype unique : Stage Manager, Tinder et Time Machine, en plus du bouton flottant et du dock de stickers. Leurs présentations sont des premières ébauches.
+
 ## [2026.12.89] - 2026-12-09
 
 ### Added

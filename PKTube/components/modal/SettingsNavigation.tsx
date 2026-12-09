@@ -14,7 +14,7 @@ export function SettingsNavigation() {
     <View className="gap-8">
       <SettingsSection label={t('settings.navigation.mode')}>
         <View className={surfaceCls}>
-          {(['floating', 'stickers', 'cards'] as const).map((item) => (
+          {(['floating', 'stickers', 'stage', 'tinder', 'timeMachine'] as const).map((item) => (
             <Pressable key={item} accessibilityRole="radio" accessibilityState={{ checked: mode === item }}
               onPress={() => settings$.serviceNavigationMode.set(item)}
               className="flex-row items-center justify-between border-b border-zinc-100 px-4 py-4 dark:border-zinc-800">

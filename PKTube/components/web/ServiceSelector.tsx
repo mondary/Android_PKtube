@@ -259,25 +259,27 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
           }} pointerEvents="box-none">
           <View style={{ backgroundColor: '#27272a', borderRadius: 18, maxHeight: '100%', flexShrink: 1 }}>
           {pageActions}
-          {mode === 'cards' ? (
+          {mode === 'stage' || mode === 'tinder' || mode === 'timeMachine' ? (
             <ScrollView
-              horizontal
-              pagingEnabled
+              horizontal={mode !== 'timeMachine'}
+              pagingEnabled={mode === 'tinder'}
               showsHorizontalScrollIndicator
+              showsVerticalScrollIndicator
               style={{ flexGrow: 0, flexShrink: 1, backgroundColor: '#27272a', borderRadius: 18 }}
               keyboardShouldPersistTaps="handled"
             >
-              {visibleServices.map((service) => (
+              {visibleServices.map((service, index) => (
                 <View key={service.name} style={{
-                  width: Math.max(1, width - 32),
-                  padding: 18,
+                  width: mode === 'stage' ? Math.max(1, (width - 32) * 0.72) : Math.max(1, width - 32),
+                  paddingHorizontal: mode === 'timeMachine' ? 18 + Math.min(index, 4) * 5 : 18,
+                  paddingVertical: mode === 'timeMachine' ? 6 : 18,
                 }}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
                     onPress={() => openService(service)}
                     style={{
-                      minHeight: Math.min(280, Math.max(120, height - insets.top - insets.bottom - 120)),
+                      minHeight: mode === 'timeMachine' ? 120 : Math.min(280, Math.max(120, height - insets.top - insets.bottom - 120)),
                       borderRadius: 20,
                       backgroundColor: service.color,
                       justifyContent: 'space-between',

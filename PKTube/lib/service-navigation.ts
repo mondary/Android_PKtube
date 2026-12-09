@@ -1,8 +1,9 @@
-export type ServiceNavigationMode = 'floating' | 'stickers' | 'cards'
+export type ServiceNavigationMode = 'floating' | 'stickers' | 'stage' | 'tinder' | 'timeMachine'
 export type StickerEdge = 'top' | 'bottom' | 'left' | 'right'
 
 export function normalizeServiceNavigationMode(value: unknown): ServiceNavigationMode {
-  return value === 'stickers' || value === 'cards' ? value : 'floating'
+  if (value === 'cards') return 'tinder' // Migrate the first card-mode prototype.
+  return value === 'stickers' || value === 'stage' || value === 'tinder' || value === 'timeMachine' ? value : 'floating'
 }
 
 export function normalizeStickerEdge(value: unknown): StickerEdge {
