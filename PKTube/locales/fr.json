@@ -138,6 +138,20 @@
       "light": "Clair",
       "hint": "S'applique à l'application et à YouTube. Redémarrez manuellement si la modification n'apparaît pas dans la vue Web."
     },
+    "navigation": {
+      "label": "Navigation",
+      "hint": "Choisissez et configurez le sélecteur de services.",
+      "mode": "Mode de navigation",
+      "floating": "Bouton flottant",
+      "floatingHint": "Déplacez le bouton et ouvrez ses services en éventail.",
+      "stickers": "Dock de stickers",
+      "stickersHint": "Changez de service avec les icônes au bord de l’écran.",
+      "position": "Position des stickers",
+      "top": "En haut",
+      "bottom": "En bas",
+      "left": "À gauche",
+      "right": "À droite"
+    },
     "floatingButtonColor": {
       "label": "Couleur du bouton flottant",
       "hint": "Choisissez la couleur du bouton des services ou rétablissez la couleur par défaut.",

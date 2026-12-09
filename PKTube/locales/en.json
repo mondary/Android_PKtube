@@ -465,6 +465,20 @@
       "light": "Light",
       "hint": "Applies to the app and YouTube. Restart manually if change not reflected in webview."
     },
+    "navigation": {
+      "label": "Navigation",
+      "hint": "Choose and configure the service switcher.",
+      "mode": "Navigation mode",
+      "floating": "Floating button",
+      "floatingHint": "Drag the button and open its fan of services.",
+      "stickers": "Sticker dock",
+      "stickersHint": "Switch services using icons along the screen edge.",
+      "position": "Sticker position",
+      "top": "Top",
+      "bottom": "Bottom",
+      "left": "Left",
+      "right": "Right"
+    },
     "floatingButtonColor": {
       "label": "Floating button color",
       "hint": "Choose the service button color, or use the default.",

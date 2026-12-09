@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.83] - 2026-12-09
+
+### Added
+
+- Nouveau menu Navigation : choisissez le bouton flottant ou un dock de stickers de services, plaçable en haut, en bas, à gauche ou à droite.
+
 ## [2026.12.82] - 2026-12-09
 
 ### Added

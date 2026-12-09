@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.82** · Android · arm64
+Version **2026.12.83** · Android · arm64
 
 PKTube is an Android app for YouTube and YouTube Music, forked from [NouTube](https://github.com/nonbili/NouTube).
 
@@ -19,7 +19,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Video downloads and an RSS reader for YouTube channels.
 - Live chat, original audio tracks, Shorts hiding and custom CSS.
 - The floating button opens services in a fan and remembers its position: YouTube, Music, Vidéocaster, the chosen networks and **Settings**. The three-dot menu is gone on Android; settings merge preferences, PK options and appearance, **Extensions** there manages enable/disable/add, and the update button sits directly under "About". The dark **PK Vidéocaster** home hides page-only controls. Favourites, imported library entries and saved pages remain separate: once opened, their tiles show a local screenshot kept on the device. Long-press an image to download it or copy its address.
-- Choose the floating service button’s color under **Settings → Appearance**; several shades are available, with an option to restore the default.
+- Under **Settings → Navigation**, choose the floating button and its color, or a service sticker dock on the top, bottom, left or right edge.
 - Social networks opened from the floating button stay separate from Vidéocaster tabs; a social URL opened manually in the browser remains a normal tab. Back stays in Vidéocaster and returns to its home at the start of the history, with no close button: the floating button switches services, and the Vidéocaster home title bar also swipes left or right to switch. Detected streams of a page are named by server and quality, one stream per server directory. A **permanent bubble** reports any video or audio playing in a tab, even in the background: it names the source, offers a stop button and opens the playing tab.
 - The home page's **+** button enters an address or imports a JSON/M3U library from a link (or pasted text) without adding it to the app.
 - **One mini player for the whole app**: a YouTube video keeps playing in a corner while you open another service, and a browser video keeps playing there when you return to YouTube. Play/pause and link controls let you return to the full video at its current position. PK Vidéocaster tabs are kept between sessions.
