@@ -1,0 +1,108 @@
+name: Encrypted signing-key backup
+
+on:
+  workflow_dispatch:
+    inputs:
+      recipient_public_key:
+        description: RSA public key in PEM format; the matching private key must stay on your Mac
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  encrypt:
+    if: github.ref == 'refs/heads/pk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Encrypt the signing material for the supplied recipient
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RECIPIENT_PUBLIC_KEY: ${{ inputs.recipient_public_key }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          work="$RUNNER_TEMP/pktube-signing-backup"
+          plain="$work/plain"
+          encrypted="$work/encrypted"
+          output="$RUNNER_TEMP/pktube-signing-backup.enc.tar"
+          mkdir -p "$plain" "$encrypted"
+          trap 'rm -rf "$work"' EXIT
+
+          test -n "$SIGNING_KEY"
+          test -n "$SIGNING_ALIAS"
+          test -n "$KEY_STORE_PASSWORD"
+          test -n "$KEY_PASSWORD"
+          test -n "$RECIPIENT_PUBLIC_KEY"
+
+          printf '%s\n' "$RECIPIENT_PUBLIC_KEY" > "$work/recipient.pem"
+          openssl pkey -pubin -in "$work/recipient.pem" -noout
+
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$plain/release.keystore"
+          printf '%s' "$SIGNING_ALIAS" > "$plain/alias"
+          printf '%s' "$KEY_STORE_PASSWORD" > "$plain/store-password"
+          printf '%s' "$KEY_PASSWORD" > "$plain/key-password"
+          test -s "$plain/release.keystore"
+
+          keytool -exportcert \
+            -alias "$SIGNING_ALIAS" \
+            -keystore "$plain/release.keystore" \
+            -storepass "$KEY_STORE_PASSWORD" \
+            2>/dev/null \
+            | openssl dgst -sha256 -r \
+            | awk '{ print $1 }' > "$plain/certificate.sha256"
+          test -s "$plain/certificate.sha256"
+
+          tar -C "$plain" -cf "$work/signing-material.tar" \
+            release.keystore alias store-password key-password certificate.sha256
+
+          openssl rand -out "$work/secret-keys.bin" 64
+          openssl rand -out "$encrypted/iv.bin" 16
+          dd if="$work/secret-keys.bin" of="$work/aes-key.bin" bs=32 count=1 status=none
+          dd if="$work/secret-keys.bin" of="$work/hmac-key.bin" bs=32 skip=1 count=1 status=none
+          key_hex="$(od -An -vtx1 "$work/aes-key.bin" | tr -d ' \n')"
+          hmac_key_hex="$(od -An -vtx1 "$work/hmac-key.bin" | tr -d ' \n')"
+          iv_hex="$(od -An -vtx1 "$encrypted/iv.bin" | tr -d ' \n')"
+
+          openssl enc -aes-256-cbc -e -nosalt \
+            -K "$key_hex" \
+            -iv "$iv_hex" \
+            -in "$work/signing-material.tar" \
+            -out "$encrypted/ciphertext.bin"
+
+          cat "$encrypted/iv.bin" "$encrypted/ciphertext.bin" \
+            | openssl dgst -sha256 -mac HMAC -macopt "hexkey:$hmac_key_hex" -binary \
+            > "$encrypted/hmac.bin"
+
+          openssl pkeyutl -encrypt -pubin \
+            -inkey "$work/recipient.pem" \
+            -in "$work/secret-keys.bin" \
+            -out "$encrypted/wrapped-key.bin" \
+            -pkeyopt rsa_padding_mode:oaep \
+            -pkeyopt rsa_oaep_md:sha256
+
+          tar -C "$encrypted" -cf "$output" \
+            wrapped-key.bin iv.bin hmac.bin ciphertext.bin
+          chmod 600 "$output"
+
+          {
+            echo "## Signing backup encrypted"
+            echo
+            echo "Only the encrypted archive is retained as a one-day Actions artifact."
+            echo "The keystore and passwords are not printed or uploaded in plaintext."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload encrypted archive for one day
+        uses: actions/upload-artifact@v4
+        with:
+          name: pktube-signing-backup-encrypted
+          path: ${{ runner.temp }}/pktube-signing-backup.enc.tar
+          if-no-files-found: error
+          retention-days: 1
