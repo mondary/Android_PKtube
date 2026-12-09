@@ -302,8 +302,15 @@ android {
         variant.outputs.each { output ->
             def baseAbiVersionCode = project.ext.abiCodes.get(output.getFilter(com.android.build.OutputFile.ABI))
             if (baseAbiVersionCode != null) {
+                // The 100x ABI slot overflows 2^31-1 past 2026.12.99. Codes up to
+                // that release keep the historical formula. Above it, each version
+                // adds 1,000,000 to the highest published code: still under the
+                // Android limit, and above every release already installed.
                 def code = project.android.defaultConfig.versionCode
-                output.versionCodeOverride = (code >= 21_474_836 ? code : (100 * code)) + baseAbiVersionCode
+                def base = code > 20_261_299
+                  ? (2_026_129_905 + (code - 202_612_099) * 1_000_000)
+                  : (100 * code)
+                output.versionCodeOverride = base + baseAbiVersionCode
             }
         }
     }`,
