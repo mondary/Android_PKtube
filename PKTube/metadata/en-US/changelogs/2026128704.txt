@@ -1,1 +1,0 @@
-- Space the rotated service stickers so they do not overlap

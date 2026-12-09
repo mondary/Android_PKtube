@@ -247,7 +247,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   private fun keyboard(): InputMethodManager? = context.getSystemService(InputMethodManager::class.java)
 
   private fun activity(): Activity? = appContext.activityProvider?.currentActivity
-  internal fun pipActivity(): Activity? = activity()
 
   private val textInput = object : GeckoSession.TextInputDelegate {
     override fun restartInput(session: GeckoSession, reason: Int) {
@@ -695,9 +694,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     Gecko.registerVideoSession(created) { type, detectedUrl, detectedTitle ->
       post {
         if (closed || created !== session) return@post
-        if (type == "site-audible") {
-          PKWebPictureInPicture.onPlayback(this@PKWebView, detectedUrl, detectedTitle.startsWith("1"))
-        }
         // The page script reports each address once per document; the tab list removes repeats.
         onMessage(
           when (type) {
@@ -707,7 +703,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
               "url" to detectedUrl,
               "playing" to detectedTitle.startsWith("1"),
               "muted" to (detectedTitle.length > 1 && detectedTitle[1] == '1'),
-              "ended" to (detectedTitle.length > 2 && detectedTitle[2] == '1'),
             )
             // A site player port: the url field carries its id, not an address.
             "site-player", "remove-player", "site-fullscreen", "site-fullscreen-exit" ->
@@ -790,14 +785,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   fun controlVideo(id: String, action: String, value: Double) =
     Gecko.controlVideo(session, id, action, value)
 
-  fun setPipCandidate(id: String, playing: Boolean, enabled: Boolean) =
-    PKWebPictureInPicture.setCandidate(this, id, playing, enabled)
-
-  internal fun pausePipMedia(id: String) {
-    controlVideo(id, "pause", 0.0)
-    media?.pause()
-  }
-
   private fun publish() {
     if (closed) return
     onNavigate(
@@ -858,7 +845,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
 
   fun close() {
     if (closed) return
-    PKWebPictureInPicture.setCandidate(this, "", false, false)
     closed = true
     try {
       context.applicationContext.unregisterReceiver(mediaReceiver)

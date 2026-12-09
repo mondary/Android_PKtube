@@ -77,7 +77,6 @@ ${DESKTOP_MODE_NOTIFY}
 
   override fun onResume() {
     super.onResume()
-    expo.modules.pkweb.PKWebPictureInPicture.onActivityResumed()
     syncDisplayMetricsToCurrentDisplay()
   }
 
@@ -165,21 +164,12 @@ const withSecondaryDisplayMetricsFix: ConfigPlugin = (config) =>
 const PICTURE_IN_PICTURE = `
   override fun onPictureInPictureModeChanged(inPictureInPicture: Boolean, newConfig: android.content.res.Configuration) {
     super.onPictureInPictureModeChanged(inPictureInPicture, newConfig)
-    if (!expo.modules.pkweb.PKWebPictureInPicture.onModeChanged(this, inPictureInPicture)) {
-      expo.modules.noutubeview.NouPictureInPicture.onModeChanged(this, inPictureInPicture)
-    }
+    expo.modules.noutubeview.NouPictureInPicture.onModeChanged(this, inPictureInPicture)
   }
 
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
-    if (!expo.modules.pkweb.PKWebPictureInPicture.onUserLeaveHint(this)) {
-      expo.modules.noutubeview.NouPictureInPicture.onUserLeaveHint(this)
-    }
-  }
-
-  override fun onStop() {
-    expo.modules.pkweb.PKWebPictureInPicture.onActivityStopped(this)
-    super.onStop()
+    expo.modules.noutubeview.NouPictureInPicture.onUserLeaveHint(this)
   }
 `
 

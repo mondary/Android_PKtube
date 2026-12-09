@@ -103,7 +103,6 @@
       let lastState = 0
       let originalFit
       let resumeAfterHandoff = false
-      let pipStyle
       const restoreFit = () => {
         if (!originalFit) return
         const [value, priority] = originalFit
@@ -126,9 +125,6 @@
             kind: 'state',
             current: video.currentTime || 0,
             duration: Number.isFinite(video.duration) ? video.duration : 0,
-            buffered: Array.from({ length: video.buffered.length }, (_, i) => [
-              video.buffered.start(i), video.buffered.end(i),
-            ]),
             paused: video.paused,
             rate: video.playbackRate,
             volume: video.muted ? 0 : video.volume,
@@ -142,7 +138,7 @@
         } catch { /* the port is closing */ }
       }
       const timer = setInterval(() => sendState(), 500)
-      const stateEvents = ['play', 'pause', 'seeked', 'durationchange', 'progress', 'ended', 'ratechange', 'volumechange']
+      const stateEvents = ['play', 'pause', 'seeked', 'durationchange', 'ended', 'ratechange', 'volumechange']
       const onStateChange = () => sendState(true)
       for (const name of stateEvents) {
         video.addEventListener(name, onStateChange)
@@ -273,19 +269,6 @@
         }
         if (action === 'pause') video.pause()
         if (action === 'play') video.play().catch(() => {})
-        if (action === 'pip-enter' && video instanceof HTMLVideoElement && window.top === window) {
-          pipStyle ??= video.getAttribute('style')
-          for (const [property, value] of Object.entries({
-            position: 'fixed', inset: '0', width: '100vw', height: '100vh',
-            'max-width': 'none', 'max-height': 'none', 'object-fit': 'contain',
-            'z-index': '2147483647', background: 'black',
-          })) video.style.setProperty(property, value, 'important')
-        }
-        if (action === 'pip-exit' && pipStyle !== undefined) {
-          if (pipStyle === null) video.removeAttribute('style')
-          else video.setAttribute('style', pipStyle)
-          pipStyle = undefined
-        }
         if (action === 'seek') {
           const duration = Number.isFinite(video.duration) ? video.duration : 0
           video.currentTime = Math.min(Math.max(0, value), duration || value)

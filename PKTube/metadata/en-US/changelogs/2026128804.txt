@@ -1,2 +1,0 @@
-- Choose swipeable service cards in navigation settings
-- Cards are service shortcuts; live page previews are not yet available

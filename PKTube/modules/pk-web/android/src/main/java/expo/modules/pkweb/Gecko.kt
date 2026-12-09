@@ -114,9 +114,7 @@ internal object Gecko {
             "audible" -> callback?.invoke(
               "site-audible",
               id,
-              (if (payload.optBoolean("playing")) "1" else "0") +
-                (if (payload.optBoolean("muted")) "1" else "0") +
-                (if (payload.optBoolean("ended")) "1" else "0"),
+              (if (payload.optBoolean("playing")) "1" else "0") + (if (payload.optBoolean("muted")) "1" else "0"),
             )
             // Content scripts from before the envelope only sent their title.
             else -> callback?.invoke("site-player", id, message.take(180))

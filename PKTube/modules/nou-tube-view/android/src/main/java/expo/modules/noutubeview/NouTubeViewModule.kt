@@ -124,7 +124,7 @@ class NouTubeViewModule : Module() {
   }
 
   override fun definition() = ModuleDefinition {
-    Name("NouTubeView")
+    Name("PKTubeView")
 
     Events("log", "sleepTimer", "downloadProgress", "captionStyle", "desktopMode", "pictureInPicture", "feedNotificationOpened", "updateProgress")
 

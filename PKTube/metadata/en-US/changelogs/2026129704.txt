@@ -1,0 +1,3 @@
+- Return to the two original service menus: floating button and sticker dock
+- Remove the card, Stage Manager, Tinder and Time Machine views and the browser picture-in-picture changes
+- Rename the native module shown in update errors; no more NouTube in French and English texts

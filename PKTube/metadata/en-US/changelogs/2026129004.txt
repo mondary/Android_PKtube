@@ -1,2 +1,0 @@
-- Choose separate early Stage Manager, Tinder and Time Machine service views
-- Keep the floating button and sticker dock as independent navigation modes

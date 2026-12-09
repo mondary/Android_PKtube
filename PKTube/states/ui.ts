@@ -81,9 +81,6 @@ interface Store {
   webRequest: number
   webExtensionsOpen: boolean
   webHomeOpen: boolean
-  webCurrentUrl: string
-  // Session-only snapshots; never persist page images or account information.
-  webServicePreviews: Record<string, { image: string; title: string }>
   // Media that plays in the browser's tabs, so a sounding background page can
   // always be identified and stopped from the small bubble.
   audibleSources: { key: string; label: string; playing: boolean; current: number; duration: number }[]
@@ -158,8 +155,6 @@ export const ui$ = observable<Store>({
   webRequest: 0,
   webExtensionsOpen: false,
   webHomeOpen: true,
-  webCurrentUrl: '',
-  webServicePreviews: {},
   audibleSources: [],
   audibleCommand: null,
   promoteAudible: undefined,

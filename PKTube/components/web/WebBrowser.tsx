@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
+import { Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import PKWebModule, { PKWebView, type PKWebViewRef, type PKWebState } from '@/modules/pk-web'
+import NouTubeViewModule from '@/modules/nou-tube-view'
 import { ui$, updateUrl } from '@/states/ui'
 import { settings$ } from '@/states/settings'
 import { retryNativeViewCall } from '@/lib/native-view-call'
@@ -24,7 +25,6 @@ import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { isChromelessService } from '@/lib/web-service-mode'
 import { browserTabs, isBrowserHome, requestedTab } from '@/lib/web-tab-routing'
 import { pickWebMediaSource, type WebMediaState } from '@/lib/web-media-source'
-import { bufferedRanges } from '@/lib/web-buffer'
 import { preferStream, streamGroup, streamLabel, streamQuality } from '@/lib/web-streams'
 import { saveSitePreview } from '@/lib/web-site-previews'
 
@@ -56,7 +56,6 @@ type Playback = {
   tab: string
   current: number
   duration: number
-  buffered?: [number, number][]
   paused: boolean
   rate?: number
   volume?: number
@@ -67,8 +66,8 @@ type Playback = {
   top?: boolean
   at: number
 }
-const INITIAL_PROGRESS: Playback = { tab: '', current: 0, duration: 0, paused: true, at: 0 }
-const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2]
+const INITIAL_PROGRESS = { tab: '', current: 0, duration: 0, paused: true, at: 0 }
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 const YOUTUBE_VIDEO = /^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i
 const MINI_MARGIN = 12
 const MINI_MAX_WIDTH = 260
@@ -94,12 +93,10 @@ const clock = (seconds: number) => {
 function SeekBar({
   current,
   duration,
-  buffered,
   onScrub,
 }: {
   current: number
   duration: number
-  buffered?: [number, number][]
   onScrub: (value: number, committed: boolean) => void
 }) {
   const [width, setWidth] = useState(0)
@@ -133,13 +130,7 @@ function SeekBar({
       accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(current) }}
     >
       <View style={{ height: 4, borderRadius: 2, backgroundColor: '#ffffff40' }}>
-        {bufferedRanges(buffered, duration).map(([start, end], index) => (
-          <View key={`${start}-${end}-${index}`} style={{
-            position: 'absolute', height: 4, borderRadius: 2, backgroundColor: '#ffffff99',
-            left: `${start / duration * 100}%`, width: `${(end - start) / duration * 100}%`,
-          }} />
-        ))}
-        <View style={{ position: 'absolute', height: 4, borderRadius: 2, backgroundColor: '#818cf8', width: `${ratio * 100}%` }} />
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: '#818cf8', width: `${ratio * 100}%` }} />
       </View>
       <View
         style={{
@@ -454,10 +445,6 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const players = activeTab?.players ?? []
   const count = detectedVideos.length || players.length
   const state = activeTab?.state ?? EMPTY
-  useEffect(() => {
-    ui$.webCurrentUrl.set(open && !mini && !home ? state.url : '')
-    return () => { ui$.webCurrentUrl.set('') }
-  }, [open, mini, home, state.url])
   const fullscreenPlayer = activeTab?.fullscreenPlayer
   // The most recently playing player of this tab: in fullscreen the page hands
   // it its controls, even when the video sits in another site's iframe.
@@ -514,17 +501,21 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     ui$.audibleSources.set([])
     ui$.promoteAudible.set(undefined)
   }, [])
-  // Arm the actual Gecko view before Android's home gesture; entering after
-  // AppState becomes background is too late and selected the YouTube view.
-  const pipEnabled = useValue(settings$.pictureInPicture)
-  const pipSource = pickWebMediaSource(audible, { playingOnly: true, preferTab: activeId })
-  const pipId = pipSource?.tab === activeId ? pipSource.key : ''
+  // Leaving the app with playing page media hands it to the system picture in
+  // picture, like the YouTube player already does.
   useEffect(() => {
-    const view = refs.current[activeId]
-    if (!view) return
-    void view.setPipCandidate(pipId, Boolean(pipId), open && pipEnabled).catch(() => undefined)
-    return () => { void view.setPipCandidate('', false, false).catch(() => undefined) }
-  }, [activeId, open, pipEnabled, pipId])
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'background' || !ui$.webOpen.peek() || !settings$.pictureInPicture.peek()) return
+      const playing = Object.entries(audibleRef.current).filter(([, item]) => item.playing)
+      if (!playing.length) return
+      const chosen = playing.find(([, item]) => item.tab === activeIdRef.current) ?? playing[0]
+      const tab = tabsRef.current.find((entry) => entry.id === chosen[1].tab)
+      if (tab && tab.id !== activeIdRef.current) selectTab(tab)
+      ui$.webMini.set(false)
+      void (NouTubeViewModule as { enterPictureInPicture?: () => Promise<unknown> }).enterPictureInPicture?.()
+    })
+    return () => subscription.remove()
+  }, [])
   // The tab the small player brings the browser back on, whichever address was
   // requested last.
   const reopenTab = useRef('')
@@ -715,11 +706,6 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       void refs.current[activeId]?.thumbnail().then(image => {
         if (active) {
           setPreviews(current => ({ ...current, [activeId]: image }))
-          // Service cards share the same in-memory preview as the tab switcher.
-          // Do not write it to persistent storage: pages may contain private data.
-          if (activeTab?.service) {
-            ui$.webServicePreviews[activeTab.service].set({ image, title: state.title || state.url })
-          }
           const sites = [...settings$.favoriteSites.peek(), ...settings$.webBookmarks.peek(), ...settings$.webLibrary.peek()]
           const matching = sites.filter((site) => {
             try {
@@ -733,7 +719,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       }).catch(() => {})
     }, 500)
     return () => { active = false; clearTimeout(timer) }
-  }, [activeId, activeTab?.service, open, home, state.loading, state.title, state.url])
+  }, [activeId, open, home, state.loading, state.url])
 
   useEffect(() => {
     void ensureAdBlocker()
@@ -864,8 +850,6 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     const current = tabsRef.current
     const index = current.findIndex((tab) => tab.id === id)
     if (index < 0) return
-    const service = current[index].service
-    if (service) ui$.webServicePreviews[service].delete()
     refs.current[id] = null
     loadedIds.current.delete(id)
     setPreviews(current => { const next = { ...current }; delete next[id]; return next })
@@ -1433,7 +1417,6 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                           tab: tab.id,
                           current: keepCurrent ? (previous?.current ?? 0) : Number(incoming.current) || 0,
                           duration: Number(incoming.duration) || 0,
-                          buffered: bufferedRanges(incoming.buffered, Number(incoming.duration) || 0),
                           paused: incoming.paused ?? previous?.paused ?? true,
                           rate: typeof incoming.rate === 'number' ? incoming.rate : previous?.rate,
                           volume: typeof incoming.volume === 'number' ? incoming.volume : previous?.volume,
@@ -1642,8 +1625,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                <NouText style={{ color: 'white', width: 36 }} className="text-[10px]">{clock(progress.current)}</NouText>
                <SeekBar
                  current={progress.current}
-                  duration={progress.duration}
-                  buffered={progress.buffered}
+                 duration={progress.duration}
                  onScrub={(value, committed) => {
                    // The bar follows the finger; only the release moves the video.
                    seekingRef.current = !committed

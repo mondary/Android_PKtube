@@ -1,1 +1,0 @@
-- Remove 0.5× from the Vidéocaster playback speed menu

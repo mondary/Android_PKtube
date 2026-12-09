@@ -1,1 +1,0 @@
-- Add 0.75× and 1.75× speeds to the native stream player

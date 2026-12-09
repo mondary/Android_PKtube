@@ -1,5 +1,14 @@
 # Changelog PKTube
 
+## [2026.12.97] - 2026-12-09
+
+### Changed
+
+- Retour à la navigation à deux menus de la v2026.12.85 : bouton flottant en éventail et dock de stickers. Les modes Cartes, Stage Manager, Tinder et Time Machine sont retirés.
+- Retrait du Picture-in-Picture de Vidéocaster, de l'affichage du buffer et des changements de vitesse ajoutés entre les versions 2026.12.86 et 2026.12.95.
+- Le module natif s'appelle désormais PKTubeView dans les messages d'erreur ; plus de mention « NouTube » dans les textes français et anglais. Le détail des demandes annulées figure dans ROADMAP.md.
+- Conservés : vérificateur de mises à jour sans API GitHub et outils de signature locale.
+
 ## [2026.12.95] - 2026-12-09
 
 ### Fixed

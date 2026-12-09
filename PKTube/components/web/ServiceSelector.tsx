@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BackHandler, Image, PanResponder, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native'
-import * as Clipboard from 'expo-clipboard'
+import { BackHandler, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import Icon from '@react-native-vector-icons/material-design-icons'
@@ -10,11 +9,12 @@ import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
 import { DEFAULT_WEB_FAB_COLOR } from '@/lib/web-fab-color'
-import { showToast } from '@/lib/toast'
 import { NouText } from '../NouText'
 
 const SIZE = 44
 const MARGIN = 14
+// Seven 44 px petals fit a quarter-circle at this radius without overlapping.
+const REACH = 180
 
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
@@ -39,9 +39,7 @@ function StickerServices({ horizontal, services: items, width, height, onSelect 
       showsHorizontalScrollIndicator={false}
       showsVerticalScrollIndicator={false}
       style={horizontal ? { flexGrow: 0, maxWidth: width } : { flexGrow: 0, maxHeight: Math.max(48, height - 24) }}
-      // Rotating a 48px sticker expands its bounding box by about 2.5px.
-      // Leave space for both neighbours and for the scroll viewport edges.
-      contentContainerStyle={{ padding: 4, flexDirection: horizontal ? 'row' : 'column', gap: 6 }}
+      contentContainerStyle={{ padding: 3, flexDirection: horizontal ? 'row' : 'column', gap: 2 }}
     >
       {items.map((service, index) => (
         <Pressable key={service.name} accessibilityRole="button"
@@ -69,8 +67,6 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const edge = useValue(settings$.stickerEdge)
   const immersive = useValue(ui$.webImmersive)
   const enabledServices = useValue(settings$.webServices)
-  const servicePreviews = useValue(ui$.webServicePreviews)
-  const currentUrl = useValue(ui$.webCurrentUrl)
   const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
   const [drag, setDrag] = useState({ x: 0, y: 0 })
@@ -80,17 +76,17 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const roomY = Math.max(1, height - insets.top - insets.bottom - SIZE - MARGIN * 2)
   const left = MARGIN + saved.x * roomX
   const top = MARGIN + saved.y * roomY
-  const frame = useRef({ left, top, roomX, roomY, expanded: false })
+  const frame = useRef({ left, top, expanded: false })
   useEffect(() => {
-    frame.current = { left, top, roomX, roomY, expanded }
+    frame.current = { left, top, expanded }
   })
 
   const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value))
   const drop = (dx: number, dy: number) => {
-    const { left: startLeft, top: startTop, roomX: currentRoomX, roomY: currentRoomY } = frame.current
+    const { left: startLeft, top: startTop } = frame.current
     settings$.webFabPosition.set({
-      x: clamp((startLeft + dx - MARGIN) / currentRoomX, 1),
-      y: clamp((startTop + dy - MARGIN) / currentRoomY, 1),
+      x: clamp((startLeft + dx - MARGIN) / roomX, 1),
+      y: clamp((startTop + dy - MARGIN) / roomY, 1),
     })
     setDrag({ x: 0, y: 0 })
   }
@@ -145,32 +141,6 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
     }
   }
 
-  const pageActions = /^https?:\/\//i.test(currentUrl) ? (
-    <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: 0 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('web.sharePage')}
-        onPress={() => { setExpanded(false); void Share.share({ message: currentUrl }) }}
-        style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#3f3f46', borderRadius: 12 }}
-      >
-        <Icon name="share-variant" size={19} color="white" />
-        <NouText style={{ color: 'white' }}>{t('web.sharePage')}</NouText>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('web.copyPageLink')}
-        onPress={() => {
-          setExpanded(false)
-          void Clipboard.setStringAsync(currentUrl).then(() => showToast(t('web.pageLinkCopied')))
-        }}
-        style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#3f3f46', borderRadius: 12 }}
-      >
-        <Icon name="content-copy" size={19} color="white" />
-        <NouText style={{ color: 'white' }}>{t('web.copyPageLink')}</NouText>
-      </Pressable>
-    </View>
-  ) : null
-
   if (mode === 'stickers') {
     const horizontal = edge === 'top' || edge === 'bottom'
     // The root removes its safe-area spacers for browser services, but not for
@@ -193,15 +163,6 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
             accessibilityLabel={t('web.closeServices')}
             onPress={() => setExpanded(false)}
           />
-        )}
-        {expanded && pageActions && (
-          <View style={{
-            position: 'absolute', left: edge === 'left' ? 78 : 12, right: edge === 'right' ? 78 : 12,
-            ...(edge === 'top' ? { bottom: 12 } : { top: 12 }),
-            backgroundColor: '#27272a', borderRadius: 16, paddingBottom: 12,
-          }}>
-            {pageActions}
-          </View>
         )}
         <View
           pointerEvents="box-none"
@@ -239,6 +200,20 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
 
   const fabLeft = left + drag.x
   const fabTop = top + drag.y
+  // The fan opens towards the middle of the screen, whichever corner the
+  // button was dropped in.
+  const dirX = fabLeft + SIZE / 2 < width / 2 ? 1 : -1
+  const dirY = fabTop + SIZE / 2 < height / 2 ? 1 : -1
+  const point = (index: number) => {
+    const angle = (index * Math.PI) / (2 * Math.max(1, visibleServices.length - 1))
+    const centreX = fabLeft + SIZE / 2 + dirX * REACH * Math.cos(angle)
+    const centreY = fabTop + SIZE / 2 + dirY * REACH * Math.sin(angle)
+    return {
+      left: Math.min(width - SIZE - MARGIN, Math.max(MARGIN, centreX - SIZE / 2)),
+      top: Math.min(height - insets.top - insets.bottom - SIZE - MARGIN, Math.max(MARGIN, centreY - SIZE / 2)),
+    }
+  }
+
   const button = { position: 'absolute' as const, width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center' as const, justifyContent: 'center' as const }
 
   return (
@@ -247,104 +222,27 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
         <>
           <Pressable
             style={[StyleSheet.absoluteFill, { backgroundColor: '#0006' }]}
-            accessibilityRole="button"
             accessibilityLabel={t('web.closeServices')}
             onPress={() => setExpanded(false)}
           />
-          <View style={{
-            position: 'absolute', left: 16, right: 16,
-            top: immersive ? insets.top + 16 : 16,
-            bottom: immersive ? insets.bottom + 16 : 16,
-            justifyContent: 'center',
-          }} pointerEvents="box-none">
-          <View style={{ backgroundColor: '#27272a', borderRadius: 18, maxHeight: '100%', flexShrink: 1 }}>
-          {pageActions}
-          {mode === 'stage' || mode === 'tinder' || mode === 'timeMachine' ? (
-            <ScrollView
-              horizontal={mode !== 'timeMachine'}
-              pagingEnabled={mode === 'tinder'}
-              showsHorizontalScrollIndicator
-              showsVerticalScrollIndicator
-              style={{ flexGrow: 0, flexShrink: 1, backgroundColor: '#27272a', borderRadius: 18 }}
-              keyboardShouldPersistTaps="handled"
-            >
-              {visibleServices.map((service, index) => (
-                <View key={service.name} style={{
-                  width: mode === 'stage' ? Math.max(1, (width - 32) * 0.72) : Math.max(1, width - 32),
-                  paddingHorizontal: mode === 'timeMachine' ? 18 + Math.min(index, 4) * 5 : 18,
-                  paddingVertical: mode === 'timeMachine' ? 6 : 18,
-                }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
-                    onPress={() => openService(service)}
-                    style={{
-                      minHeight: mode === 'timeMachine' ? 120 : Math.min(280, Math.max(120, height - insets.top - insets.bottom - 120)),
-                      borderRadius: 20,
-                      backgroundColor: service.color,
-                      justifyContent: 'space-between',
-                      padding: 22,
-                    }}
-                  >
-                    {'id' in service && servicePreviews[service.url]?.image ? (
-                      <>
-                        <Image
-                          source={{ uri: servicePreviews[service.url].image }}
-                          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
-                          resizeMode="cover"
-                          accessible={false}
-                        />
-                        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#0009', borderRadius: 20 }]} />
-                      </>
-                    ) : null}
-                    {service.icon ? (
-                      <Icon name={service.icon} color="white" size={44} />
-                    ) : (
-                      <NouText style={{ color: 'white', fontSize: 42 }}>𝕏</NouText>
-                    )}
-                    <NouText style={{ color: 'white', fontSize: 23, fontWeight: '700' }}>
-                      {'i18nKey' in service ? t(service.i18nKey) : service.name}
-                    </NouText>
-                    {'id' in service && servicePreviews[service.url]?.title ? (
-                      <NouText numberOfLines={1} style={{ color: '#ffffffcc', fontSize: 13 }}>
-                        {servicePreviews[service.url].title}
-                      </NouText>
-                    ) : null}
-                  </Pressable>
-                </View>
-              ))}
-            </ScrollView>
-          ) : <ScrollView
-            style={{ flexGrow: 0, flexShrink: 1, maxHeight: '100%', backgroundColor: '#27272a', borderRadius: 18 }}
-            contentContainerStyle={{ padding: 12, gap: 4 }}
-            keyboardShouldPersistTaps="handled"
-          >
-          {visibleServices.map((service) => (
+          {visibleServices.map((service, index) => (
             <Pressable
               key={service.name}
               accessibilityRole="button"
               accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
-              style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 12 }}
+              style={{ ...button, ...point(index), backgroundColor: service.color, elevation: 2 }}
               onPress={() => openService(service)}
             >
-              <View style={{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, backgroundColor: service.color, alignItems: 'center', justifyContent: 'center' }}>
               {service.icon ? (
                 <Icon name={service.icon} color="white" size={25} />
               ) : (
                 <NouText style={{ color: 'white', fontSize: 24 }}>𝕏</NouText>
               )}
-              </View>
-              <NouText style={{ color: 'white', fontSize: 16, flexShrink: 1 }}>
-                {'i18nKey' in service ? t(service.i18nKey) : service.name}
-              </NouText>
             </Pressable>
           ))}
-          </ScrollView>}
-          </View>
-          </View>
         </>
       )}
-      {!expanded && <View
+      <View
         {...pan.panHandlers}
         style={{ position: 'absolute', left: fabLeft, top: fabTop, width: SIZE, height: SIZE }}
       >
@@ -357,7 +255,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
         >
           <Icon name={expanded ? 'close' : 'television'} size={24} color="white" />
         </View>
-      </View>}
+      </View>
     </View>
   )
 }

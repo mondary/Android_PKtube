@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.95** · Android · arm64
+Version **2026.12.97** · Android · arm64
 
 PKTube est une application Android pour YouTube et YouTube Music, issue de [NouTube](https://github.com/nonbili/NouTube).
 
@@ -18,8 +18,8 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Bibliothèque et historique locaux, sans connexion obligatoire.
 - Téléchargement de vidéos et lecteur des flux RSS des chaînes YouTube.
 - Chat en direct, piste audio originale, masquage des Shorts et styles CSS personnalisés.
-- Le bouton flottant ouvre une liste défilante de services et garde sa position : YouTube, Music, Vidéocaster, les réseaux choisis et **Paramètres**. Le menu ⋮ disparaît sur Android ; les réglages réunissent préférences, options PK et apparence, l’**Extensions** y gère activer/désactiver/ajouter, et le bouton de mise à jour suit directement « À propos ». L’accueil sombre de **PK Vidéocaster** masque les commandes réservées aux pages. Les favoris, la bibliothèque importée et les pages enregistrées restent distincts : après ouverture, leur vignette affiche une capture locale de la page, conservée sur l’appareil. Un appui long sur une image permet de la télécharger ou de copier son adresse.
-- Dans **Paramètres → Navigation**, choisissez le bouton flottant, le dock de stickers ou les premières ébauches des vues Stage Manager, Tinder et Time Machine. Les cartes des réseaux affichent un aperçu de page lorsqu'il est disponible, conservé uniquement pendant la session. Le menu permet aussi de partager ou copier l'adresse de la page web active. Une petite poignée ouvre le dock ; touchez un service ou l’extérieur pour le refermer.
+- Le bouton flottant ouvre les services en pétales et garde sa position : YouTube, Music, Vidéocaster, les réseaux choisis et **Paramètres**. Le menu ⋮ disparaît sur Android ; les réglages réunissent préférences, options PK et apparence, l’**Extensions** y gère activer/désactiver/ajouter, et le bouton de mise à jour suit directement « À propos ». L’accueil sombre de **PK Vidéocaster** masque les commandes réservées aux pages. Les favoris, la bibliothèque importée et les pages enregistrées restent distincts : après ouverture, leur vignette affiche une capture locale de la page, conservée sur l’appareil. Un appui long sur une image permet de la télécharger ou de copier son adresse.
+- Dans **Paramètres → Navigation**, choisissez le bouton flottant et sa couleur, ou un dock de stickers placé sur le bord de votre choix. Une petite poignée ouvre le dock ; touchez un service ou l’extérieur pour le refermer.
 - Les réseaux ouverts par le bouton flottant restent séparés des onglets de Vidéocaster ; une adresse de réseau ouverte manuellement dans le navigateur reste un onglet normal. Les liens externes ouverts depuis X ou un autre site s’ouvrent aussi dans un nouvel onglet de ce navigateur, avec ses commandes, le partage, les téléchargements et les extensions. Le retour reste dans Vidéocaster et rejoint son accueil au début de l’historique, sans bouton de fermeture : le bouton flottant change de service, et la barre de titre de l’accueil se glisse aussi vers la gauche ou la droite pour changer. Les flux détectés d’une page portent le nom du serveur et la qualité, un seul flux par dossier de serveur. La **pastille média** reste disponible après une pause et propose lecture/pause ou le retour à la vidéo, même si un autre service est affiché.
 - Le bouton **+** de l’accueil saisit une adresse ou importe une bibliothèque JSON/M3U depuis un lien (ou collée), sans l’inscrire dans l’application.
 - **Un seul mini-lecteur pour toute l’application** : une vidéo YouTube continue dans un coin quand vous ouvrez un autre service, et une vidéo du navigateur y continue quand vous revenez sur YouTube. Les commandes lecture/pause et lien permettent de reprendre la vidéo en plein écran à la position actuelle. Les onglets de PK Vidéocaster sont conservés d’une session à l’autre.
@@ -36,10 +36,6 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 <img src="PKTube/store/screenshots/01-youtube.png" width="240" alt="YouTube sans publicité dans PKTube"> <img src="PKTube/store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster et ses sites favoris"> <img src="PKTube/store/screenshots/03-mini-player.png" width="240" alt="Mini-lecteur d’une vidéo YouTube">
 
 La page de présentation, la bannière et le kit média vivent dans [`PKTube/store/`](PKTube/store/index.html). Le projet Android et ses outils sont regroupés dans [`PKTube/`](PKTube/).
-
-## Pistes en cours
-
-La navigation en cartes s'inspire de Tinder, Stage Manager et Time Machine ; les aperçus YouTube et Music restent à développer. PK Vidéocaster vise une expérience inspirée de [Soul Browser](https://play.google.com/store/apps/details?id=com.mycompany.app.soulbrowser) et de [Web Video Caster](https://www.webvideocaster.app/). Une version Android TV et un récepteur sont à l'étude ; ces projets ne sont pas encore livrés et leur compatibilité avec des récepteurs tiers n'est pas établie.
 
 ## Projet d’origine
 
