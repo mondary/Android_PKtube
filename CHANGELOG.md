@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.89] - 2026-12-09
+
+### Added
+
+- Les cartes X, Instagram et Facebook affichent l'aperçu disponible de leur page, conservé uniquement en mémoire.
+- Les trois modes de navigation permettent de partager ou copier l'adresse de la page web active.
+
 ## [2026.12.88] - 2026-12-09
 
 ### Added

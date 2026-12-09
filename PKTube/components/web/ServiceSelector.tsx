@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { BackHandler, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { BackHandler, Image, PanResponder, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native'
+import * as Clipboard from 'expo-clipboard'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import Icon from '@react-native-vector-icons/material-design-icons'
@@ -9,6 +10,7 @@ import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
 import { DEFAULT_WEB_FAB_COLOR } from '@/lib/web-fab-color'
+import { showToast } from '@/lib/toast'
 import { NouText } from '../NouText'
 
 const SIZE = 44
@@ -67,6 +69,8 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const edge = useValue(settings$.stickerEdge)
   const immersive = useValue(ui$.webImmersive)
   const enabledServices = useValue(settings$.webServices)
+  const servicePreviews = useValue(ui$.webServicePreviews)
+  const currentUrl = useValue(ui$.webCurrentUrl)
   const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
   const [drag, setDrag] = useState({ x: 0, y: 0 })
@@ -141,6 +145,32 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
     }
   }
 
+  const pageActions = /^https?:\/\//i.test(currentUrl) ? (
+    <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: 0 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('web.sharePage')}
+        onPress={() => { setExpanded(false); void Share.share({ message: currentUrl }) }}
+        style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#3f3f46', borderRadius: 12 }}
+      >
+        <Icon name="share-variant" size={19} color="white" />
+        <NouText style={{ color: 'white' }}>{t('web.sharePage')}</NouText>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('web.copyPageLink')}
+        onPress={() => {
+          setExpanded(false)
+          void Clipboard.setStringAsync(currentUrl).then(() => showToast(t('web.pageLinkCopied')))
+        }}
+        style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#3f3f46', borderRadius: 12 }}
+      >
+        <Icon name="content-copy" size={19} color="white" />
+        <NouText style={{ color: 'white' }}>{t('web.copyPageLink')}</NouText>
+      </Pressable>
+    </View>
+  ) : null
+
   if (mode === 'stickers') {
     const horizontal = edge === 'top' || edge === 'bottom'
     // The root removes its safe-area spacers for browser services, but not for
@@ -163,6 +193,15 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
             accessibilityLabel={t('web.closeServices')}
             onPress={() => setExpanded(false)}
           />
+        )}
+        {expanded && pageActions && (
+          <View style={{
+            position: 'absolute', left: edge === 'left' ? 78 : 12, right: edge === 'right' ? 78 : 12,
+            ...(edge === 'top' ? { bottom: 12 } : { top: 12 }),
+            backgroundColor: '#27272a', borderRadius: 16, paddingBottom: 12,
+          }}>
+            {pageActions}
+          </View>
         )}
         <View
           pointerEvents="box-none"
@@ -218,12 +257,14 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
             bottom: immersive ? insets.bottom + 16 : 16,
             justifyContent: 'center',
           }} pointerEvents="box-none">
+          <View style={{ backgroundColor: '#27272a', borderRadius: 18, maxHeight: '100%', flexShrink: 1 }}>
+          {pageActions}
           {mode === 'cards' ? (
             <ScrollView
               horizontal
               pagingEnabled
               showsHorizontalScrollIndicator
-              style={{ flexGrow: 0, backgroundColor: '#27272a', borderRadius: 18 }}
+              style={{ flexGrow: 0, flexShrink: 1, backgroundColor: '#27272a', borderRadius: 18 }}
               keyboardShouldPersistTaps="handled"
             >
               {visibleServices.map((service) => (
@@ -243,6 +284,17 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
                       padding: 22,
                     }}
                   >
+                    {'id' in service && servicePreviews[service.url]?.image ? (
+                      <>
+                        <Image
+                          source={{ uri: servicePreviews[service.url].image }}
+                          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
+                          resizeMode="cover"
+                          accessible={false}
+                        />
+                        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#0009', borderRadius: 20 }]} />
+                      </>
+                    ) : null}
                     {service.icon ? (
                       <Icon name={service.icon} color="white" size={44} />
                     ) : (
@@ -251,12 +303,17 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
                     <NouText style={{ color: 'white', fontSize: 23, fontWeight: '700' }}>
                       {'i18nKey' in service ? t(service.i18nKey) : service.name}
                     </NouText>
+                    {'id' in service && servicePreviews[service.url]?.title ? (
+                      <NouText numberOfLines={1} style={{ color: '#ffffffcc', fontSize: 13 }}>
+                        {servicePreviews[service.url].title}
+                      </NouText>
+                    ) : null}
                   </Pressable>
                 </View>
               ))}
             </ScrollView>
           ) : <ScrollView
-            style={{ flexGrow: 0, maxHeight: '100%', backgroundColor: '#27272a', borderRadius: 18 }}
+            style={{ flexGrow: 0, flexShrink: 1, maxHeight: '100%', backgroundColor: '#27272a', borderRadius: 18 }}
             contentContainerStyle={{ padding: 12, gap: 4 }}
             keyboardShouldPersistTaps="handled"
           >
@@ -281,6 +338,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
             </Pressable>
           ))}
           </ScrollView>}
+          </View>
           </View>
         </>
       )}

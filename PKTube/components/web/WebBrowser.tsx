@@ -445,6 +445,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const players = activeTab?.players ?? []
   const count = detectedVideos.length || players.length
   const state = activeTab?.state ?? EMPTY
+  useEffect(() => {
+    ui$.webCurrentUrl.set(open && !mini && !home ? state.url : '')
+    return () => { ui$.webCurrentUrl.set('') }
+  }, [open, mini, home, state.url])
   const fullscreenPlayer = activeTab?.fullscreenPlayer
   // The most recently playing player of this tab: in fullscreen the page hands
   // it its controls, even when the video sits in another site's iframe.
@@ -706,6 +710,11 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       void refs.current[activeId]?.thumbnail().then(image => {
         if (active) {
           setPreviews(current => ({ ...current, [activeId]: image }))
+          // Service cards share the same in-memory preview as the tab switcher.
+          // Do not write it to persistent storage: pages may contain private data.
+          if (activeTab?.service) {
+            ui$.webServicePreviews[activeTab.service].set({ image, title: state.title || state.url })
+          }
           const sites = [...settings$.favoriteSites.peek(), ...settings$.webBookmarks.peek(), ...settings$.webLibrary.peek()]
           const matching = sites.filter((site) => {
             try {
@@ -719,7 +728,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       }).catch(() => {})
     }, 500)
     return () => { active = false; clearTimeout(timer) }
-  }, [activeId, open, home, state.loading, state.url])
+  }, [activeId, activeTab?.service, open, home, state.loading, state.title, state.url])
 
   useEffect(() => {
     void ensureAdBlocker()
@@ -850,6 +859,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     const current = tabsRef.current
     const index = current.findIndex((tab) => tab.id === id)
     if (index < 0) return
+    const service = current[index].service
+    if (service) ui$.webServicePreviews[service].delete()
     refs.current[id] = null
     loadedIds.current.delete(id)
     setPreviews(current => { const next = { ...current }; delete next[id]; return next })

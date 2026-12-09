@@ -1,0 +1,2 @@
+- Show available social page previews in the service cards without saving them to disk
+- Share or copy the active browser page from every navigation mode
