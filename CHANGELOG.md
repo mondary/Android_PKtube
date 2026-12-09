@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.87] - 2026-12-09
+
+### Fixed
+
+- Les stickers inclinés disposent d'un espacement suffisant pour ne plus se chevaucher.
+
 ## [2026.12.86] - 2026-12-09
 
 ### Changed

@@ -37,7 +37,9 @@ function StickerServices({ horizontal, services: items, width, height, onSelect 
       showsHorizontalScrollIndicator={false}
       showsVerticalScrollIndicator={false}
       style={horizontal ? { flexGrow: 0, maxWidth: width } : { flexGrow: 0, maxHeight: Math.max(48, height - 24) }}
-      contentContainerStyle={{ padding: 3, flexDirection: horizontal ? 'row' : 'column', gap: 2 }}
+      // Rotating a 48px sticker expands its bounding box by about 2.5px.
+      // Leave space for both neighbours and for the scroll viewport edges.
+      contentContainerStyle={{ padding: 4, flexDirection: horizontal ? 'row' : 'column', gap: 6 }}
     >
       {items.map((service, index) => (
         <Pressable key={service.name} accessibilityRole="button"
