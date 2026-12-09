@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.86] - 2026-12-09
+
+### Changed
+
+- Le bouton flottant ouvre une liste défilante de services pour éviter les pétales superposés sur les petits écrans.
+- Sa position déplaçable reste correcte après une rotation ou un redimensionnement.
+
 ## [2026.12.85] - 2026-12-09
 
 ### Fixed

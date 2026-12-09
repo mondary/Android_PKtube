@@ -143,7 +143,7 @@
       "hint": "Choisissez et configurez le sélecteur de services.",
       "mode": "Mode de navigation",
       "floating": "Bouton flottant",
-      "floatingHint": "Déplacez le bouton et ouvrez ses services en éventail.",
+      "floatingHint": "Déplacez le bouton et ouvrez la liste des services.",
       "stickers": "Dock de stickers",
       "stickersHint": "Touchez la petite poignée au bord de l’écran pour afficher les services.",
       "position": "Position des stickers",

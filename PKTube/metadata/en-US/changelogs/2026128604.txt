@@ -1,0 +1,2 @@
+- Keep service buttons separate in a scrollable floating menu, even on smaller screens
+- Preserve the floating button position when the screen rotates or resizes

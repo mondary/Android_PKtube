@@ -13,8 +13,6 @@ import { NouText } from '../NouText'
 
 const SIZE = 44
 const MARGIN = 14
-// Seven 44 px petals fit a quarter-circle at this radius without overlapping.
-const REACH = 180
 
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
@@ -76,17 +74,17 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const roomY = Math.max(1, height - insets.top - insets.bottom - SIZE - MARGIN * 2)
   const left = MARGIN + saved.x * roomX
   const top = MARGIN + saved.y * roomY
-  const frame = useRef({ left, top, expanded: false })
+  const frame = useRef({ left, top, roomX, roomY, expanded: false })
   useEffect(() => {
-    frame.current = { left, top, expanded }
+    frame.current = { left, top, roomX, roomY, expanded }
   })
 
   const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value))
   const drop = (dx: number, dy: number) => {
-    const { left: startLeft, top: startTop } = frame.current
+    const { left: startLeft, top: startTop, roomX: currentRoomX, roomY: currentRoomY } = frame.current
     settings$.webFabPosition.set({
-      x: clamp((startLeft + dx - MARGIN) / roomX, 1),
-      y: clamp((startTop + dy - MARGIN) / roomY, 1),
+      x: clamp((startLeft + dx - MARGIN) / currentRoomX, 1),
+      y: clamp((startTop + dy - MARGIN) / currentRoomY, 1),
     })
     setDrag({ x: 0, y: 0 })
   }
@@ -200,20 +198,6 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
 
   const fabLeft = left + drag.x
   const fabTop = top + drag.y
-  // The fan opens towards the middle of the screen, whichever corner the
-  // button was dropped in.
-  const dirX = fabLeft + SIZE / 2 < width / 2 ? 1 : -1
-  const dirY = fabTop + SIZE / 2 < height / 2 ? 1 : -1
-  const point = (index: number) => {
-    const angle = (index * Math.PI) / (2 * Math.max(1, visibleServices.length - 1))
-    const centreX = fabLeft + SIZE / 2 + dirX * REACH * Math.cos(angle)
-    const centreY = fabTop + SIZE / 2 + dirY * REACH * Math.sin(angle)
-    return {
-      left: Math.min(width - SIZE - MARGIN, Math.max(MARGIN, centreX - SIZE / 2)),
-      top: Math.min(height - insets.top - insets.bottom - SIZE - MARGIN, Math.max(MARGIN, centreY - SIZE / 2)),
-    }
-  }
-
   const button = { position: 'absolute' as const, width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center' as const, justifyContent: 'center' as const }
 
   return (
@@ -222,27 +206,46 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
         <>
           <Pressable
             style={[StyleSheet.absoluteFill, { backgroundColor: '#0006' }]}
+            accessibilityRole="button"
             accessibilityLabel={t('web.closeServices')}
             onPress={() => setExpanded(false)}
           />
-          {visibleServices.map((service, index) => (
+          <View style={{
+            position: 'absolute', left: 16, right: 16,
+            top: immersive ? insets.top + 16 : 16,
+            bottom: immersive ? insets.bottom + 16 : 16,
+            justifyContent: 'center',
+          }} pointerEvents="box-none">
+          <ScrollView
+            style={{ flexGrow: 0, maxHeight: '100%', backgroundColor: '#27272a', borderRadius: 18 }}
+            contentContainerStyle={{ padding: 12, gap: 4 }}
+            keyboardShouldPersistTaps="handled"
+          >
+          {visibleServices.map((service) => (
             <Pressable
               key={service.name}
               accessibilityRole="button"
               accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
-              style={{ ...button, ...point(index), backgroundColor: service.color, elevation: 2 }}
+              style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 12 }}
               onPress={() => openService(service)}
             >
+              <View style={{ width: SIZE, height: SIZE, borderRadius: SIZE / 2, backgroundColor: service.color, alignItems: 'center', justifyContent: 'center' }}>
               {service.icon ? (
                 <Icon name={service.icon} color="white" size={25} />
               ) : (
                 <NouText style={{ color: 'white', fontSize: 24 }}>𝕏</NouText>
               )}
+              </View>
+              <NouText style={{ color: 'white', fontSize: 16, flexShrink: 1 }}>
+                {'i18nKey' in service ? t(service.i18nKey) : service.name}
+              </NouText>
             </Pressable>
           ))}
+          </ScrollView>
+          </View>
         </>
       )}
-      <View
+      {!expanded && <View
         {...pan.panHandlers}
         style={{ position: 'absolute', left: fabLeft, top: fabTop, width: SIZE, height: SIZE }}
       >
@@ -255,7 +258,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
         >
           <Icon name={expanded ? 'close' : 'television'} size={24} color="white" />
         </View>
-      </View>
+      </View>}
     </View>
   )
 }
