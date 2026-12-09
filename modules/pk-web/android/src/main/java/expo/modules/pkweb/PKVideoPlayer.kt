@@ -201,6 +201,7 @@ internal object PKVideoPlayer {
     var previousStream: StreamPosition? = null
     var wantedHeight: Int? = null
     var speed = 1f
+    var speedBeforeHold: Float? = null
     var locked = false
     lateinit var startTimeout: Runnable
 
@@ -503,6 +504,29 @@ internal object PKVideoPlayer {
       val target = (player.currentPosition + delta).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
       player.seekTo(target)
       showSeek(delta)
+    }
+    view.onLongPressStart = {
+      if (locked || !player.isPlaying) {
+        false
+      } else {
+        speedBeforeHold = speed
+        speed = 2f
+        player.setPlaybackSpeed(2f)
+        seekHud.removeCallbacks(hideSeek)
+        seekHud.text = "2×"
+        seekHud.visibility = View.VISIBLE
+        true
+      }
+    }
+    view.onLongPressEnd = {
+      speedBeforeHold?.let { previous ->
+        speedBeforeHold = null
+        speed = previous
+        player.setPlaybackSpeed(previous)
+        seekHud.removeCallbacks(hideSeek)
+        seekHud.visibility = View.GONE
+        rebuild()
+      }
     }
     view.setOnTouchListener { _, event ->
       if (locked) return@setOnTouchListener true

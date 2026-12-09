@@ -17,10 +17,17 @@ class PKPlayerView @JvmOverloads constructor(
   defStyleAttr: Int = 0,
 ) : PlayerView(context, attrs, defStyleAttr) {
   var onDoubleTap: ((Float) -> Unit)? = null
+  var onLongPressStart: (() -> Boolean)? = null
+  var onLongPressEnd: (() -> Unit)? = null
 
   private var swallow = false
+  private var longPressConsumed = false
   private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
     override fun onDown(e: MotionEvent): Boolean = true
+
+    override fun onLongPress(e: MotionEvent) {
+      longPressConsumed = onLongPressStart?.invoke() == true
+    }
 
     override fun onDoubleTap(e: MotionEvent): Boolean {
       onDoubleTap?.invoke(e.x)
@@ -31,7 +38,15 @@ class PKPlayerView @JvmOverloads constructor(
 
   override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
     swallow = false
+    if (ev.actionMasked == MotionEvent.ACTION_DOWN) longPressConsumed = false
     detector.onTouchEvent(ev)
+    if (longPressConsumed) {
+      if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+        onLongPressEnd?.invoke()
+        longPressConsumed = false
+      }
+      return true
+    }
     // Only the second press is kept from the controls: single taps still reach
     // them and show or hide the bar as before.
     if (swallow) return true

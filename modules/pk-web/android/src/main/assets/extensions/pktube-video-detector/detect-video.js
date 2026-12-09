@@ -143,6 +143,72 @@
       for (const name of stateEvents) {
         video.addEventListener(name, onStateChange)
       }
+      // On the page's own player, holding the picture temporarily runs it at
+      // 2× and release restores the rate that was active before the hold.
+      let holdTimer
+      let holdRate = 1
+      let holdActive = false
+      let holdX = 0
+      let holdY = 0
+      let suppressClickUntil = 0
+      const restoreHoldRate = () => {
+        if (holdTimer) clearTimeout(holdTimer)
+        holdTimer = undefined
+        if (holdActive && holdRate !== 2) video.playbackRate = holdRate
+        holdActive = false
+      }
+      const onHoldStart = (event) => {
+        if (!(video instanceof HTMLVideoElement) || event.touches.length !== 1 || video.paused || video.ended) return
+        const path = event.composedPath()
+        if (path.some(node => node instanceof Element && node.matches('button,a,input,select,textarea,[role="button"]'))) return
+        holdX = event.touches[0].clientX
+        holdY = event.touches[0].clientY
+        holdRate = video.playbackRate > 0 ? video.playbackRate : 1
+        holdTimer = setTimeout(() => {
+          holdTimer = undefined
+          if (!video.isConnected || video.paused || video.ended) return
+          holdActive = true
+          if (holdRate !== 2) video.playbackRate = 2
+        }, 450)
+      }
+      const onHoldMove = (event) => {
+        if (!holdTimer && !holdActive) return
+        if (!holdActive) {
+          if (event.touches.length !== 1) {
+            restoreHoldRate()
+            return
+          }
+          const touch = event.touches[0]
+          if (Math.hypot(touch.clientX - holdX, touch.clientY - holdY) > 12) restoreHoldRate()
+          return
+        }
+        if (holdActive) {
+          if (event.cancelable) event.preventDefault()
+          event.stopImmediatePropagation()
+        }
+      }
+      const onHoldEnd = (event) => {
+        if (!holdTimer && !holdActive) return
+        if (holdActive) {
+          if (event.cancelable) event.preventDefault()
+          event.stopImmediatePropagation()
+          suppressClickUntil = Date.now() + 350
+        }
+        restoreHoldRate()
+      }
+      const onHoldClick = (event) => {
+        if (!suppressClickUntil || Date.now() > suppressClickUntil) return
+        suppressClickUntil = 0
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+      video.addEventListener('touchstart', onHoldStart, { capture: true, passive: true })
+      video.addEventListener('touchmove', onHoldMove, { capture: true, passive: false })
+      video.addEventListener('touchend', onHoldEnd, { capture: true, passive: false })
+      video.addEventListener('touchcancel', onHoldEnd, { capture: true, passive: false })
+      video.addEventListener('click', onHoldClick, true)
+      video.addEventListener('pause', restoreHoldRate)
+      video.addEventListener('ended', restoreHoldRate)
       // Playing or not reaches the app for every media element, attached or
       // not: a background tab that sounds must stay identifiable.
       const audibleEvents = ['play', 'pause', 'ended']
@@ -162,6 +228,14 @@
         clearInterval(timer)
         for (const name of stateEvents) video.removeEventListener(name, onStateChange)
         for (const name of audibleEvents) video.removeEventListener(name, onAudible)
+        restoreHoldRate()
+        video.removeEventListener('touchstart', onHoldStart, true)
+        video.removeEventListener('touchmove', onHoldMove, true)
+        video.removeEventListener('touchend', onHoldEnd, true)
+        video.removeEventListener('touchcancel', onHoldEnd, true)
+        video.removeEventListener('click', onHoldClick, true)
+        video.removeEventListener('pause', restoreHoldRate)
+        video.removeEventListener('ended', restoreHoldRate)
         restoreFit()
         players.delete(video)
       })

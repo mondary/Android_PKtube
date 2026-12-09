@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.79] - 2026-12-09
+
+### Added
+
+- Maintenez le doigt sur une vidéo en cours de lecture pour passer temporairement à 2× ; relâchez pour retrouver la vitesse précédente. Disponible sur YouTube, les vidéos du navigateur et les flux lus dans le lecteur natif.
+
 ## [2026.12.78]
 
 - Vidéocaster n'affiche plus brièvement sa page d'accueil lorsqu'un lien ouvre directement un site comme X, Instagram ou Facebook.

@@ -347,7 +347,7 @@ export function handleVideoPlayer(el: any) {
     onProgress: notifyProgress,
     onPlayState: notifyPlayState,
     onRateChange: (video) => {
-      emit('playback-rate', { playbackRate: video.playbackRate })
+      if (!(video as any).__nouTemporaryHoldRate) emit('playback-rate', { playbackRate: video.playbackRate })
       emitPlayback()
       emitPlayback.flush()
     },

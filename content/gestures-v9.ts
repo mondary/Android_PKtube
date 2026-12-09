@@ -1,3 +1,5 @@
+import { createLongPressSpeedController } from '../lib/long-press-speed'
+
 const HUD_ID = 'pk-gesture-hud'
 const SETTINGS_EVENT = 'noutube:settings'
 
@@ -8,6 +10,14 @@ let hud: HTMLElement | null = null
 let hideJob: any = 0
 let lastTap: any = null
 let blockClick: any = null
+let heldVideo: HTMLVideoElement | null = null
+let holdStart = { x: 0, y: 0 }
+let suppressHoldClickUntil = 0
+const holdSpeed = createLongPressSpeedController((rate) => {
+  if (!heldVideo?.isConnected) return
+  ;(heldVideo as any).__nouTemporaryHoldRate = rate === 2
+  heldVideo.playbackRate = rate
+})
 
 const enabled = () => (window.NouTube?.getSettings?.() as any)?.gesturesV9 === true
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
@@ -136,6 +146,68 @@ function zone(x: number, y: number, target: EventTarget | null) {
   if (kind === 'brightness' && typeof a.setBrightness !== 'function') return null
   if (kind === 'volume' && typeof a.setVolumeIndex !== 'function') return null
   return kind
+}
+
+function holdTarget(event: TouchEvent) {
+  const path = event.composedPath()
+  if (path.some((node) =>
+    node instanceof Element &&
+    node.matches('button,a,input,select,textarea,[role="button"],.ytp-chrome-top,.ytp-chrome-bottom,.player-controls-top,.player-controls-bottom'),
+  )) return null
+  const direct = path.find((node): node is HTMLVideoElement => node instanceof HTMLVideoElement)
+  if (direct) return direct
+  const target = event.target
+  return target instanceof Element && target.closest('.html5-video-container') ? video() as HTMLVideoElement | null : null
+}
+
+function onHoldTouchStart(event: TouchEvent) {
+  if (event.touches.length !== 1) return
+  const target = holdTarget(event)
+  if (!target || target.paused || target.ended) return
+  holdSpeed.cancel()
+  heldVideo = null
+  heldVideo = target
+  holdStart = { x: event.touches[0].clientX, y: event.touches[0].clientY }
+  holdSpeed.start(target.playbackRate)
+}
+
+function onHoldTouchMove(event: TouchEvent) {
+  if (!heldVideo) return
+  if (!holdSpeed.active) {
+    if (event.touches.length !== 1) {
+      holdSpeed.cancel()
+      heldVideo = null
+      return
+    }
+    const touch = event.touches[0]
+    if (Math.hypot(touch.clientX - holdStart.x, touch.clientY - holdStart.y) > 12) {
+      holdSpeed.cancel()
+      heldVideo = null
+    }
+    return
+  }
+  if (holdSpeed.active) {
+    if (event.cancelable) event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+}
+
+function onHoldTouchEnd(event: TouchEvent) {
+  if (!heldVideo) return
+  if (holdSpeed.active) {
+    if (event.cancelable) event.preventDefault()
+    event.stopImmediatePropagation()
+    suppressHoldClickUntil = Date.now() + 350
+  }
+  holdSpeed.cancel()
+  heldVideo = null
+}
+
+function onHoldClick(event: MouseEvent) {
+  if (!suppressHoldClickUntil || Date.now() > suppressHoldClickUntil) return
+  suppressHoldClickUntil = 0
+  event.preventDefault()
+  event.stopImmediatePropagation()
 }
 
 function onPointerDown(e: PointerEvent) {
@@ -288,6 +360,8 @@ function onClick(e: MouseEvent) {
 }
 
 function onFullscreenChange() {
+  holdSpeed.cancel()
+  heldVideo = null
   gesture = null
   pointer = null
   clearTimeout(hideJob)
@@ -340,6 +414,13 @@ function syncOptions() {
 }
 
 export function installGesturesV9() {
+  // Hold-to-2× is a player gesture, independent of the optional brightness /
+  // volume gestures below.
+  window.addEventListener('touchstart', onHoldTouchStart, { capture: true, passive: true })
+  window.addEventListener('touchmove', onHoldTouchMove, { capture: true, passive: false })
+  window.addEventListener('touchend', onHoldTouchEnd, { capture: true, passive: false })
+  window.addEventListener('touchcancel', onHoldTouchEnd, { capture: true, passive: false })
+  window.addEventListener('click', onHoldClick, true)
   syncOptions()
   window.addEventListener(SETTINGS_EVENT, syncOptions)
   window.addEventListener('load', syncOptions)

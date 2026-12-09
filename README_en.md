@@ -2,6 +2,8 @@
 
 [Français](README.md) · [English](README_en.md)
 
+Version **2026.12.79** · Android · arm64
+
 PKTube is an Android app for YouTube and YouTube Music, forked from [NouTube](https://github.com/nonbili/NouTube).
 
 ## Installation
@@ -21,6 +23,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - The home page's **+** button enters an address or imports a JSON/M3U library from a link (or pasted text) without adding it to the app.
 - **One mini player for the whole app**: a YouTube video keeps playing in a corner while you open another service, and a browser video keeps playing there when you return to YouTube. Tap the mini player to expand it, tap its cross to close it. PK Vidéocaster tabs are kept between sessions.
 - In fullscreen, PK controls appear automatically over the site player and fold away to reveal the site's controls. They offer play/pause, speed (up to 2×), picture fit, brightness, volume and access to detected streams.
+- Hold a playing video to temporarily switch to 2×; release to restore its previous speed. Works in YouTube, Vidéocaster and the stream player.
 - Open a compatible direct stream in the Android player to switch sources without leaving the player, or tap the **Chromecast** icon in the stream sheet to send it to a Cast device. Use the player buttons to choose speed, **zoom** (0–100%) and quality. Double-tap on the left or right to skip back or forward 10 s. **Data saver** uses the lowest bitrate offered by the source. Swipe on the left for brightness and on the right for volume.
 - **SponsorBlock** is installed the first time the browser is used to skip sponsored segments; uBlock Origin blocks ads. The add-on manager also opens from settings, in the Tools section.
 - Supported sign-in fields use Android autofill. If a provider rejects the embedded browser, **Extensions → Open in system browser** lets you continue in a separate session.

@@ -1,0 +1,1 @@
+Hold any playing video to temporarily switch to 2× speed; release to restore the previous speed. Works in YouTube, browser video pages, and the native stream player.
