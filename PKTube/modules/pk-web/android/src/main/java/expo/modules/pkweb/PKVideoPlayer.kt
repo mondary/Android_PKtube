@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
 internal object PKVideoPlayer {
   private const val LOWEST_BITRATE = 0
   private const val SEEK_STEP_MS = 10_000L
-  private val RATES = listOf(0.5f, 1f, 1.25f, 1.5f, 2f)
+  private val RATES = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
   private fun rateLabel(rate: Float, french: Boolean): String {
     val number = if (rate == rate.toInt().toFloat()) rate.toInt().toString() else rate.toString()

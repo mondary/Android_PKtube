@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.91] - 2026-12-09
+
+### Fixed
+
+- Le lecteur natif des flux de Vidéocaster propose les vitesses 0,75× et 1,75×, comme le lecteur de page.
+
 ## [2026.12.90] - 2026-12-09
 
 ### Changed
