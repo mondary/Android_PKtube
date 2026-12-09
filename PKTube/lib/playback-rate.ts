@@ -1,7 +1,24 @@
-export const playbackRates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4]
+// The speeds PKTube offers everywhere: normal speed to double speed.
+// Slow motion (below 1×) and anything past 2× are deliberately left out.
+export const playbackRates = [1, 1.25, 1.5, 1.75, 2]
 
 export function formatPlaybackRate(rate: number) {
   return `${rate.toFixed(2).replace(/\.?0+$/, '')}x`
+}
+
+// Rates saved by an older release (0.5×, 4×) fall back to the closest speed
+// still offered, so a removed speed does not linger in the menu.
+export function normalizePlaybackRate(rate: number) {
+  if (!Number.isFinite(rate)) {
+    return 1
+  }
+  if (playbackRates.includes(rate)) {
+    return rate
+  }
+  if (rate >= playbackRates[0] && rate <= playbackRates[playbackRates.length - 1]) {
+    return rate
+  }
+  return rate < playbackRates[0] ? playbackRates[0] : playbackRates[playbackRates.length - 1]
 }
 
 // YouTube's own speed slider hands out rates that are not on the list above

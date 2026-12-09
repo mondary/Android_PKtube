@@ -2,7 +2,7 @@ import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
 
 const ID = 'pk-toolbar-v9'
 const SETTINGS_EVENT = 'noutube:settings'
-const RATES = [1, 1.25, 1.5, 2]
+const RATES = [1, 1.25, 1.5, 1.75, 2]
 const QUALITIES = [
   ['auto', 'Auto'],
   ['small', '240'],

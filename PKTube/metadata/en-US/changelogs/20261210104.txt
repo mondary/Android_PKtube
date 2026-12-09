@@ -1,0 +1,2 @@
+- Playback speed choices are now 1×, 1.25×, 1.5×, 1.75× and 2×
+- Remove 0.5× and the other speeds outside the 1×–2× range

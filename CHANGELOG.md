@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.101] - 2026-12-10
+
+### Changed
+
+- Lecture : le menu des vitesses propose désormais 1x, 1,25x, 1,5x, 1,75x et 2x, partout dans l’application (YouTube, PK Vidéocaster et lecteur de flux). Les vitesses 0,25x, 0,5x, 0,75x et celles au-delà de 2x disparaissent.
+- Une vitesse enregistrée hors de cette plage par une ancienne version revient à 1x (ou à 2x), pour ne pas rester bloquée sur une vitesse retirée.
+
 ## [2026.12.100] - 2026-12-09
 
 ### Changed

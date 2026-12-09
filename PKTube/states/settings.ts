@@ -4,6 +4,7 @@ import { ObservablePersistMMKV } from '@legendapp/state/persist-plugins/mmkv'
 import { isAndroid, isWeb } from '@/lib/utils'
 import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
+import { normalizePlaybackRate } from '@/lib/playback-rate'
 import { sanitizeWebServices, type OptionalWebService } from '@/lib/web-services'
 import {
   defaultToolbarButtonOrder,
@@ -214,6 +215,9 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   }
   if (typeof data.playbackQuality !== 'string') {
     data.playbackQuality = 'auto'
+  }
+  if (typeof data.playbackRate === 'number') {
+    data.playbackRate = normalizePlaybackRate(data.playbackRate)
   }
   if (typeof data.disableAutoplay !== 'boolean') {
     data.disableAutoplay = false
@@ -451,7 +455,8 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   clickbaitThumbnail: ['hq1', 'hq2', 'hq3'].includes(value?.clickbaitThumbnail || '')
     ? (value?.clickbaitThumbnail as SettingsSnapshot['clickbaitThumbnail'])
     : 'default',
-  playbackRate: typeof value?.playbackRate === 'number' ? value.playbackRate : 1,
+  playbackRate:
+    typeof value?.playbackRate === 'number' ? normalizePlaybackRate(value.playbackRate) : 1,
   playbackQuality: typeof value?.playbackQuality === 'string' ? value.playbackQuality : 'auto',
   playerZoom: typeof value?.playerZoom === 'number' && Number.isFinite(value.playerZoom)
     ? Math.min(100, Math.max(0, Math.round(value.playerZoom)))

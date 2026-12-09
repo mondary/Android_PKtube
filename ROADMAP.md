@@ -6,8 +6,8 @@ Tests sur téléphone : la 79 fonctionne et le PiP se comporte mieux que dans le
 suivantes ; la dégradation commence à la 81.
 
 Légende : `gardé` = présent dans la base 79 et conservé tel quel · `à refaire` = demande
-formulée mais retirée par la restauration, à réimplanter proprement · `abandonné` =
-demande retirée et non retenue.
+formulée mais retirée par la restauration, à réimplanter proprement · `fait` = réimplantée
+depuis la base 79 · `abandonné` = demande retirée et non retenue.
 
 ## Ce qui existait déjà dans la base 79 (`gardé`)
 
@@ -36,8 +36,8 @@ demande retirée et non retenue.
 | 12 | Espacement des stickers inclinés | .87 | `à refaire` | Correction visuelle simple, sans effet de bord. |
 | 13 | Aperçus de pages dans les cartes | .89 | `abandonné` | Lié aux cartes, abandonné avec elles. |
 | 14 | Partage / copie de l'URL depuis le menu des services | .89 | `à refaire` | Utile ; le navigateur n'offre pas ce partage partout. |
-| 15 | Vitesses 0,75× et 1,75× | .91 | `à faire` | Demande explicite. Le lecteur de flux n'en avait pas. |
-| 16 | Retrait de la vitesse 0,5× | .92 | `à faire` | Demande explicite : « 0,5 ne sert à rien ». |
+| 15 | Vitesses 1x à 2x (dont 0,75× et 1,75×) | .101 | `fait` | Liste unique partout : 1x, 1,25x, 1,5x, 1,75x et 2x. |
+| 16 | Retrait de la vitesse 0,5× | .101 | `fait` | Toutes les vitesses hors de 1x–2x sont retirées, 0,5× comprise. |
 | 17 | PiP Vidéocaster en quittant l'app (lecture/pause, croix) | .93–.95 | `à refaire` | Trois tentatives, résultat jugé nul. À reprendre à zéro, avec test sur appareil. |
 | 18 | Fermeture du PiP qui arrête le son | .95 | `à refaire` | Inclus dans 17. |
 | 19 | Buffer (portions chargées) sur la timeline | .94 | `à faire` | Demande explicite, isolée du PiP. |
