@@ -1,0 +1,2 @@
+- Prepare Vidéocaster page video for Android picture-in-picture on leaving the app, with play/pause and close actions
+- Native stream-player picture-in-picture is not yet supported

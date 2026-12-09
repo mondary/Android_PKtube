@@ -12,6 +12,7 @@ export type PKWebState = {
 export type PKWebViewRef = {
   thumbnail(): Promise<string>
   controlVideo(id: string, action: string, value: number): Promise<boolean>
+  setPipCandidate(id: string, playing: boolean, enabled: boolean): Promise<void>
   loadUrl(url: string): Promise<void>
   goBack(): Promise<void>
   goForward(): Promise<void>

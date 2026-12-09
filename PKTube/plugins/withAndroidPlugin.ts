@@ -164,12 +164,16 @@ const withSecondaryDisplayMetricsFix: ConfigPlugin = (config) =>
 const PICTURE_IN_PICTURE = `
   override fun onPictureInPictureModeChanged(inPictureInPicture: Boolean, newConfig: android.content.res.Configuration) {
     super.onPictureInPictureModeChanged(inPictureInPicture, newConfig)
-    expo.modules.noutubeview.NouPictureInPicture.onModeChanged(this, inPictureInPicture)
+    if (!expo.modules.pkweb.PKWebPictureInPicture.onModeChanged(this, inPictureInPicture)) {
+      expo.modules.noutubeview.NouPictureInPicture.onModeChanged(this, inPictureInPicture)
+    }
   }
 
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
-    expo.modules.noutubeview.NouPictureInPicture.onUserLeaveHint(this)
+    if (!expo.modules.pkweb.PKWebPictureInPicture.onUserLeaveHint(this)) {
+      expo.modules.noutubeview.NouPictureInPicture.onUserLeaveHint(this)
+    }
   }
 `
 

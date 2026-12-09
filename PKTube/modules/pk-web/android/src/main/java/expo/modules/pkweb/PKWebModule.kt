@@ -124,6 +124,9 @@ class PKWebModule : Module() {
       AsyncFunction("controlVideo") Coroutine { view: PKWebView, id: String, action: String, value: Double ->
         onMain { view.controlVideo(id, action, value) }
       }
+      AsyncFunction("setPipCandidate") Coroutine { view: PKWebView, id: String, playing: Boolean, enabled: Boolean ->
+        onMain { view.setPipCandidate(id, playing, enabled) }
+      }
 
       AsyncFunction("loadUrl") Coroutine { view: PKWebView, url: String -> onMain { view.loadUrl(url) } }
       AsyncFunction("goBack") Coroutine { view: PKWebView -> onMain { view.goBack() } }

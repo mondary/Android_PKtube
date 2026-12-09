@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
+import { Alert, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import PKWebModule, { PKWebView, type PKWebViewRef, type PKWebState } from '@/modules/pk-web'
-import NouTubeViewModule from '@/modules/nou-tube-view'
 import { ui$, updateUrl } from '@/states/ui'
 import { settings$ } from '@/states/settings'
 import { retryNativeViewCall } from '@/lib/native-view-call'
@@ -505,21 +504,17 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     ui$.audibleSources.set([])
     ui$.promoteAudible.set(undefined)
   }, [])
-  // Leaving the app with playing page media hands it to the system picture in
-  // picture, like the YouTube player already does.
+  // Arm the actual Gecko view before Android's home gesture; entering after
+  // AppState becomes background is too late and selected the YouTube view.
+  const pipEnabled = useValue(settings$.pictureInPicture)
+  const pipSource = pickWebMediaSource(audible, { playingOnly: true, preferTab: activeId })
+  const pipId = pipSource?.tab === activeId ? pipSource.key : ''
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'background' || !ui$.webOpen.peek() || !settings$.pictureInPicture.peek()) return
-      const playing = Object.entries(audibleRef.current).filter(([, item]) => item.playing)
-      if (!playing.length) return
-      const chosen = playing.find(([, item]) => item.tab === activeIdRef.current) ?? playing[0]
-      const tab = tabsRef.current.find((entry) => entry.id === chosen[1].tab)
-      if (tab && tab.id !== activeIdRef.current) selectTab(tab)
-      ui$.webMini.set(false)
-      void (NouTubeViewModule as { enterPictureInPicture?: () => Promise<unknown> }).enterPictureInPicture?.()
-    })
-    return () => subscription.remove()
-  }, [])
+    const view = refs.current[activeId]
+    if (!view) return
+    void view.setPipCandidate(pipId, Boolean(pipId), open && pipEnabled).catch(() => undefined)
+    return () => { void view.setPipCandidate('', false, false).catch(() => undefined) }
+  }, [activeId, open, pipEnabled, pipId])
   // The tab the small player brings the browser back on, whichever address was
   // requested last.
   const reopenTab = useRef('')

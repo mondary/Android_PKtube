@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.93] - 2026-12-09
+
+### Fixed
+
+- Vidéocaster prépare les vidéos de page Gecko pour le Picture-in-Picture Android lorsque l'on quitte l'application, avec commandes système lecture/pause et fermeture. Le lecteur natif des flux n'est pas encore pris en charge.
+
 ## [2026.12.92] - 2026-12-09
 
 ### Changed

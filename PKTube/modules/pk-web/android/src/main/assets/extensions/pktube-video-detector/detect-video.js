@@ -103,6 +103,7 @@
       let lastState = 0
       let originalFit
       let resumeAfterHandoff = false
+      let pipStyle
       const restoreFit = () => {
         if (!originalFit) return
         const [value, priority] = originalFit
@@ -269,6 +270,19 @@
         }
         if (action === 'pause') video.pause()
         if (action === 'play') video.play().catch(() => {})
+        if (action === 'pip-enter' && video instanceof HTMLVideoElement && window.top === window) {
+          pipStyle ??= video.getAttribute('style')
+          for (const [property, value] of Object.entries({
+            position: 'fixed', inset: '0', width: '100vw', height: '100vh',
+            'max-width': 'none', 'max-height': 'none', 'object-fit': 'contain',
+            'z-index': '2147483647', background: 'black',
+          })) video.style.setProperty(property, value, 'important')
+        }
+        if (action === 'pip-exit' && pipStyle !== undefined) {
+          if (pipStyle === null) video.removeAttribute('style')
+          else video.setAttribute('style', pipStyle)
+          pipStyle = undefined
+        }
         if (action === 'seek') {
           const duration = Number.isFinite(video.duration) ? video.duration : 0
           video.currentTime = Math.min(Math.max(0, value), duration || value)
