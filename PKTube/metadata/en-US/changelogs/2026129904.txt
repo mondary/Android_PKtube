@@ -1,1 +1,0 @@
-- Fix the startup crash introduced in 2026.12.98 by renaming the native view module

@@ -1,0 +1,2 @@
+- Restore the app exactly as it was in version 2026.12.79
+- Remove every change introduced between 2026.12.80 and 2026.12.99

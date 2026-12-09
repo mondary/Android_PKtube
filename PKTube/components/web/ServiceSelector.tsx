@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BackHandler, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { BackHandler, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import Icon from '@react-native-vector-icons/material-design-icons'
@@ -8,7 +8,6 @@ import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
-import { DEFAULT_WEB_FAB_COLOR } from '@/lib/web-fab-color'
 import { NouText } from '../NouText'
 
 const SIZE = 44
@@ -26,33 +25,6 @@ const services = [
   { name: 'Paramètres', i18nKey: 'settings.label', icon: 'cog', color: '#4f46e5', url: '' },
 ] as const
 
-function StickerServices({ horizontal, services: items, width, height, onSelect }: {
-  horizontal: boolean
-  services: (typeof services)[number][]
-  width: number
-  height: number
-  onSelect: (service: (typeof services)[number]) => void
-}) {
-  return (
-    <ScrollView
-      horizontal={horizontal}
-      showsHorizontalScrollIndicator={false}
-      showsVerticalScrollIndicator={false}
-      style={horizontal ? { flexGrow: 0, maxWidth: width } : { flexGrow: 0, maxHeight: Math.max(48, height - 24) }}
-      contentContainerStyle={{ padding: 3, flexDirection: horizontal ? 'row' : 'column', gap: 2 }}
-    >
-      {items.map((service, index) => (
-        <Pressable key={service.name} accessibilityRole="button"
-          accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
-          onPress={() => onSelect(service)}
-          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: service.color, borderRadius: 10, transform: [{ rotate: index % 2 ? '3deg' : '-3deg' }], elevation: 2 }}>
-          {service.icon ? <Icon name={service.icon} color="white" size={25} /> : <NouText style={{ color: 'white', fontSize: 24 }}>𝕏</NouText>}
-        </Pressable>
-      ))}
-    </ScrollView>
-  )
-}
-
 /**
  * The service switcher. It can be dropped anywhere on the screen: the position
  * is kept as fractions of the room it can move in, like the mini player, so it
@@ -62,10 +34,6 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
   const saved = useValue(settings$.webFabPosition)
-  const savedColor = useValue(settings$.webFabColor)
-  const mode = useValue(settings$.serviceNavigationMode)
-  const edge = useValue(settings$.stickerEdge)
-  const immersive = useValue(ui$.webImmersive)
   const enabledServices = useValue(settings$.webServices)
   const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
@@ -129,75 +97,6 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
 
   if (hidden) return null
 
-  const openService = (service: (typeof services)[number]) => {
-    setExpanded(false)
-    if (service.name === 'YouTube' || service.name === 'Music') {
-      leaveWebBrowser()
-      openServiceHome(service.url)
-    } else if (service.name === 'Paramètres') {
-      ui$.settingsModalOpen.set(true)
-    } else {
-      openWebBrowser(service.url, 'id' in service ? service.url : '')
-    }
-  }
-
-  if (mode === 'stickers') {
-    const horizontal = edge === 'top' || edge === 'bottom'
-    // The root removes its safe-area spacers for browser services, but not for
-    // YouTube. Apply the system insets only while that edge-to-edge mode is on.
-    const safeTop = immersive ? insets.top : 0
-    const safeBottom = immersive ? insets.bottom : 0
-    const handle = {
-      backgroundColor: '#4f46e5', borderRadius: 8, alignItems: 'center' as const,
-      justifyContent: 'center' as const, width: horizontal ? 72 : 18, height: horizontal ? 18 : 72,
-    }
-    return (
-      <View
-        pointerEvents="box-none"
-        style={[StyleSheet.absoluteFill, { zIndex: 12, top: safeTop, bottom: safeBottom }]}
-      >
-        {expanded && (
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityRole="button"
-            accessibilityLabel={t('web.closeServices')}
-            onPress={() => setExpanded(false)}
-          />
-        )}
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            flexDirection: horizontal ? 'column' : 'row',
-            alignItems: 'center',
-            ...(edge === 'top' ? { top: 0, left: 0, right: 0, alignItems: 'center' as const } : {}),
-            ...(edge === 'bottom' ? { bottom: 0, left: 0, right: 0, alignItems: 'center' as const } : {}),
-            ...(edge === 'left' ? { left: 0, top: 0, bottom: 0, justifyContent: 'center' as const } : {}),
-            ...(edge === 'right' ? { right: 0, top: 0, bottom: 0, justifyContent: 'center' as const } : {}),
-          }}
-        >
-        {(edge === 'bottom' || edge === 'right') && (
-          expanded && (
-            <StickerServices horizontal={horizontal} services={visibleServices} width={width} height={height - safeTop - safeBottom} onSelect={openService} />
-          )
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? t('web.closeServices') : t('web.services')}
-          accessibilityState={{ expanded }}
-          onPress={() => setExpanded(!expanded)}
-          style={handle}
-        >
-          <Icon name={expanded ? 'close' : horizontal ? 'dots-horizontal' : 'dots-vertical'} size={16} color="white" />
-        </Pressable>
-        {(edge === 'top' || edge === 'left') && expanded && (
-          <StickerServices horizontal={horizontal} services={visibleServices} width={width} height={height - safeTop - safeBottom} onSelect={openService} />
-        )}
-        </View>
-      </View>
-    )
-  }
-
   const fabLeft = left + drag.x
   const fabTop = top + drag.y
   // The fan opens towards the middle of the screen, whichever corner the
@@ -231,7 +130,17 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
               accessibilityRole="button"
               accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
               style={{ ...button, ...point(index), backgroundColor: service.color, elevation: 2 }}
-              onPress={() => openService(service)}
+              onPress={() => {
+                setExpanded(false)
+                if (service.name === 'YouTube' || service.name === 'Music') {
+                  leaveWebBrowser()
+                  openServiceHome(service.url)
+                } else if (service.name === 'Paramètres') {
+                  ui$.settingsModalOpen.set(true)
+                } else {
+                  openWebBrowser(service.url, 'id' in service ? service.url : '')
+                }
+              }}
             >
               {service.icon ? (
                 <Icon name={service.icon} color="white" size={25} />
@@ -251,7 +160,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
           accessibilityRole="button"
           accessibilityLabel={expanded ? t('web.closeMenu') : t('web.services')}
           accessibilityState={{ expanded }}
-          style={{ ...button, left: 0, top: 0, backgroundColor: savedColor ?? DEFAULT_WEB_FAB_COLOR, elevation: 3 }}
+          style={{ ...button, left: 0, top: 0, backgroundColor: '#4338a0', elevation: 3 }}
         >
           <Icon name={expanded ? 'close' : 'television'} size={24} color="white" />
         </View>

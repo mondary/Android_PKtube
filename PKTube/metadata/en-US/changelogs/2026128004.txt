@@ -1,1 +1,0 @@
-PKTube's Android project and tooling are now grouped under PKTube/ in the repository. No app features or behavior changed.

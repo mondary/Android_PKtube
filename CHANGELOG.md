@@ -1,126 +1,12 @@
 # Changelog PKTube
 
-## [2026.12.99] - 2026-12-09
-
-### Fixed
-
-- Correction du plantage au lancement apparu en 2026.12.98 : le renommage du module natif avait changé le nom de la vue YouTube attendue par l'interface. Le nom interne d'origine est rétabli ; les textes français et anglais restent sans mention « NouTube ». Vérifié sur émulateur Android avant publication.
-
-## [2026.12.98] - 2026-12-09
+## [2026.12.100] - 2026-12-09
 
 ### Changed
 
-- Les textes français et anglais n'affichent plus « NouTube » : mentions du compte, de la synchronisation et des options remplacées par PKTube.
+- Retour à la v2026.12.79, la version retenue après essais sur téléphone : le contenu de l'application est identique à cette version. Les changements des versions 2026.12.80 à 2026.12.99 sont retirés. Seul le numéro de version est supérieur, pour que les installations existantes puissent mettre à jour sans désinstallation ; le code de version Android est calculé sans dépassement au-delà de 2026.12.99.
 
-## [2026.12.97] - 2026-12-09
-
-### Changed
-
-- Retour à la navigation à deux menus de la v2026.12.85 : bouton flottant en éventail et dock de stickers. Les modes Cartes, Stage Manager, Tinder et Time Machine sont retirés.
-- Retrait du Picture-in-Picture de Vidéocaster, de l'affichage du buffer et des changements de vitesse ajoutés entre les versions 2026.12.86 et 2026.12.95.
-- Le module natif s'appelle désormais PKTubeView dans les messages d'erreur ; plus de mention « NouTube » dans les textes français et anglais. Le détail des demandes annulées figure dans ROADMAP.md.
-- Conservés : vérificateur de mises à jour sans API GitHub et outils de signature locale.
-
-## [2026.12.95] - 2026-12-09
-
-### Fixed
-
-- La fermeture du PiP de Vidéocaster demande l'arrêt de la lecture, y compris lors de sa suppression par Android ; sur Android 13 et plus la croix utilise l'action de fermeture système.
-
-## [2026.12.94] - 2026-12-09
-
-### Added
-
-- La barre de progression du lecteur de page Vidéocaster distingue les portions chargées de la position de lecture, sans masquer les éventuels intervalles non chargés.
-
-## [2026.12.93] - 2026-12-09
-
-### Fixed
-
-- Vidéocaster prépare les vidéos de page Gecko pour le Picture-in-Picture Android lorsque l'on quitte l'application, avec commandes système lecture/pause et fermeture. Le lecteur natif des flux n'est pas encore pris en charge.
-
-## [2026.12.92] - 2026-12-09
-
-### Changed
-
-- Retrait de la vitesse 0,5× des lecteurs de Vidéocaster ; 0,75× et 1,75× restent disponibles.
-
-## [2026.12.91] - 2026-12-09
-
-### Fixed
-
-- Le lecteur natif des flux de Vidéocaster propose les vitesses 0,75× et 1,75×, comme le lecteur de page.
-
-## [2026.12.90] - 2026-12-09
-
-### Changed
-
-- Trois choix de cartes distincts remplacent le prototype unique : Stage Manager, Tinder et Time Machine, en plus du bouton flottant et du dock de stickers. Leurs présentations sont des premières ébauches.
-
-## [2026.12.89] - 2026-12-09
-
-### Added
-
-- Les cartes X, Instagram et Facebook affichent l'aperçu disponible de leur page, conservé uniquement en mémoire.
-- Les trois modes de navigation permettent de partager ou copier l'adresse de la page web active.
-
-## [2026.12.88] - 2026-12-09
-
-### Added
-
-- Un mode de sélection des services en cartes défilantes, disponible dans les réglages de navigation. Les cartes sont des raccourcis ; elles ne montrent pas encore d'aperçu des pages ouvertes.
-
-## [2026.12.87] - 2026-12-09
-
-### Fixed
-
-- Les stickers inclinés disposent d'un espacement suffisant pour ne plus se chevaucher.
-
-## [2026.12.86] - 2026-12-09
-
-### Changed
-
-- Le bouton flottant ouvre une liste défilante de services pour éviter les pétales superposés sur les petits écrans.
-- Sa position déplaçable reste correcte après une rotation ou un redimensionnement.
-
-## [2026.12.85] - 2026-12-09
-
-### Fixed
-
-- La pastille média du navigateur reste disponible en pause et propose toujours lecture/pause et retour à la vidéo.
-- Les liens ouverts dans une nouvelle fenêtre, notamment depuis X, s’ouvrent dans un nouvel onglet du navigateur intégré avec ses commandes et extensions.
-- Le Picture-in-Picture et le mini-lecteur conservent les commandes d’une vidéo de page, y compris après une pause.
-
-## [2026.12.84] - 2026-12-09
-
-### Fixed
-
-- Navigation par stickers : une petite poignée remplace le dock au repos ; touchez-la pour l'ouvrir, puis choisissez un service ou touchez ailleurs pour le refermer.
-- Le dock respecte les zones de sécurité Android dans Vidéocaster et les réseaux sociaux, sans chevaucher la barre d'état.
-
-## [2026.12.83] - 2026-12-09
-
-### Added
-
-- Nouveau menu Navigation : choisissez le bouton flottant ou un dock de stickers de services, plaçable en haut, en bas, à gauche ou à droite.
-
-## [2026.12.82] - 2026-12-09
-
-### Added
-
-- Apparence : choisissez la couleur du bouton flottant des services parmi plusieurs teintes ou rétablissez la couleur par défaut.
-
-## [2026.12.81] - 2026-12-09
-
-### Changed
-
-- Le mini-lecteur propose lecture/pause et un bouton de lien pour revenir à la vidéo, sans perdre sa position.
-
-## [2026.12.80] - 2026-12-09
-
-### Changed
-
-- Regroupement du workspace de l’application sous `PKTube/` ; les documents de projet et l’icône restent à la racine.
+- Le détail des demandes, feature par feature, et ce qui sera réimplanté ou non figure dans ROADMAP.md.
 
 ## [2026.12.79] - 2026-12-09
 

@@ -302,7 +302,8 @@ android {
         variant.outputs.each { output ->
             def baseAbiVersionCode = project.ext.abiCodes.get(output.getFilter(com.android.build.OutputFile.ABI))
             if (baseAbiVersionCode != null) {
-                output.versionCodeOverride = (100 * project.android.defaultConfig.versionCode) + baseAbiVersionCode
+                def code = project.android.defaultConfig.versionCode
+                output.versionCodeOverride = (code >= 21_474_836 ? code : (100 * code)) + baseAbiVersionCode
             }
         }
     }`,

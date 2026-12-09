@@ -56,8 +56,8 @@ const FAQ = [
   {
     q: { fr: 'À quoi sert la petite bulle en bas à gauche ?', en: 'What is the small bubble on the bottom left?' },
     a: {
-      fr: 'Une vidéo ou un son joue dans un onglet du navigateur, même en arrière-plan : la pastille garde la source accessible. Ses boutons mettent en pause ou reprennent la lecture, et reviennent à la vidéo.',
-      en: 'A video or sound plays in a browser tab, even in the background: the pill keeps the source available. Its buttons pause or resume playback and return to the video.',
+      fr: 'Une vidéo ou un son joue dans un onglet du navigateur, même en arrière-plan : la bulle nomme la source. Son bouton stop coupe la lecture ; un appui sur la bulle rejoint l’onglet qui joue.',
+      en: 'A video or sound plays in a browser tab, even in the background: the bubble names the source. Its stop button pauses it; tapping the bubble opens the playing tab.',
     },
   },
   {

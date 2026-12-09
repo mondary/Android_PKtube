@@ -32,7 +32,6 @@ import { SettingsBlocklistContent } from './SettingsBlocklistContent'
 import { useTwColor } from '@/lib/theme'
 import { SettingsScrollContext, useSettingsScrollView } from './settings-scroll'
 import { PkBadge } from './PkBadge'
-import { SettingsNavigation } from './SettingsNavigation'
 
 const repo = 'https://github.com/mondary/Android_PKtube'
 // PKTube keeps its own donation link only: the upstream Sponsors, Liberapay,
@@ -49,7 +48,6 @@ export const iconWrapCls =
 export type SettingsPage =
   | 'home'
   | 'preferences'
-  | 'navigation'
   | 'blocklist'
   | 'styles'
   | 'tools'
@@ -229,7 +227,6 @@ export const SettingsTree = forwardRef<
   const pageMeta = {
     home: { title: t('settings.label') },
     preferences: { title: t('settings.preferences') },
-    navigation: { title: t('settings.navigation.label') },
     blocklist: { title: t('settings.blocklist.label') },
     styles: { title: t('settings.userStyles.label') },
     tools: { title: t('settings.tools') },
@@ -253,9 +250,8 @@ export const SettingsTree = forwardRef<
                   icon="tune"
                   badge={<PkBadge />}
                   onPress={() => pushPage('preferences')}
-                  isLast={!isAndroid}
+                  isLast
                 />
-                {isAndroid && <SettingsNavRow title={t('settings.navigation.label')} description={t('settings.navigation.hint')} icon="navigation" onPress={() => pushPage('navigation')} isLast />}
               </View>
             </SettingsSection>
 
@@ -359,9 +355,6 @@ export const SettingsTree = forwardRef<
             <SettingsAppearanceContent />
           </>
         )
-
-      case 'navigation':
-        return <SettingsNavigation />
 
       case 'blocklist':
         return <SettingsBlocklistContent />

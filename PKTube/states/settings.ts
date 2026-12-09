@@ -5,8 +5,6 @@ import { isAndroid, isWeb } from '@/lib/utils'
 import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
 import { sanitizeWebServices, type OptionalWebService } from '@/lib/web-services'
-import { normalizeWebFabColor } from '@/lib/web-fab-color'
-import { normalizeServiceNavigationMode, normalizeStickerEdge, type ServiceNavigationMode, type StickerEdge } from '@/lib/service-navigation'
 import {
   defaultToolbarButtonOrder,
   sanitizeToolbarButtonOrder,
@@ -85,10 +83,6 @@ export interface SettingsSnapshot {
   // Where the mini player was last dropped, as fractions of the room it can
   // move in, so it lands in the same spot after a rotation or resize.
   miniPlayerPosition: { x: number; y: number }
-  // Custom background color for the floating service button; null uses default.
-  webFabColor: string | null
-  serviceNavigationMode: ServiceNavigationMode
-  stickerEdge: StickerEdge
   pictureInPicture: boolean
   preferH264: boolean
   clickbaitThumbnail: 'default' | 'hq1' | 'hq2' | 'hq3'
@@ -379,9 +373,6 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     ]
   }
   const store = data as unknown as Store
-  store.webFabColor = normalizeWebFabColor(store.webFabColor)
-  store.serviceNavigationMode = normalizeServiceNavigationMode(store.serviceNavigationMode)
-  store.stickerEdge = normalizeStickerEdge(store.stickerEdge)
   store.webFabPosition = {
     x: clampFraction(store.webFabPosition?.x, 1),
     y: clampFraction(store.webFabPosition?.y, 1),
@@ -455,9 +446,6 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   miniPlayer: typeof value?.miniPlayer === 'boolean' ? value.miniPlayer : isAndroid,
   pkMiniPlayerV1: true,
   miniPlayerPosition: getMiniPlayerPosition(value),
-  webFabColor: normalizeWebFabColor(value?.webFabColor),
-  serviceNavigationMode: normalizeServiceNavigationMode(value?.serviceNavigationMode),
-  stickerEdge: normalizeStickerEdge(value?.stickerEdge),
   pictureInPicture: typeof value?.pictureInPicture === 'boolean' ? value.pictureInPicture : true,
   preferH264: Boolean(value?.preferH264),
   clickbaitThumbnail: ['hq1', 'hq2', 'hq3'].includes(value?.clickbaitThumbnail || '')
@@ -580,9 +568,6 @@ export const settings$ = observable<Store>({
   webBookmarks: [],
   webServices: sanitizeWebServices(undefined),
   webFabPosition: { x: 1, y: 1 },
-  webFabColor: null,
-  serviceNavigationMode: 'floating',
-  stickerEdge: 'bottom',
   webLibrary: [],
   webLibrarySource: '',
   hideMixPlaylist: false,

@@ -1,3 +1,0 @@
-- Keep the media pill available while a page video is paused, with play/pause and return-to-video controls
-- Open links from X and other sites in a full PKTube browser tab with sharing, downloads and extensions
-- Preserve page-video controls when switching services or pausing playback

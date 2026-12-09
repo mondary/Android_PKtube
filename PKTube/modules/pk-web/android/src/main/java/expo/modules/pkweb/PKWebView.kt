@@ -3,6 +3,7 @@ package expo.modules.pkweb
 import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
+import android.app.Dialog
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.content.ClipData
@@ -24,6 +25,9 @@ import android.text.InputType
 import android.util.Log
 import android.util.Base64
 import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -64,7 +68,6 @@ private val STREAM_URL = Regex("\\.(m3u8|mpd|mp4|m4v|webm|mov|mkv|flv|avi|m4a|mp
 class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, appContext), MediaSession.Delegate {
   private val onNavigate by EventDispatcher()
   private val onMessage by EventDispatcher()
-  private val onOpenLink by EventDispatcher()
 
   // Subclassed only so the keyboard treats the page as a text field.
   private inner class Engine(context: Context) : GeckoView(context) {
@@ -82,6 +85,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     // A TextureView composes with the RN overlays and hidden tabs.
     setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
   }
+  private var popup: Dialog? = null
 
   companion object {
     private const val MEDIA_CHANNEL_ID = "browser-media"
@@ -315,12 +319,50 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       return GeckoResult.deny()
     }
 
-    // Send target="_blank" through the app tab strip, preserving the browser
-    // chrome and its sharing, download and extension features.
+    // Gecko opens this session and associates window.opener itself. Returning the
+    // already-open parent here throws on sign-in flows using window.open().
     override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
-      if (closed || !uri.startsWith("http://") && !uri.startsWith("https://")) return null
-      onOpenLink(mapOf("url" to uri))
-      return null
+      val current = activity()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return null
+      if (closed || popup != null) return null
+      val child = GeckoSession(settings())
+      val dialog = Dialog(current)
+      val origin = TextView(current).apply { text = Uri.parse(uri).host.orEmpty() }
+      val childView = GeckoView(current).apply {
+        setAutofillEnabled(true)
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+        setSession(child)
+      }
+      child.navigationDelegate = object : GeckoSession.NavigationDelegate {
+        override fun onLocationChange(session: GeckoSession, location: String?,
+          permissions: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
+          origin.text = location?.let(Uri::parse)?.let { "${it.scheme}://${it.authority.orEmpty().substringAfterLast('@')}" }.orEmpty()
+        }
+      }
+      child.contentDelegate = object : GeckoSession.ContentDelegate {
+        override fun onCloseRequest(session: GeckoSession) = dialog.dismiss()
+        override fun onCrash(session: GeckoSession) = dialog.dismiss()
+      }
+      val header = LinearLayout(current).apply {
+        addView(origin, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(Button(current).apply {
+          setText(android.R.string.cancel)
+          setOnClickListener { dialog.dismiss() }
+        })
+      }
+      dialog.setContentView(LinearLayout(current).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(header)
+        addView(childView, LinearLayout.LayoutParams(-1, 0, 1f))
+      })
+      dialog.setOnDismissListener {
+        childView.releaseSession()
+        if (child.isOpen) child.close()
+        popup = null
+      }
+      popup = dialog
+      dialog.show()
+      dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+      return GeckoResult.fromValue(child)
     }
   }
 
@@ -846,6 +888,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   fun close() {
     if (closed) return
     closed = true
+    popup?.dismiss()
     try {
       context.applicationContext.unregisterReceiver(mediaReceiver)
     } catch (_: Exception) {

@@ -1,61 +1,61 @@
 # Roadmap PKTube
 
-Dernière mise à jour : 2026-12-09 — version 2026.12.99.
+Base retenue : **v2026.12.79**, publiée sous le numéro **2026.12.100** (contenu identique,
+seul le numéro monte pour que les installations existantes puissent mettre à jour).
+Tests sur téléphone : la 79 fonctionne et le PiP se comporte mieux que dans les versions
+suivantes ; la dégradation commence à la 81.
 
-Ce fichier liste les demandes exprimées par l'utilisateur, leur statut réel, et ce qui
-reste à faire. Il remplace les notes dispersées dans le changelog pour le pilotage.
-Statuts : `conservé` (livré et gardé), `annulé` (retiré du code, à refaire sur une
-meilleure base), `à faire` (demandé, non réalisé).
+Légende : `gardé` = présent dans la base 79 et conservé tel quel · `à refaire` = demande
+formulée mais retirée par la restauration, à réimplanter proprement · `abandonné` =
+demande retirée et non retenue.
 
-## Retour arrière de la 2026.12.97
+## Ce qui existait déjà dans la base 79 (`gardé`)
 
-Le code de l'application est revenu à l'état de la **v2026.12.85** : navigation limitée
-aux **deux menus d'origine** (bouton flottant en éventail + dock de stickers), sans les
-modes ajoutés ensuite. Seule l'infrastructure sans effet sur l'interface a été gardée.
+- Pastille média discrète et déplaçable, barre média unique, Picture-in-Picture de
+  YouTube, mini-lecteur dans le coin.
+- Deux menus de navigation : bouton flottant en éventail et dock de stickers.
+- Navigateur Vidéocaster : onglets conservés, uBlock Origin et SponsorBlock, détection
+  des flux, lecteur natif, partage/copie depuis les menus natifs, favoris et captures.
+- Blocage des publicités, téléchargements, lecteur RSS, Android Auto, Chromecast.
 
-## Demandes conservées (déjà livrées avant le retour arrière)
+## Demandes formulées entre la 80 et la 99
 
-- [x] `conservé` Pastille média : lecture/pause et retour à la vidéo toujours
-  disponibles, y compris après une pause (v2026.12.85).
-- [x] `conservé` Les liens externes de X et des autres sites s'ouvrent dans un nouvel
-  onglet du navigateur intégré, avec ses outils et extensions (v2026.12.85).
-- [x] `conservé` Vérificateur de mises à jour sans API GitHub (plus d'erreur 403) et
-  message d'erreur compréhensible (v2026.12.96, repris en 2026.12.97).
-- [x] `conservé` Sauvegarde chiffrée de la clé de signature et build local signé
-  (scripts `PKTube/scripts/`, workflow GitHub).
-- [x] `conservé` Textes FR/EN sans mention « NouTube » (v2026.12.98).
-- [ ] `à faire` Renommer le module natif `NouTubeView` : la tentative de la 2026.12.98
-  a fait planter l'app au lancement (nom de vue incohérent), corrigée en 2026.12.99.
-  À refaire avec la vue, le codegen et un test sur émulateur.
+| # | Demande | Fait dans | Statut | Raison / suite |
+|---|---|---|---|---|
+| 1 | Mini-lecteur : lecture/pause + retour à la vidéo | .81 | `à refaire` | Le mini-lecteur YouTube d'abord, puis la pastille. À refaire avec un test sur appareil. |
+| 2 | Pastille média : reste visible en pause, play/pause et retour | .85 | `à refaire` | Retirée avec la restauration. Base saine, peu risquée. |
+| 3 | Navigation par stickers configurable (dock, bord) | .83 | `gardé` | Déjà dans la 79. |
+| 4 | Couleur du bouton flottant | .82 | `à refaire` | Petit ajout isolé, faible risque. |
+| 5 | Liens externes de X ouverts dans un onglet du navigateur intégré | .85 | `à refaire` | Corrige une vraie gêne (fenêtre Gecko parasite). À réimplanter en premier. |
+| 6 | Liens `target="_blank"` routés vers les onglets | .85 | `à refaire` | Même chantier que 5. |
+| 7 | Vue en cartes (mode unique) | .88 | `abandonné` | Jugée inutile ; remplacée par les demandes 8-10 puis retirée. |
+| 8 | Stage Manager (cartes côte à côte) | .90 | `abandonné` | « De la merde », retiré. Ne pas refaire sans maquette validée. |
+| 9 | Tinder (cartes à balayer) | .90 | `abandonné` | Idem. |
+| 10 | Time Machine (liste étagée) | .90 | `abandonné` | Idem. |
+| 11 | Bouton flottant en liste défilante (anti-recouvrement) | .86 | `abandonné` | L'éventail d'origine est préféré. |
+| 12 | Espacement des stickers inclinés | .87 | `à refaire` | Correction visuelle simple, sans effet de bord. |
+| 13 | Aperçus de pages dans les cartes | .89 | `abandonné` | Lié aux cartes, abandonné avec elles. |
+| 14 | Partage / copie de l'URL depuis le menu des services | .89 | `à refaire` | Utile ; le navigateur n'offre pas ce partage partout. |
+| 15 | Vitesses 0,75× et 1,75× | .91 | `à faire` | Demande explicite. Le lecteur de flux n'en avait pas. |
+| 16 | Retrait de la vitesse 0,5× | .92 | `à faire` | Demande explicite : « 0,5 ne sert à rien ». |
+| 17 | PiP Vidéocaster en quittant l'app (lecture/pause, croix) | .93–.95 | `à refaire` | Trois tentatives, résultat jugé nul. À reprendre à zéro, avec test sur appareil. |
+| 18 | Fermeture du PiP qui arrête le son | .95 | `à refaire` | Inclus dans 17. |
+| 19 | Buffer (portions chargées) sur la timeline | .94 | `à faire` | Demande explicite, isolée du PiP. |
+| 20 | Vérificateur de mises à jour sans API GitHub (403) | .96 | `à faire` | Vraie panne (quota par IP). Correctif technique indépendant de l'UI. |
+| 21 | Zéro « NouTube » visible | .97–.99 | `à faire` | Tentative ratée (crash). À refaire avec la vue native, le codegen et un test émulateur. |
+| 22 | Docs FR/EN synchronisées + roadmap | .85–.99 | `gardé` | Ce fichier et les README. |
 
-## Demandes annulées — à réimplémenter plus tard sur une meilleure base
+## Demandes structurantes (chantiers)
 
-- [ ] `annulé` Navigation supplémentaire : cartes **Stage Manager**, **Tinder** et
-  **Time Machine** (cinq modes au total). Les ébauches livrées entre les versions
-  2026.12.86 et 2026.12.90 ont été jugées inutilisables et retirées.
-- [ ] `annulé` Bouton flottant en liste défilante et espacement des stickers
-  (2026.12.86–87) : retirés, retour à l'éventail d'origine.
-- [ ] `annulé` Aperçus de pages dans les cartes, partage et copie du lien depuis le
-  menu des services (2026.12.89) : retirés avec les modes de navigation.
-- [ ] `annulé` Picture-in-Picture de Vidéocaster en quittant l'application, avec
-  lecture/pause, croix de fermeture et arrêt du son (2026.12.93–95) : jugé sans valeur,
-  retiré. Le PiP existant du lecteur YouTube reste inchangé.
-- [ ] `annulé` Portions chargées (buffer) affichées sur la timeline du lecteur
-  (2026.12.94) : retiré.
-- [ ] `annulé` Vitesses 0,75× et 1,75× ajoutées, 0,5× retirée (2026.12.91–92) :
-  retiré, retour aux vitesses d'origine.
+- [ ] `à faire` **Vidéocaster proche de Soul Browser** : partage de toute page, bloqueur
+  visible avec exception par site, images et téléchargements (appui long fiable), barre
+  et menus personnalisables, gestes, mode une main. Benchmark clean room d'abord.
+- [ ] `à faire` **Fonctions Web Video Caster** : choix du média et de l'appareil,
+  pilotage de la lecture, sous-titres ; diagnostic clair des échecs.
+- [ ] `à faire` **Android TV** : application vidéo sur téléviseur et récepteur pour le
+  téléphone. À l'étude ; compatibilité avec des récepteurs tiers non établie.
 
-## Demandes à faire
+## Règle de travail
 
-- [ ] `à faire` Aucun « NouTube » nulle part : il reste les 17 autres fichiers de
-  langue, les noms internes de classes et de dossiers (`nou-tube-view`,
-  `noutubeview`), ainsi que les textes du projet amont hors FR/EN.
-- [ ] `à faire` Vidéocaster fidèle à **Soul Browser** (partage de toute page, bloqueur
-  de publicité visible, images et téléchargements, barre et menus personnalisables,
-  gestes, mode une main) et aux fonctions de **Web Video Caster** (choix du média et de
-  l'appareil, pilotage). Benchmark clean room à réaliser avant toute reprise.
-- [ ] `à faire` Version **Android TV** : application vidéo pour téléviseur et
-  récepteur pour le téléphone. À l'étude ; aucune compatibilité avec les récepteurs
-  tiers n'est établie.
-- [ ] `à faire` Reprise des demandes annulées ci-dessus, une par une, validées sur
-  téléphone avant publication.
+Une demande à la fois, testée sur émulateur **et** téléphone avant publication. Aucune
+version publiée sans vérification du lancement et des fonctions touchées.

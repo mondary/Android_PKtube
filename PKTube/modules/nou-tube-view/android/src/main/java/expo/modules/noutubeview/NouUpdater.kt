@@ -52,36 +52,7 @@ object NouUpdater {
     return false
   }
 
-  /**
-   * The newest release, found through the releases/latest redirect instead of
-   * the API: the anonymous API allows 60 requests per hour per IP, and a whole
-   * household shares one, so checks were answering 403. The redirect carries
-   * the tag, and the workflow names the asset deterministically; no quota.
-   */
-  fun latestRelease(): Release? = redirectProbe() ?: apiProbe()
-
-  private fun redirectProbe(): Release? {
-    val conn = URL("https://github.com/$REPO/releases/latest").openConnection() as HttpURLConnection
-    conn.instanceFollowRedirects = false
-    conn.setRequestProperty("User-Agent", USER_AGENT)
-    conn.connectTimeout = 10_000
-    conn.readTimeout = 15_000
-    try {
-      val tag = (if (conn.responseCode in 300..399) conn.getHeaderField("Location") else null)
-        ?.substringAfterLast("/tag/", "")?.removePrefix("v")
-      if (tag.isNullOrEmpty() || !tag.matches(Regex("\\d+(\\.\\d+)+"))) return null
-      return Release(
-        version = tag,
-        apkUrl = "https://github.com/$REPO/releases/download/v$tag/PKTube-$tag-arm64.apk",
-        size = 0L,
-        notes = "",
-      )
-    } finally {
-      conn.disconnect()
-    }
-  }
-
-  private fun apiProbe(): Release? {
+  fun latestRelease(): Release? {
     val conn = URL(API).openConnection() as HttpURLConnection
     conn.setRequestProperty("User-Agent", USER_AGENT)
     conn.setRequestProperty("Accept", "application/vnd.github+json")
@@ -91,9 +62,6 @@ object NouUpdater {
       val code = conn.responseCode
       if (code == HttpURLConnection.HTTP_NOT_FOUND) {
         return null
-      }
-      if (code == 403) {
-        throw IllegalStateException("GitHub limite temporairement les vérifications depuis votre réseau")
       }
       if (code !in 200..299) {
         throw IllegalStateException("GitHub a répondu $code")
