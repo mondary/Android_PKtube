@@ -325,8 +325,8 @@
     },
     "pkOptions": "PK options",
     "pkOptionsHint": "Options added by PKTube — not in NouTube.",
-    "watchLaterButtonHint": "Shows the native Watch Later button in the toolbar.",
-    "showScriptsButtonInHeader": "Pinned script buttons",
+    "watchLaterButtonHint": "Adds a shortcut to the YouTube Watch Later playlist in the toolbar.",
+    "showScriptsButtonInHeader": "Show pinned script buttons",
     "showScriptsButtonHint": "Shows one button per pinned user script. Leave off if you don't use user scripts.",
     "gesturesV9": {
       "label": "Fullscreen gestures",

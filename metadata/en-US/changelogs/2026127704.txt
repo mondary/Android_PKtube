@@ -1,0 +1,1 @@
+Settings labels and descriptions are now more consistent, including the Watch Later and History toolbar buttons, with clearer French translations.

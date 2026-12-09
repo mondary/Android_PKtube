@@ -1,5 +1,9 @@
 # Changelog PKTube
 
+## [2026.12.77]
+
+- Paramètres : libellés et descriptions harmonisés, notamment pour les boutons « À voir » et « Historique », avec des traductions françaises plus claires.
+
 ## [2026.12.76]
 
 - Les liens YouTube qui s'ouvrent dans une nouvelle fenêtre (descriptions, chaînes, Shorts) répondent enfin : la WebView accepte les fenêtres multiples et récupère leur adresse. Les liens hors YouTube s'ouvrent dans PK Vidéocaster (ou via le sélecteur système pour les liens d'applications) au lieu de ne rien faire.

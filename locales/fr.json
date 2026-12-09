@@ -103,27 +103,27 @@
     "label": "Paramètres",
     "general": "Général",
     "restoreOnStart": "Restaurer la dernière session au démarrage",
-    "hideShorts": "Masquer les shorts dans la chronologie",
+    "hideShorts": "Masquer les Shorts dans le fil d'accueil",
     "watchLaterTab": {
-      "label": "Onglet « À voir »",
+      "label": "Afficher l'onglet « À voir »",
       "hint": "Ajoute un raccourci « À voir » dans la barre du bas de YouTube."
     },
     "watchLaterSwipe": {
-      "label": "Glisser pour retirer de Watch Later",
-      "hint": "Glisse une ligne vers la gauche pour révéler Retirer. Utilise l'action du menu YouTube."
+      "label": "Glisser pour retirer de « À voir »",
+      "hint": "Glissez une vidéo vers la gauche pour afficher l'action « Retirer » de YouTube."
     },
     "pkOptions": "Options PK",
     "pkOptionsHint": "Options ajoutées par PKTube — absentes de NouTube.",
-    "watchLaterButtonHint": "Affiche le bouton Watch Later natif dans la barre d'outils.",
-    "showScriptsButtonInHeader": "Boutons de scripts épinglés",
-    "showScriptsButtonHint": "Affiche un bouton par script utilisateur épinglé. À laisser désactivé si tu n'utilises pas de scripts.",
+    "watchLaterButtonHint": "Ajoute un raccourci vers la playlist YouTube « À voir » dans la barre d'outils.",
+    "showScriptsButtonInHeader": "Afficher les boutons des scripts épinglés",
+    "showScriptsButtonHint": "Ajoute un bouton par script utilisateur épinglé dans la barre d'outils.",
     "gesturesV9": {
       "label": "Gestes plein écran",
-      "hint": "Glisse à gauche pour la luminosité, à droite pour le volume. Double-tap pour ±10 s."
+      "hint": "Glissez à gauche pour la luminosité, à droite pour le volume. Appuyez deux fois pour avancer ou reculer de 10 s."
     },
     "fullscreenToolbarV9": {
-      "label": "Barre vitesse/qualité plein écran",
-      "hint": "Ajoute une barre discrète en haut du lecteur plein écran."
+      "label": "Afficher la barre vitesse et qualité en plein écran",
+      "hint": "Ajoute les commandes de vitesse et de qualité en haut du lecteur plein écran."
     },
     "cadrageV2": {
       "label": "Cadrage vidéo",
@@ -165,13 +165,13 @@
     "tools": "Outils",
     "toolsHint": "Gérer l'environnement WebView et les autres outils.",
     "transfer": "Import & export",
-    "transferHint": "Importer vos marque-pages ou emportez-les avec vous.",
-    "syncHintShort": "Synchronisation des comptes, des forfaits et des appareils.",
+    "transferHint": "Importer ou exporter vos données.",
+    "syncHintShort": "Compte, abonnement et synchronisation entre appareils.",
     "autoHideHeader": "Afficher ou masquer la barre d'outils en fonction du sens de défilement",
-    "hideShortsInNavbar": "Masquer les shorts dans la barre de navigation",
-    "hideMixPlaylist": "Masquer la playlist mixée",
+    "hideShortsInNavbar": "Masquer les Shorts dans la barre de navigation",
+    "hideMixPlaylist": "Masquer la playlist « Mix »",
     "userStyles": {
-      "label": "Styles & Scripts Personnalisés",
+      "label": "Styles et scripts personnalisés",
       "hint": "Vos propres feuilles de style CSS et scripts utilisateur spécifiques au site.",
       "builtin": {
         "label": "Styles intégrés",
@@ -285,9 +285,9 @@
     "showDislikes": "Afficher les « Je n'aime pas »",
     "showOriginalVideoTitle": "Afficher le titre original de la vidéo",
     "preferencesContent": "Contenu",
-    "preferencesPlayback": "Lecture & Affichage",
+    "preferencesPlayback": "Lecture et affichage",
     "preferencesGeneral": "Général",
-    "pullToRefresh": "Tirez pour actualiser",
+    "pullToRefresh": "Tirer pour actualiser",
     "showReloadButtonInHeader": "Afficher le bouton « Actualiser » dans la barre d'outils",
     "zoom": {
       "label": "Zoom sur le texte",
@@ -317,7 +317,7 @@
       "switchHome": "YouTube / YouTube Music",
       "scripts": "Boutons de scripts"
     },
-    "showHistoryButtonInHeader": "Bouton « Afficher l'historique » dans la barre d'outils",
+    "showHistoryButtonInHeader": "Afficher le bouton « Historique » dans la barre d'outils",
     "historyButtonHint": "Ouvre l'historique YouTube, pas l'historique local.",
     "protectionSection": "Publicités et sponsors",
     "sponsorBlockHint": "Passe les séquences sponsorisées dans les vidéos.",
@@ -344,13 +344,13 @@
     "importSettingsConfirm": "Cela remplacera vos paramètres actuels, votre liste de blocage, vos styles personnalisés et vos scripts personnalisés. Voulez-vous continuer ?",
     "importSettingsWithScriptsConfirm": "Ce fichier contient {{count}} script(s) personnalisé(s) activé(s), qui peuvent exécuter du code au sein de YouTube. Ne poursuivez l'opération que si vous faites confiance à ce fichier. Vos paramètres actuels, votre liste de blocage, vos styles utilisateur et vos scripts personnalisés seront remplacés.",
     "importSettingsDone": "Importé : {{sections}}",
-    "exportSettings": "Paramètres d'exportation",
+    "exportSettings": "Exporter les paramètres",
     "exportSettingsDescription": "Enregistrer les paramètres, la liste noire, les styles utilisateur et les scripts personnalisés dans un fichier JSON",
     "preferencesDistractionFree": "Sans distraction",
     "groupYouTube": "YouTube",
     "groupNouTube": "NouTube",
     "preferencesComments": "Commentaires",
-    "sidebar": "Encadré",
+    "sidebar": "Barre latérale",
     "preferencesYouTubeHint": "Paramètres YouTube",
     "preferencesNouTubeHint": "Préférences NouTube",
     "preferencesAllHint": "Options PK, préférences YouTube et apparence réunies.",
@@ -368,8 +368,8 @@
     "showMediaNotificationPrevButton": "Afficher le bouton « Précédent »",
     "showMediaNotificationNextButton": "Afficher le bouton « Suivant »",
     "showMediaNotificationRewindButton": "Afficher le bouton « Retour en arrière »",
-    "showMediaNotificationForwardButton": "Afficher le bouton « Suivant »",
-    "showMediaNotificationSpeedButton": "Afficher le bouton « Vitesse de Lecture »",
+    "showMediaNotificationForwardButton": "Afficher le bouton « Avance rapide »",
+    "showMediaNotificationSpeedButton": "Afficher le bouton « Vitesse de lecture »",
     "showMediaNotificationCloseButton": "Afficher le bouton « Fermer »",
     "mediaNotificationButtonsHint": "Android affiche au maximum quatre de ces boutons à côté du bouton de lecture, dans l'ordre indiqué ici. La fonction {{selected}} est activée.",
     "miniPlayerHint": "Lorsque vous laissez une vidéo en lecture, celle-ci continue de s'afficher dans un coin de la page.",
@@ -402,7 +402,7 @@
     "forceLandscape": "Forcer l'orientation paysage",
     "forceLandscapeDescription": "Veillez à ce que l'application reste en mode paysage sur les téléphones, même lorsque la rotation automatique est désactivée. Android peut ne pas tenir compte de ce paramètre sur les tablettes et les appareils pliables dépliés.",
     "feedPosts": "Publications de la communauté dans le fil d'actualité",
-    "feedPostsDescription": "Pensez également à consulter l'onglet « Publications » de chaque chaîne enregistrée. L'actualisation des flux consomme davantage de données.",
+    "feedPostsDescription": "Inclut les publications de chaque chaîne enregistrée. L'actualisation des flux consomme davantage de données.",
     "playerResize": {
       "label": "Format d’image",
       "hint": "Ajusté montre toute l’image, Rempli la recadre pour occuper l’écran, Étiré la déforme pour tout remplir.",
