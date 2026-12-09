@@ -24,6 +24,7 @@ import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { isChromelessService } from '@/lib/web-service-mode'
 import { browserTabs, isBrowserHome, requestedTab } from '@/lib/web-tab-routing'
 import { pickWebMediaSource, type WebMediaState } from '@/lib/web-media-source'
+import { bufferedRanges } from '@/lib/web-buffer'
 import { preferStream, streamGroup, streamLabel, streamQuality } from '@/lib/web-streams'
 import { saveSitePreview } from '@/lib/web-site-previews'
 
@@ -55,6 +56,7 @@ type Playback = {
   tab: string
   current: number
   duration: number
+  buffered?: [number, number][]
   paused: boolean
   rate?: number
   volume?: number
@@ -65,7 +67,7 @@ type Playback = {
   top?: boolean
   at: number
 }
-const INITIAL_PROGRESS = { tab: '', current: 0, duration: 0, paused: true, at: 0 }
+const INITIAL_PROGRESS: Playback = { tab: '', current: 0, duration: 0, paused: true, at: 0 }
 const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2]
 const YOUTUBE_VIDEO = /^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i
 const MINI_MARGIN = 12
@@ -92,10 +94,12 @@ const clock = (seconds: number) => {
 function SeekBar({
   current,
   duration,
+  buffered,
   onScrub,
 }: {
   current: number
   duration: number
+  buffered?: [number, number][]
   onScrub: (value: number, committed: boolean) => void
 }) {
   const [width, setWidth] = useState(0)
@@ -129,7 +133,13 @@ function SeekBar({
       accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(current) }}
     >
       <View style={{ height: 4, borderRadius: 2, backgroundColor: '#ffffff40' }}>
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: '#818cf8', width: `${ratio * 100}%` }} />
+        {bufferedRanges(buffered, duration).map(([start, end], index) => (
+          <View key={`${start}-${end}-${index}`} style={{
+            position: 'absolute', height: 4, borderRadius: 2, backgroundColor: '#ffffff99',
+            left: `${start / duration * 100}%`, width: `${(end - start) / duration * 100}%`,
+          }} />
+        ))}
+        <View style={{ position: 'absolute', height: 4, borderRadius: 2, backgroundColor: '#818cf8', width: `${ratio * 100}%` }} />
       </View>
       <View
         style={{
@@ -1423,6 +1433,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                           tab: tab.id,
                           current: keepCurrent ? (previous?.current ?? 0) : Number(incoming.current) || 0,
                           duration: Number(incoming.duration) || 0,
+                          buffered: bufferedRanges(incoming.buffered, Number(incoming.duration) || 0),
                           paused: incoming.paused ?? previous?.paused ?? true,
                           rate: typeof incoming.rate === 'number' ? incoming.rate : previous?.rate,
                           volume: typeof incoming.volume === 'number' ? incoming.volume : previous?.volume,
@@ -1631,7 +1642,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                <NouText style={{ color: 'white', width: 36 }} className="text-[10px]">{clock(progress.current)}</NouText>
                <SeekBar
                  current={progress.current}
-                 duration={progress.duration}
+                  duration={progress.duration}
+                  buffered={progress.buffered}
                  onScrub={(value, committed) => {
                    // The bar follows the finger; only the release moves the video.
                    seekingRef.current = !committed

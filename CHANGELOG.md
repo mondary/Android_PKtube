@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.94] - 2026-12-09
+
+### Added
+
+- La barre de progression du lecteur de page Vidéocaster distingue les portions chargées de la position de lecture, sans masquer les éventuels intervalles non chargés.
+
 ## [2026.12.93] - 2026-12-09
 
 ### Fixed

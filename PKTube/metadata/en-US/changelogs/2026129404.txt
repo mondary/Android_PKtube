@@ -1,0 +1,1 @@
+- Show the actual buffered sections on the Vidéocaster page-player timeline
