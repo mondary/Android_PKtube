@@ -1,5 +1,13 @@
 # Changelog PKTube
 
+## [2026.12.85] - 2026-12-09
+
+### Fixed
+
+- La pastille média du navigateur reste disponible en pause et propose toujours lecture/pause et retour à la vidéo.
+- Les liens ouverts dans une nouvelle fenêtre, notamment depuis X, s’ouvrent dans un nouvel onglet du navigateur intégré avec ses commandes et extensions.
+- Le Picture-in-Picture et le mini-lecteur conservent les commandes d’une vidéo de page, y compris après une pause.
+
 ## [2026.12.84] - 2026-12-09
 
 ### Fixed

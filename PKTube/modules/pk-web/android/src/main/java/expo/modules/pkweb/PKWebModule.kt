@@ -118,7 +118,7 @@ class PKWebModule : Module() {
     AsyncFunction("updateExtensions") Coroutine { -> Gecko.updateAll(context()) }
 
     View(PKWebView::class) {
-      Events("onNavigate", "onMessage")
+      Events("onNavigate", "onMessage", "onOpenLink")
       OnViewDestroys { it.close() }
       AsyncFunction("thumbnail") Coroutine { view: PKWebView -> view.thumbnail() }
       AsyncFunction("controlVideo") Coroutine { view: PKWebView, id: String, action: String, value: Double ->

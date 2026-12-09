@@ -60,6 +60,7 @@ export type PKWebViewProps = {
   style?: any
   ref?: React.Ref<any>
   onNavigate?: (event: { nativeEvent: PKWebState }) => void
+  onOpenLink?: (event: { nativeEvent: { url: string } }) => void
   onMessage?: (event: {
     nativeEvent: {
       type: string
@@ -73,6 +74,7 @@ export type PKWebViewProps = {
       userAgent?: string
       playing?: boolean
       muted?: boolean
+      ended?: boolean
     }
   }) => void
 }

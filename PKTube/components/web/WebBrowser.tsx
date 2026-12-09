@@ -24,6 +24,7 @@ import { isAndroid } from '@/lib/utils'
 import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { isChromelessService } from '@/lib/web-service-mode'
 import { browserTabs, isBrowserHome, requestedTab } from '@/lib/web-tab-routing'
+import { pickWebMediaSource, type WebMediaState } from '@/lib/web-media-source'
 import { preferStream, streamGroup, streamLabel, streamQuality } from '@/lib/web-streams'
 import { saveSitePreview } from '@/lib/web-site-previews'
 
@@ -251,22 +252,26 @@ export const WebBrowser = () => {
 }
 
 const MEDIA_CHIP_SIZE = 44
+// Two controls side by side, each as wide as the chip is tall.
+const MEDIA_CHIP_WIDTH = MEDIA_CHIP_SIZE * 2
 const MEDIA_CHIP_MARGIN = 14
 const MEDIA_CHIP_POSITION_KEY = 'pktube.mediaChip.position'
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
 /**
- * One discreet, draggable chip for the single media player. A tap unfolds the
- * controls above it; scrolling a social feed never stacks more of them.
+ * The small player of the browser's media, the same two controls whatever is
+ * in front: play or pause, and back to the video. It stays while the video is
+ * paused so that it can be resumed, and scrolling a social feed never stacks
+ * more of them. A touch that stays still presses a control; one that moves
+ * drags the pill and presses nothing.
  */
 function AudibleBubble() {
   const sources = useValue(ui$.audibleSources)
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
-  const [expanded, setExpanded] = useState(false)
   const [saved, setSaved] = useState<{ x: number; y: number } | null>(null)
   const [drag, setDrag] = useState({ x: 0, y: 0 })
-  const roomX = Math.max(1, width - MEDIA_CHIP_SIZE - MEDIA_CHIP_MARGIN * 2)
+  const roomX = Math.max(1, width - MEDIA_CHIP_WIDTH - MEDIA_CHIP_MARGIN * 2)
   const roomY = Math.max(1, height - insets.top - insets.bottom - MEDIA_CHIP_SIZE - MEDIA_CHIP_MARGIN * 2)
   const position = saved ?? { x: 0, y: 1 }
   const left = MEDIA_CHIP_MARGIN + position.x * roomX
@@ -286,9 +291,6 @@ function AudibleBubble() {
     }).catch(() => undefined)
     return () => { active = false }
   }, [])
-  useEffect(() => {
-    if (!sources.length) setExpanded(false)
-  }, [sources.length])
   const drop = (dx: number, dy: number) => {
     const next = {
       x: clamp01((frame.current.left + dx - MEDIA_CHIP_MARGIN) / roomX),
@@ -300,116 +302,68 @@ function AudibleBubble() {
   }
   const pan = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
+      // Capture, not the bubbling variant: a control claims the touch when it
+      // goes down, and the pill takes it back once the touch moves.
+      onMoveShouldSetPanResponderCapture: (_event, gesture) => Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6,
       onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_event, gesture) => {
-        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6) setDrag({ x: gesture.dx, y: gesture.dy })
-      },
-      onPanResponderRelease: (_event, gesture) => {
-        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) < 6) {
-          setDrag({ x: 0, y: 0 })
-          setExpanded((value) => !value)
-          return
-        }
-        drop(gesture.dx, gesture.dy)
-      },
+      onPanResponderMove: (_event, gesture) => setDrag({ x: gesture.dx, y: gesture.dy }),
+      onPanResponderRelease: (_event, gesture) => drop(gesture.dx, gesture.dy),
       onPanResponderTerminate: (_event, gesture) => drop(gesture.dx, gesture.dy),
     }),
   ).current
   if (!sources.length) return null
   const source = sources[0]
   const ratio = source.duration > 0 ? Math.min(1, Math.max(0, source.current / source.duration)) : 0
-  const chipTop = top + drag.y
+  const control = { width: MEDIA_CHIP_SIZE, height: MEDIA_CHIP_SIZE, alignItems: 'center' as const, justifyContent: 'center' as const }
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 30 }]}>
-      {expanded && (
-        <View
-          pointerEvents="auto"
-          className="rounded-2xl bg-[#27272aF2] p-1.5"
-          style={{ position: 'absolute', left: 12, right: 12, top: Math.max(insets.top + 8, chipTop - 62), elevation: 6 }}
-        >
-          <View className="flex-row items-center gap-1.5">
-            <Pressable
-              onPress={() => ui$.audibleCommand.set({ key: source.key, action: source.playing ? 'pause' : 'play' })}
-              hitSlop={6}
-              className="h-9 w-9 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
-              accessibilityRole="button"
-              accessibilityLabel={source.playing ? t('menus.pause', 'Pause') : t('menus.play', 'Play')}
-            >
-              <MaterialIcons name={source.playing ? 'pause' : 'play-arrow'} size={22} color="#c7d2fe" />
-            </Pressable>
-            <Pressable
-              onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'focus' })}
-              hitSlop={6}
-              className="flex-1 flex-row items-center justify-between gap-2"
-              accessibilityRole="button"
-              accessibilityLabel={source.label}
-            >
-              <NouText numberOfLines={1} className="flex-1 text-xs font-semibold text-white">
-                {source.label || t('web.sitePlayer')}
-              </NouText>
-              {source.duration > 0 ? (
-                <NouText className="text-[10px] text-white/60">
-                  {clock(source.current)} / {clock(source.duration)}
-                </NouText>
-              ) : null}
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                ui$.audibleCommand.set({ key: source.key, action: 'pause' })
-                setExpanded(false)
-              }}
-              hitSlop={6}
-              className="h-8 w-8 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
-              accessibilityRole="button"
-              accessibilityLabel={t('web.stop')}
-            >
-              <MaterialIcons name="close" size={16} color="white" />
-            </Pressable>
-          </View>
-          {source.duration > 0 ? (
-            <View className="ml-11 mt-1 h-1 overflow-hidden rounded-full bg-white/15">
-              <View className="h-full bg-indigo-400" style={{ width: `${Math.max(2, ratio * 100)}%` }} />
-            </View>
-          ) : null}
-        </View>
-      )}
       <View
         {...pan.panHandlers}
-        style={{ position: 'absolute', left: left + drag.x, top: chipTop, width: MEDIA_CHIP_SIZE, height: MEDIA_CHIP_SIZE }}
+        style={{
+          position: 'absolute',
+          left: left + drag.x,
+          top: top + drag.y,
+          width: MEDIA_CHIP_WIDTH,
+          height: MEDIA_CHIP_SIZE,
+          flexDirection: 'row',
+          borderRadius: MEDIA_CHIP_SIZE / 2,
+          backgroundColor: '#27272aF2',
+          elevation: 6,
+          overflow: 'hidden',
+        }}
       >
-        <View
-          accessible
+        <Pressable
+          onPress={() => ui$.audibleCommand.set({ key: source.key, action: source.playing ? 'pause' : 'play' })}
+          style={control}
           accessibilityRole="button"
-          accessibilityLabel={source.label || t('web.sitePlayer')}
-          style={{
-            width: MEDIA_CHIP_SIZE,
-            height: MEDIA_CHIP_SIZE,
-            borderRadius: MEDIA_CHIP_SIZE / 2,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: '#27272aF2',
-            elevation: 6,
-          }}
+          accessibilityLabel={t(source.playing ? 'web.pause' : 'web.play')}
         >
-          <MaterialIcons name={source.playing ? 'play-circle-filled' : 'pause-circle-filled'} size={26} color="#c7d2fe" />
-          {source.duration > 0 ? (
-            <View
-              style={{
-                position: 'absolute',
-                left: 6,
-                right: 6,
-                bottom: 5,
-                height: 2,
-                borderRadius: 1,
-                backgroundColor: '#ffffff33',
-              }}
-            >
-              <View style={{ width: `${Math.max(4, ratio * 100)}%`, height: 2, borderRadius: 1, backgroundColor: '#a5b4fc' }} />
-            </View>
-          ) : null}
-        </View>
+          <MaterialIcons name={source.playing ? 'pause' : 'play-arrow'} size={26} color="#c7d2fe" />
+        </Pressable>
+        <Pressable
+          onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'focus' })}
+          style={control}
+          accessibilityRole="button"
+          accessibilityLabel={t('web.returnToVideo')}
+        >
+          <MaterialIcons name="link" size={22} color="#c7d2fe" />
+        </Pressable>
+        {source.duration > 0 ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: 12,
+              right: 12,
+              bottom: 5,
+              height: 2,
+              borderRadius: 1,
+              backgroundColor: '#ffffff33',
+            }}
+          >
+            <View style={{ width: `${Math.max(2, ratio * 100)}%`, height: 2, borderRadius: 1, backgroundColor: '#a5b4fc' }} />
+          </View>
+        ) : null}
       </View>
     </View>
   )
@@ -453,9 +407,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // Every page player of every tab, by port. Only one that plays, or that PKTube
   // attached its controls to, ever reports.
   const [playback, setPlayback] = useState<Record<string, Playback>>({})
-  // Which media of which tab currently plays, attached or not: the bar shows
-  // a single player, so each source also remembers when it started.
-  const [audible, setAudible] = useState<Record<string, { tab: string; playing: boolean; muted: boolean; startedAt: number }>>({})
+  // Which media of which tab started, plays or waits paused, attached or not:
+  // the small player follows a single one, so each source remembers when it
+  // started.
+  const [audible, setAudible] = useState<Record<string, WebMediaState>>({})
   // The player the mini player shows, fixed when the browser shrinks.
   const [miniPlayer, setMiniPlayer] = useState('')
   const [locked, setLocked] = useState(false)
@@ -514,38 +469,31 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     // Any playing media of the active tab can follow into the corner — sound
     // alone counts: the mini shows the page, so it works on any site.
     || Object.values(audible).some(item => item.tab === activeId && item.playing)
-  // Media that sounds somewhere the user cannot see: not the active tab's
-  // overlay player, not the mini player. The bubble lists it permanently.
+  // The one media the small player speaks for, in any tab. It steps aside
+  // while the corner mini player or the page's own controls already show it.
+  const primaryMedia = pickWebMediaSource(audible)
   const audibleSources = (() => {
-    const playing = Object.entries(audible)
-      .filter(([, item]) => item.playing)
-      .filter(([id]) => !(mini || (overlay && id === sitePlayer)))
-    // One unique player in the bar: what sounds first, otherwise the freshest
-    // — scrolling through autoplay reels must not stack readers.
-    const primary = playing
-      .slice()
-      .sort(([, a], [, b]) => Number(a.muted) - Number(b.muted) || b.startedAt - a.startedAt)[0]
-    if (!primary) return []
-    const [id, item] = primary
-    const tab = tabs.find((entry) => entry.id === item.tab)
-    const title = tab?.players?.find(player => player.url === id)?.title || tab?.state.title || tab?.url || ''
-    const progress = playback[id]
-    return [{ key: id, tab: item.tab, label: title, playing: item.playing, current: progress?.current ?? 0, duration: progress?.duration ?? 0 }]
+    if (!primaryMedia || mini || (overlay && primaryMedia.key === sitePlayer)) return []
+    const { key, tab: tabId, playing } = primaryMedia
+    const tab = tabs.find((entry) => entry.id === tabId)
+    const title = tab?.players?.find(player => player.url === key)?.title || tab?.state.title || tab?.url || ''
+    const progress = playback[key]
+    return [{ key, tab: tabId, label: title, playing, current: progress?.current ?? 0, duration: progress?.duration ?? 0 }]
   })()
   const audibleSourcesKey = JSON.stringify(audibleSources)
   const audibleRef = useRef(audible)
   useEffect(() => { audibleRef.current = audible })
   useEffect(() => {
-    ui$.audibleSources.set(JSON.parse(audibleSourcesKey) as { key: string; label: string; playing: boolean; current: number; duration: number }[])
+    ui$.audibleSources.set(JSON.parse(audibleSourcesKey) as { key: string; tab: string; label: string; playing: boolean; current: number; duration: number }[])
   }, [audibleSourcesKey])
   // Before the browser shrinks to the corner, bring forward the tab whose
-  // media plays, so the mini shows what actually sounds.
+  // media plays, so the mini shows what actually sounds. Answers whether any
+  // tab plays: the caller chooses between the corner and closing.
   useEffect(() => {
     ui$.promoteAudible.set(() => {
-      const playing = Object.entries(audibleRef.current).filter(([, item]) => item.playing)
-      const chosen = playing.find(([, item]) => item.tab === activeIdRef.current) ?? playing[0]
-      if (!chosen) return
-      const tab = tabsRef.current.find((entry) => entry.id === chosen[1].tab)
+      const source = pickWebMediaSource(audibleRef.current, { playingOnly: true, preferTab: activeIdRef.current })
+      if (!source) return
+      const tab = tabsRef.current.find((entry) => entry.id === source.tab)
       if (tab && tab.id !== activeIdRef.current) selectTab(tab)
     })
   }, [])
@@ -568,24 +516,48 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     })
     return () => subscription.remove()
   }, [])
+  // The tab the small player brings the browser back on, whichever address was
+  // requested last.
+  const reopenTab = useRef('')
   useEffect(() => {
     if (!audibleCommand) return
     const item = audibleRef.current[audibleCommand.key]
-    if (item) {
+    const tab = item ? tabsRef.current.find((entry) => entry.id === item.tab) : undefined
+    const view = tab ? refs.current[tab.id] : null
+    if (tab) {
+      const closed = !ui$.webOpen.peek()
       if (audibleCommand.action === 'pause') {
-        void refs.current[item.tab]?.controlVideo(audibleCommand.key, 'pause', 0).catch(() => false)
+        void view?.controlVideo(audibleCommand.key, 'pause', 0).catch(() => false)
       } else if (audibleCommand.action === 'play') {
-        void refs.current[item.tab]?.controlVideo(audibleCommand.key, 'play', 0).catch(() => false)
-      } else if (ui$.webOpen.peek()) {
-        const tab = tabsRef.current.find((entry) => entry.id === item.tab)
-        if (tab) {
-          ui$.webMini.set(false)
-          selectTab(tab)
+        // Asked to play from another service, the video returns as the corner
+        // player: a page nobody sees must not become sound without a picture.
+        if (closed) {
+          reopenTab.current = tab.id
+          ui$.webMini.set(true)
+          ui$.webOpen.set(true)
         }
+        void view?.controlVideo(audibleCommand.key, 'play', 0).catch(() => false)
+      } else {
+        // Back to the video: its page in front, on its tab. Already there, the
+        // video is brought into view without being forced to play.
+        const here = !closed && !ui$.webMini.peek() && tab.id === activeIdRef.current
+        if (closed) reopenTab.current = tab.id
+        ui$.webMini.set(false)
+        ui$.webOpen.set(true)
+        selectTab(tab)
+        if (here) void view?.controlVideo(audibleCommand.key, 'reveal', 0).catch(() => false)
       }
     }
     ui$.audibleCommand.set(null)
   }, [audibleCommand])
+  // Closing the browser on purpose also forgets its media: the small player
+  // goes with it.
+  const stopWebMedia = () => {
+    for (const [id, item] of Object.entries(audibleRef.current)) {
+      if (item.playing) void refs.current[item.tab]?.controlVideo(id, 'pause', 0).catch(() => false)
+    }
+    setAudible({})
+  }
   // One unique player: a new YouTube video pauses the page's media and takes
   // the corner back from the mini player.
   const lastPlayerUrl = useRef('')
@@ -598,9 +570,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     const knownPlayer = lastPlayerUrl.current !== ''
     lastPlayerUrl.current = playerUrl
     if (!knownPlayer && !ui$.webMini.peek()) return
-    for (const [id, item] of Object.entries(audibleRef.current)) {
-      if (item.playing) void refs.current[item.tab]?.controlVideo(id, 'pause', 0).catch(() => false)
-    }
+    stopWebMedia()
     if (ui$.webMini.peek()) closeWebBrowser()
   }, [playerUrl])
   const stateRef = useRef(state)
@@ -669,11 +639,16 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     void PKWebModule.setFullscreenBars(false).catch(() => undefined)
   }, [])
 
-  // Leaving the browser for good stops its video: one plays at a time.
+  // The browser closing for good stops its media, in every tab: one plays at
+  // a time. A video that was started keeps its place in the small player, so
+  // it can be resumed or gone back to.
   useEffect(() => {
     if (open) return
     const view = refs.current[activeIdRef.current]
     if (fullscreenRef.current) void view?.exitFullscreen()
+    for (const [id, item] of Object.entries(audibleRef.current)) {
+      if (item.playing) void refs.current[item.tab]?.controlVideo(id, 'pause', 0).catch(() => false)
+    }
     const id = sitePlayerRef.current || playingRef.current
     if (id) void view?.controlVideo(id, 'pause', 0).catch(() => false)
     setTabsOpen(false)
@@ -681,7 +656,12 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     setManualPlayer(undefined)
     setPanel('none')
     setMiniPlayer('')
-    setPlayback({})
+    const started = new Set(Object.keys(audibleRef.current))
+    setPlayback((current) => Object.fromEntries(
+      Object.entries(current)
+        .filter(([key]) => started.has(key))
+        .map(([key, item]) => [key, { ...item, paused: true }]),
+    ))
   }, [open])
 
   // The tab panel and the stream sheet are separate windows on Android: they
@@ -691,7 +671,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     setTabsOpen(false)
     setStreamsOpen(false)
     setPanel('none')
-    setMiniPlayer(playingRef.current)
+    // The corner shows the tab's player, or else the media the small player
+    // follows, such as a video promoted from another tab as it started.
+    setMiniPlayer(playingRef.current || pickWebMediaSource(audibleRef.current)?.key || '')
   }, [mini])
 
   useEffect(() => {
@@ -766,6 +748,17 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     if (!open) return
     setManualPlayer(undefined)
     setTabsOpen(false)
+    // The small player brought the browser back on its own video: that tab
+    // comes forward, whatever address was requested last.
+    const reopened = reopenTab.current
+    if (reopened) {
+      reopenTab.current = ''
+      const tab = tabsRef.current.find((entry) => entry.id === reopened)
+      if (tab) {
+        selectTab(tab)
+        return
+      }
+    }
     // One tab per service: asking for one that is already open returns to it.
     const key = target || 'about:blank'
     const currentTabs = tabsRef.current
@@ -797,7 +790,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!open) return false
-      if (mini) { closeWebBrowser(); return true }
+      if (mini) { stopWebMedia(); closeWebBrowser(); return true }
       if (fullscreenRef.current) {
         setManualPlayer(undefined)
         void refs.current[activeIdRef.current]?.exitFullscreen()
@@ -1368,6 +1361,19 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                 refs.current[tab.id] = instance
               }}
               style={{ flex: 1 }}
+              onOpenLink={(event) => {
+                const url = event.nativeEvent.url
+                if (!/^https?:\/\//i.test(url)) return
+                const id = String(nextId.current++)
+                const nextTab: BrowserTab = { id, url, state: { ...EMPTY, url, loading: true } }
+                setTabs((current) => [...current, nextTab])
+                activeIdRef.current = id
+                setActiveId(id)
+                setAddress(url)
+                editingRef.current = false
+                ui$.webHomeOpen.set(false)
+                setChromeHidden(false)
+              }}
               onNavigate={(event) => {
                 const next = event.nativeEvent
                 setTabs((current) =>
@@ -1439,13 +1445,16 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                 if (message.type === 'site-audible' && message.url) {
                   setAudible(current => {
                     const prior = current[message.url!]
+                    const playing = message.playing === true
                     return {
                       ...current,
                       [message.url!]: {
                         tab: tab.id,
-                        playing: message.playing === true,
+                        playing,
                         muted: message.muted === true,
-                        startedAt: message.playing && !(prior?.playing === true) ? Date.now() : prior?.startedAt ?? 0,
+                        ended: message.ended === true,
+                        // A video that ended and is played again counts as a new start.
+                        startedAt: playing && !(prior?.playing === true) ? Date.now() : prior?.startedAt ?? 0,
                       },
                     }
                   })
@@ -1466,6 +1475,13 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                   if (message.type === 'remove-player') {
                     setManualPlayer(current => current?.tab === tab.id && current.id === player.url ? undefined : current)
                     setPlayback(current => {
+                      if (!(player.url in current)) return current
+                      const next = { ...current }
+                      delete next[player.url]
+                      return next
+                    })
+                    // The media is gone with its page: the small player forgets it.
+                    setAudible(current => {
                       if (!(player.url in current)) return current
                       const next = { ...current }
                       delete next[player.url]
@@ -1684,7 +1700,16 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             <MaterialIcons name={progress.paused ? 'play-arrow' : 'pause'} size={18} color="#fff" />
           </Pressable>
         )}
-        <Pressable style={[miniButton, { right: 6 }]} onPress={closeWebBrowser} accessibilityRole="button" accessibilityLabel={t('web.close')}>
+        {/* A video of the page that is not in fullscreen has no controls of its
+            own here: the corner still offers to pause it. */}
+        {!sitePlayer && primaryMedia && (
+          <Pressable style={[miniButton, { left: 6 }]}
+            onPress={() => void refs.current[primaryMedia.tab]?.controlVideo(primaryMedia.key, primaryMedia.playing ? 'pause' : 'play', 0).catch(() => false)}
+            accessibilityRole="button" accessibilityLabel={t(primaryMedia.playing ? 'web.pause' : 'web.play')}>
+            <MaterialIcons name={primaryMedia.playing ? 'pause' : 'play-arrow'} size={18} color="#fff" />
+          </Pressable>
+        )}
+        <Pressable style={[miniButton, { right: 6 }]} onPress={() => { stopWebMedia(); closeWebBrowser() }} accessibilityRole="button" accessibilityLabel={t('web.close')}>
           <MaterialIcons name="close" size={18} color="#fff" />
         </Pressable>
       </>}

@@ -218,6 +218,7 @@
             kind: 'audible',
             playing: !video.paused,
             muted: video.muted || video.volume === 0,
+            ended: video.ended,
           }))
         } catch { /* the port is closing */ }
       }
