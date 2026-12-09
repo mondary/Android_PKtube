@@ -146,6 +146,8 @@
       "floatingHint": "Déplacez le bouton et ouvrez la liste des services.",
       "stickers": "Dock de stickers",
       "stickersHint": "Touchez la petite poignée au bord de l’écran pour afficher les services.",
+      "cards": "Cartes",
+      "cardsHint": "Parcourez les services en cartes avec un balayage.",
       "position": "Position des stickers",
       "top": "En haut",
       "bottom": "En bas",

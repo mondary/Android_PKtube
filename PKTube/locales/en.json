@@ -473,6 +473,8 @@
       "floatingHint": "Drag the button and open the service list.",
       "stickers": "Sticker dock",
       "stickersHint": "Tap the small handle at the screen edge to show services.",
+      "cards": "Cards",
+      "cardsHint": "Swipe through services as cards.",
       "position": "Sticker position",
       "top": "Top",
       "bottom": "Bottom",

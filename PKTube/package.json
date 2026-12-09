@@ -6,9 +6,9 @@
   "name": "noutube",
   "private": true,
   "main": "index.js",
-  "version": "2026.12.87",
-  "versionCode": 20261287,
-  "buildNumber": "87",
+  "version": "2026.12.88",
+  "versionCode": 20261288,
+  "buildNumber": "88",
   "iosVersion": "2026.12.23",
   "scripts": {
     "bundle": "bun build --target browser content/main.ts --outfile assets/scripts/main.bjs",

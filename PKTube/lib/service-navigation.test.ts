@@ -4,6 +4,7 @@ import { normalizeServiceNavigationMode, normalizeStickerEdge } from './service-
 describe('service navigation settings', () => {
   it('keeps supported modes and falls back to the existing floating button', () => {
     expect(normalizeServiceNavigationMode('stickers')).toBe('stickers')
+    expect(normalizeServiceNavigationMode('cards')).toBe('cards')
     expect(normalizeServiceNavigationMode('bad')).toBe('floating')
     expect(normalizeServiceNavigationMode(undefined)).toBe('floating')
   })

@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.88] - 2026-12-09
+
+### Added
+
+- Un mode de sélection des services en cartes défilantes, disponible dans les réglages de navigation. Les cartes sont des raccourcis ; elles ne montrent pas encore d'aperçu des pages ouvertes.
+
 ## [2026.12.87] - 2026-12-09
 
 ### Fixed

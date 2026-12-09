@@ -218,7 +218,44 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
             bottom: immersive ? insets.bottom + 16 : 16,
             justifyContent: 'center',
           }} pointerEvents="box-none">
-          <ScrollView
+          {mode === 'cards' ? (
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator
+              style={{ flexGrow: 0, backgroundColor: '#27272a', borderRadius: 18 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {visibleServices.map((service) => (
+                <View key={service.name} style={{
+                  width: Math.max(1, width - 32),
+                  padding: 18,
+                }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
+                    onPress={() => openService(service)}
+                    style={{
+                      minHeight: Math.min(280, Math.max(120, height - insets.top - insets.bottom - 120)),
+                      borderRadius: 20,
+                      backgroundColor: service.color,
+                      justifyContent: 'space-between',
+                      padding: 22,
+                    }}
+                  >
+                    {service.icon ? (
+                      <Icon name={service.icon} color="white" size={44} />
+                    ) : (
+                      <NouText style={{ color: 'white', fontSize: 42 }}>𝕏</NouText>
+                    )}
+                    <NouText style={{ color: 'white', fontSize: 23, fontWeight: '700' }}>
+                      {'i18nKey' in service ? t(service.i18nKey) : service.name}
+                    </NouText>
+                  </Pressable>
+                </View>
+              ))}
+            </ScrollView>
+          ) : <ScrollView
             style={{ flexGrow: 0, maxHeight: '100%', backgroundColor: '#27272a', borderRadius: 18 }}
             contentContainerStyle={{ padding: 12, gap: 4 }}
             keyboardShouldPersistTaps="handled"
@@ -243,7 +280,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
               </NouText>
             </Pressable>
           ))}
-          </ScrollView>
+          </ScrollView>}
           </View>
         </>
       )}

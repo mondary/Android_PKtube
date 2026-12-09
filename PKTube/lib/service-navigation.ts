@@ -1,8 +1,8 @@
-export type ServiceNavigationMode = 'floating' | 'stickers'
+export type ServiceNavigationMode = 'floating' | 'stickers' | 'cards'
 export type StickerEdge = 'top' | 'bottom' | 'left' | 'right'
 
 export function normalizeServiceNavigationMode(value: unknown): ServiceNavigationMode {
-  return value === 'stickers' ? 'stickers' : 'floating'
+  return value === 'stickers' || value === 'cards' ? value : 'floating'
 }
 
 export function normalizeStickerEdge(value: unknown): StickerEdge {
