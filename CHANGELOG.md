@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.98] - 2026-12-09
+
+### Changed
+
+- Les textes français et anglais n'affichent plus « NouTube » : mentions du compte, de la synchronisation et des options remplacées par PKTube.
+
 ## [2026.12.97] - 2026-12-09
 
 ### Changed

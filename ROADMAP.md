@@ -1,6 +1,6 @@
 # Roadmap PKTube
 
-Dernière mise à jour : 2026-12-09 — version 2026.12.97.
+Dernière mise à jour : 2026-12-09 — version 2026.12.98.
 
 Ce fichier liste les demandes exprimées par l'utilisateur, leur statut réel, et ce qui
 reste à faire. Il remplace les notes dispersées dans le changelog pour le pilotage.
@@ -24,7 +24,7 @@ modes ajoutés ensuite. Seule l'infrastructure sans effet sur l'interface a ét�
 - [x] `conservé` Sauvegarde chiffrée de la clé de signature et build local signé
   (scripts `PKTube/scripts/`, workflow GitHub).
 - [x] `conservé` Aucun « NouTube » visible : nom du module natif renommé en
-  `PKTubeView` et textes FR/EN corrigés (v2026.12.97).
+  `PKTubeView` et textes FR/EN corrigés (v2026.12.97–98).
 
 ## Demandes annulées — à réimplémenter plus tard sur une meilleure base
 
