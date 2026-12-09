@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.102] - 2026-12-10
+
+### Fixed
+
+- Fermer la fenêtre Picture-in-Picture (croix, ou glissement vers le bas) coupe désormais le son : la vidéo ne continue plus à jouer en arrière-plan sans fenêtre. L’agrandir d’un appui conserve la lecture, comme avant.
+- La fermeture de l’application depuis les applications récentes arrête aussi la lecture au lieu de laisser le son seul.
+
 ## [2026.12.101] - 2026-12-10
 
 ### Changed

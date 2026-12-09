@@ -1,0 +1,2 @@
+- Closing the Picture-in-Picture window (X or swipe down) now stops the sound instead of leaving the video playing in the background
+- Expanding the window still keeps playback, and closing the app from recents stops playback too

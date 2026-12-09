@@ -5,6 +5,7 @@ import android.app.PictureInPictureParams
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.util.Rational
 import android.view.View
@@ -29,10 +30,18 @@ object NouPictureInPicture {
   // The system rejects anything outside these bounds.
   private const val MIN_ASPECT_RATIO = 1.0 / 2.39
   private const val MAX_ASPECT_RATIO = 2.39
+  // A stop this soon after leaving PiP is its dismissal; expanding resumes
+  // the activity instead and clears the exit without waiting for this.
+  private const val EXIT_GRACE_MS = 3000L
 
   private var view: NouTubeView? = null
   private var videoSize: Pair<Int, Int>? = null
   private var active = false
+  // Set when PiP ends without the window being expanded back into the app.
+  // Android may deliver onStop before or after onModeChanged(false), so the
+  // owner is kept until onResume proves the user came back to the full app.
+  private var lastExitView: NouTubeView? = null
+  private var lastExitAt = 0L
   private var chromeHidden = false
   private val hiddenViews = mutableSetOf<View>()
   // The webview and every ancestor it is clipped by, with the bounds React
@@ -103,6 +112,12 @@ object NouPictureInPicture {
       return
     }
     releaseWindow()
+    if (lastExitView === view) {
+      lastExitView = null
+      lastExitAt = 0L
+    }
+    // A detached view cannot be pinned: the next activity starts unpinned.
+    active = false
     this.view = null
     videoSize = null
   }
@@ -193,14 +208,78 @@ object NouPictureInPicture {
     active = inPictureInPicture
     setChromeHidden(inPictureInPicture)
     if (inPictureInPicture) {
+      lastExitView = null
+      lastExitAt = 0L
       takeOverWindow(activity)
     } else {
       releaseWindow()
+      rememberExit()
     }
     view?.webView?.evaluateJavascript(
       "window.NouTube?.setPictureInPicture?.($inPictureInPicture)?.catch?.(console.error)",
       null,
     )
+    // A finishing activity will not resume: the close already happened.
+    if (!inPictureInPicture && activity.isFinishing) {
+      view?.let {
+        lastExitView = null
+        lastExitAt = 0L
+        dismiss(it)
+      }
+    }
+  }
+
+  private fun rememberExit() {
+    lastExitView = view
+    lastExitAt = SystemClock.elapsedRealtime()
+  }
+
+  // Expanding the pinned window resumes the activity; closing it (the X, or a
+  // swipe down onto it) stops it while it is still pinned. That stop is the
+  // only signal Android gives, so it is what stops the video from playing on
+  // with no window left to show it.
+  fun onActivityStopped(activity: Activity) {
+    if (activity.isChangingConfigurations) {
+      return
+    }
+    if (active) {
+      // onStop arrived before onModeChanged(false): the pinned window is gone.
+      active = false
+      lastExitView = null
+      lastExitAt = 0L
+      setChromeHidden(false)
+      releaseWindow()
+      val owner = view ?: return
+      owner.webView.evaluateJavascript(
+        "window.NouTube?.setPictureInPicture?.(false)?.catch?.(console.error)",
+        null,
+      )
+      dismiss(owner)
+      return
+    }
+    val owner = lastExitView ?: return
+    // onModeChanged(false) arrived first: give onResume a moment to prove the
+    // window was expanded rather than dismissed before acting on the stop.
+    if (SystemClock.elapsedRealtime() - lastExitAt > EXIT_GRACE_MS) {
+      lastExitView = null
+      return
+    }
+    lastExitView = null
+    dismiss(owner)
+  }
+
+  fun onActivityResumed() {
+    // The user came back to the full app: this was an expansion, not a close.
+    lastExitView = null
+    lastExitAt = 0L
+  }
+
+  private fun dismiss(owner: NouTubeView) {
+    owner.webView.evaluateJavascript(
+      "window.NouTube?.abandonPictureInPicture?.()",
+      null,
+    )
+    owner.webView.evaluateJavascript("window.NouTube?.pause?.()", null)
   }
 
   // React Native lays its tree out from the shadow tree of a resumed activity,

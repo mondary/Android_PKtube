@@ -4,12 +4,16 @@ const styleId = '_nou_pip'
 const ancestorClass = '_nou_pip_ancestor'
 let transition = 0
 let outerDimensions: Map<string, PropertyDescriptor | undefined> | undefined
+// Cleared when Android dismisses the pinned window: the exit cleanup must not
+// restart the video the native side is about to pause. Entering PiP rearms it.
+let resumeAfterExit = true
 
 // YouTube uses outer window area to detect background playback on Android.
 // Keep that measurement stable during native PiP; innerWidth/innerHeight still
 // describe the real viewport and size the video to the floating window.
 export function preparePictureInPicture() {
   if (window.NouTubePip) return
+  resumeAfterExit = true
   outerDimensions = new Map()
   for (const key of ['outerWidth', 'outerHeight'] as const) {
     outerDimensions.set(key, Object.getOwnPropertyDescriptor(window, key))
@@ -19,7 +23,10 @@ export function preparePictureInPicture() {
   window.NouTubePip = true
 }
 
-export async function setPictureInPicture(active: boolean) {
+// `resume` is false when Android dismisses the pinned window (the X or a swipe
+// down): the page must tear its PiP layout down without restarting the video
+// the native side is about to pause. Expanding the window keeps the default.
+export async function setPictureInPicture(active: boolean, resume = true) {
   const currentTransition = ++transition
   if (!active) {
     const wasPlaying = !document.querySelector('video')?.paused
@@ -36,7 +43,7 @@ export async function setPictureInPicture(active: boolean) {
     }
     outerDimensions = undefined
     window.dispatchEvent(new Event('resize'))
-    if (wasPlaying) window.NouTube.play()
+    if (wasPlaying && resume && resumeAfterExit) window.NouTube.play()
     return
   }
 
@@ -77,6 +84,12 @@ export async function setPictureInPicture(active: boolean) {
   document.head.appendChild(style)
   window.dispatchEvent(new Event('resize'))
   window.NouTube.play()
+}
+
+// Android closed the pinned window instead of expanding it: the exit cleanup
+// must not restart the video the native side is about to pause.
+export function abandonPictureInPicture() {
+  resumeAfterExit = false
 }
 
 const bridgeToken = () => window.NouTubeToken || ''

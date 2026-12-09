@@ -1,4 +1,4 @@
-import { preparePictureInPicture, setPictureInPicture, watchPictureInPictureVideo } from './picture-in-picture'
+import { abandonPictureInPicture, preparePictureInPicture, setPictureInPicture, watchPictureInPictureVideo } from './picture-in-picture'
 import {
   hideShorts,
   showShorts,
@@ -240,6 +240,7 @@ export function initNouTube() {
     setBlocklist,
     preparePictureInPicture,
     setPictureInPicture,
+    abandonPictureInPicture,
     shortsHidden: window.NouTubeHideShorts !== false,
     play: () => getPlayer()?.playVideo(),
     pause: () => getPlayer()?.pauseVideo(),

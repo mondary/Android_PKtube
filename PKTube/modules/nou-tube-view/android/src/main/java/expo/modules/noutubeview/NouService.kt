@@ -385,7 +385,12 @@ class NouService : MediaBrowserServiceCompat() {
   }
 
   private fun phoneCommand(script: String) {
-    if (::webView.isInitialized) webView.evaluateJavascript(script, null)
+    if (!::webView.isInitialized) return
+    try {
+      webView.evaluateJavascript(script, null)
+    } catch (error: Exception) {
+      // The page can already be gone while the service is still winding down.
+    }
   }
 
   private fun pausePlayback() {
@@ -986,7 +991,10 @@ class NouService : MediaBrowserServiceCompat() {
   override fun onTaskRemoved(rootIntent: Intent?) {
     // The service is started (not only bound), so swiping the app away no
     // longer stops it implicitly. Mirror the old behavior: no app, no player.
-    if (carPlayback == null) exit()
+    if (carPlayback == null) {
+      pausePlayback()
+      exit()
+    }
     super.onTaskRemoved(rootIntent)
   }
 

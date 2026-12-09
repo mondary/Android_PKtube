@@ -77,6 +77,7 @@ ${DESKTOP_MODE_NOTIFY}
 
   override fun onResume() {
     super.onResume()
+    expo.modules.noutubeview.NouPictureInPicture.onActivityResumed()
     syncDisplayMetricsToCurrentDisplay()
   }
 
@@ -170,6 +171,11 @@ const PICTURE_IN_PICTURE = `
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
     expo.modules.noutubeview.NouPictureInPicture.onUserLeaveHint(this)
+  }
+
+  override fun onStop() {
+    expo.modules.noutubeview.NouPictureInPicture.onActivityStopped(this)
+    super.onStop()
   }
 `
 
