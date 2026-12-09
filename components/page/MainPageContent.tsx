@@ -10,7 +10,7 @@ import { createLogger } from '@/lib/log'
 import { EmbedVideoModal } from '@/components/modal/EmbedVideoModal'
 import NouTubeViewModule, { NouTubeView } from '@/modules/nou-tube-view'
 import { AppState, StyleSheet, View } from 'react-native'
-import { setPageUrl } from '@/lib/page'
+import { openSharedUrl, setPageUrl } from '@/lib/page'
 import { closeWebBrowser } from '@/lib/web'
 import { advanceQueue, trackQueuePlaying } from '@/lib/queue'
 import { getLastPlaying } from '@/lib/last-playing'
@@ -942,6 +942,10 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
           } else {
             ui$.url.set('https://music.youtube.com')
           }
+          break
+        case 'open-url':
+          // A link outside YouTube: PK Vidéocaster or the system, never nothing.
+          if (typeof data?.url === 'string' && data.url) openSharedUrl(data.url)
           break
       }
     },

@@ -1,5 +1,10 @@
 # Changelog PKTube
 
+## [2026.12.76]
+
+- Les liens YouTube qui s'ouvrent dans une nouvelle fenêtre (descriptions, chaînes, Shorts) répondent enfin : la WebView accepte les fenêtres multiples et récupère leur adresse. Les liens hors YouTube s'ouvrent dans PK Vidéocaster (ou via le sélecteur système pour les liens d'applications) au lieu de ne rien faire.
+- Le menu contextuel des vidéos YouTube parle la langue de l’application (« Ajouter à la file », « Télécharger ») au lieu de l’anglais, et l’entrée « Star » disparaît.
+
 ## [2026.12.75]
 
 - Chromecast : le fournisseur d'options du SDK Cast est désormais déclaré dans le manifeste et la permission « réseau local » d'Android 16 est demandée — le sélecteur s'ouvre et trouve les appareils au lieu de répondre « indisponible ».

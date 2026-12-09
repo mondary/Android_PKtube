@@ -1,0 +1,1 @@
+YouTube links that open in a new window (descriptions, channels, Shorts) now respond: the WebView accepts multiple windows and catches their address. Links outside YouTube open in PK Vidéocaster, or through the system chooser for app links, instead of doing nothing. The video context menu follows the app language and the Star entry is removed.

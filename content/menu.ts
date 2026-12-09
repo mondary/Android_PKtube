@@ -1,5 +1,5 @@
 import { retry } from 'es-toolkit'
-import { iconAddQueue, iconDownload, iconStar } from './icons'
+import { iconAddQueue, iconDownload } from './icons'
 import { emit, nouPolicy } from './utils'
 
 // Items on a playlist page link into the playlist, e.g.
@@ -84,6 +84,17 @@ const getNativeListItem = (menu: HTMLElement) =>
     (el) => el.tagName.toLowerCase() === 'yt-list-item-view-model' && !el.className.includes('_nou_'),
   )
 
+// Our menu entries speak the app's language, like the rest of the interface.
+const MENU_LABELS = {
+  fr: { queue: 'Ajouter à la file', download: 'Télécharger' },
+  en: { queue: 'Add to queue', download: 'Download' },
+}
+const labels = () => {
+  const settings = (window as any).NouTube?.getSettings?.()
+  const language = String(settings?.language || document.documentElement.lang || 'en').toLowerCase()
+  return MENU_LABELS[language.startsWith('fr') ? 'fr' : 'en']
+}
+
 const createMenuItem = (
   menu: HTMLElement,
   item: { icon: string; label: string },
@@ -164,7 +175,7 @@ export function handleMenu() {
         menu.querySelectorAll(`.${queueCls}`).forEach((el) => el.remove())
         menuItem = createMenuItem(
           menu,
-          { icon: iconAddQueue, label: 'Add to queue' },
+          { icon: iconAddQueue, label: labels().queue },
           queueCls,
           listItemTemplate,
         )
@@ -177,21 +188,12 @@ export function handleMenu() {
         menu.prepend(menuItem)
       }
 
-      const itemCls = '_nou_menu_'
-      menu.querySelectorAll(`.${itemCls}`).forEach((el) => el.remove())
-      const item = { icon: iconStar, label: 'Star' }
-      menuItem = createMenuItem(menu, item, itemCls, listItemTemplate)
-      menuItem.onclick = () => {
-        if (url) {
-          emit('star', { title, url })
-        }
-      }
-      menu.prepend(menuItem)
+      // The Star entry is gone: the feature it opened no longer exists.
 
       if (window.NouTubeDownloads !== false) {
         const downloadCls = '_nou_download_'
         menu.querySelectorAll(`.${downloadCls}`).forEach((el) => el.remove())
-        const downloadItemData = { icon: iconDownload, label: 'Download' }
+        const downloadItemData = { icon: iconDownload, label: labels().download }
         const downloadMenuItem = createMenuItem(menu, downloadItemData, downloadCls, listItemTemplate)
         downloadMenuItem.onclick = () => {
           if (url) emit('download', { url })
@@ -213,23 +215,6 @@ export function handleMenu() {
             `)
             icon.removeAttribute('hidden')
           }
-        }
-      }
-
-      if (menu.tagName.toLowerCase() == 'tp-yt-paper-listbox') {
-        const label = menuItem.querySelector('yt-formatted-string')
-        if (label?.hasAttribute('is-empty')) {
-          label.textContent = item.label + ' 🦦'
-          label.removeAttribute('is-empty')
-        }
-        const icon = menuItem.querySelector('yt-icon')
-        if (icon?.hasAttribute('hidden')) {
-          icon.innerHTML = nouPolicy.createHTML(/* HTML */ `
-            <span class="yt-icon-shape style-scope yt-icon ytSpecIconShapeHost">
-              <div style="width: 100%; height: 100%; display: block; fill: currentcolor;">${item.icon}</div>
-            </span>
-          `)
-          icon.removeAttribute('hidden')
         }
       }
     }

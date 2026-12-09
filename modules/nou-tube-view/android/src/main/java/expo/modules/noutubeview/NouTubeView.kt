@@ -211,6 +211,10 @@ class NouWebView @JvmOverloads constructor(context: Context, attrs: AttributeSet
       javaScriptEnabled = true
       domStorageEnabled = true
       mediaPlaybackRequiresUserGesture = false
+      // YouTube opens many links in a new window (target="_blank"); without
+      // this they would do nothing at all.
+      setSupportMultipleWindows(true)
+      javaScriptCanOpenWindowsAutomatically = true
       supportZoom()
       builtInZoomControls = true
       displayZoomControls = false
@@ -805,23 +809,44 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
             ) {
               return false
             } else {
-              try {
-                view.getContext().startActivity(
-                  Intent(Intent.ACTION_VIEW, uri)
-                )
-              } catch (e: ActivityNotFoundException) {
-                Toast.makeText(
-                  view.getContext(),
-                  "No app found to open this link",
-                  Toast.LENGTH_SHORT
-                ).show()
-              }
+              // The app decides: PK Vidéocaster opens it, or the system chooser.
+              emit("open-url", mapOf<String, Any>("url" to url))
               return true
             }
           }
         }
 
       webChromeClient = object : WebChromeClient() {
+        // A link with target="_blank" lands here first: the throwaway view
+        // only exists to catch its address, then the main view takes over.
+        override fun onCreateWindow(
+          view: WebView,
+          isDialog: Boolean,
+          isUserGesture: Boolean,
+          resultMsg: android.os.Message,
+        ): Boolean {
+          val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+          val child = WebView(view.context)
+          child.settings.javaScriptEnabled = true
+          child.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(childView: WebView, url: String): Boolean {
+              childView.stopLoading()
+              childView.destroy()
+              if (url.isBlank()) return true
+              val uri = Uri.parse(url)
+              val staysHere = uri.host in VIEW_HOSTS ||
+                (uri.host?.startsWith("accounts.google.") == true) ||
+                (uri.host?.startsWith("gds.google.") == true) ||
+                (uri.host?.endsWith(".youtube.com") == true)
+              if (staysHere) view.loadUrl(url) else emit("open-url", mapOf<String, Any>("url" to url))
+              return true
+            }
+          }
+          transport.webView = child
+          resultMsg.sendToTarget()
+          return true
+        }
+
         override fun getDefaultVideoPoster(): Bitmap {
           return Bitmap.createBitmap(intArrayOf(Color.BLACK), 1, 1, Bitmap.Config.ARGB_8888)
         }
