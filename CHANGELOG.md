@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.99] - 2026-12-09
+
+### Fixed
+
+- Correction du plantage au lancement apparu en 2026.12.98 : le renommage du module natif avait changé le nom de la vue YouTube attendue par l'interface. Le nom interne d'origine est rétabli ; les textes français et anglais restent sans mention « NouTube ». Vérifié sur émulateur Android avant publication.
+
 ## [2026.12.98] - 2026-12-09
 
 ### Changed

@@ -74,4 +74,4 @@ declare class NouTubeViewModule extends NativeModule {
   takeFeedNotificationLaunch?(): boolean
 }
 
-export default requireNativeModule<NouTubeViewModule>('PKTubeView')
+export default requireNativeModule<NouTubeViewModule>('NouTubeView')
