@@ -2,8 +2,7 @@ import {
   gestureKindAt,
   gestureSeekSeconds,
   gestureSideAt,
-  sanitizeGestureBrightnessSide,
-  sanitizeGestureZoneWidth,
+  sanitizeGestureZones,
   type GestureSide,
 } from '../lib/gesture-zones'
 import { createLongPressSpeedController } from '../lib/long-press-speed'
@@ -29,8 +28,7 @@ const holdSpeed = createLongPressSpeedController((rate) => {
 
 const settings = () => (window.NouTube?.getSettings?.() as any) || {}
 const enabled = () => settings().gesturesV9 === true
-const brightnessSide = () => sanitizeGestureBrightnessSide(settings().gestureBrightnessSide)
-const zoneWidth = () => sanitizeGestureZoneWidth(settings().gestureZoneWidth)
+const zones = () => sanitizeGestureZones(settings())
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 const fs = () => document.fullscreenElement || (document as any).webkitFullscreenElement
 const player = () => document.getElementById('movie_player')
@@ -153,9 +151,11 @@ function zone(x: number, y: number, target: EventTarget | null) {
   const w = innerWidth
   const h = innerHeight
   if (x < 32 || x > w - 32 || y < h * 0.13 || y > h * 0.87) return null
-  const side = gestureSideAt(x, w, zoneWidth())
+  const { leftEnd, rightStart, leftAction, rightAction } = zones()
+  const side = gestureSideAt(x, w, leftEnd, rightStart)
   if (!side) return null
-  const kind = gestureKindAt(side, brightnessSide())
+  const kind = gestureKindAt(side, leftAction, rightAction)
+  if (!kind) return null
   if (kind === 'brightness' && typeof a.setBrightness !== 'function') return null
   if (kind === 'volume' && typeof a.setVolumeIndex !== 'function') return null
   return { kind, side }

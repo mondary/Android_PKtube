@@ -168,8 +168,10 @@ const getContentSettingsSnapshot = () => {
     watchLaterTab,
     watchLaterSwipe,
     gesturesV9,
-    gestureBrightnessSide,
-    gestureZoneWidth,
+    gestureLeftEnd,
+    gestureRightStart,
+    gestureLeftAction,
+    gestureRightAction,
     fullscreenToolbarV9,
     cadrageV2,
   } = settings$.get()
@@ -189,8 +191,10 @@ const getContentSettingsSnapshot = () => {
     watchLaterTab,
     watchLaterSwipe,
     gesturesV9,
-    gestureBrightnessSide,
-    gestureZoneWidth,
+    gestureLeftEnd,
+    gestureRightStart,
+    gestureLeftAction,
+    gestureRightAction,
     fullscreenToolbarV9,
     cadrageV2,
     captionStyle: useSystemCaptionStyle ? getSystemCaptionStyle() : null,
@@ -423,8 +427,10 @@ const DesktopTabView: React.FC<{
   useObserveEffect(settings$.showOriginalVideoTitle, () => syncSettingsToWebview())
   useObserveEffect(settings$.doubleTapToToggleHeader, () => syncSettingsToWebview())
   useObserveEffect(settings$.gesturesV9, () => syncSettingsToWebview())
-  useObserveEffect(settings$.gestureBrightnessSide, () => syncSettingsToWebview())
-  useObserveEffect(settings$.gestureZoneWidth, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureLeftEnd, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureRightStart, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureLeftAction, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureRightAction, () => syncSettingsToWebview())
   useObserveEffect(userStyles$, () => syncUserStylesToWebview())
   useObserveEffect(blocklist$, () => syncBlocklistToWebview())
   useEffect(() => {
@@ -1165,8 +1171,10 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   useObserveEffect(settings$.showOriginalVideoTitle, () => syncSettingsToWebview())
   useObserveEffect(settings$.doubleTapToToggleHeader, () => syncSettingsToWebview())
   useObserveEffect(settings$.gesturesV9, () => syncSettingsToWebview())
-  useObserveEffect(settings$.gestureBrightnessSide, () => syncSettingsToWebview())
-  useObserveEffect(settings$.gestureZoneWidth, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureLeftEnd, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureRightStart, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureLeftAction, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureRightAction, () => syncSettingsToWebview())
   useObserveEffect(settings$.translateComments, () => syncSettingsToWebview())
   useObserveEffect(settings$.translationTargetLanguage, () => syncSettingsToWebview())
   useObserveEffect(settings$.useSystemCaptionStyle, () => syncSettingsToWebview())

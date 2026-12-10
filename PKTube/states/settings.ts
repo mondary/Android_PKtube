@@ -4,7 +4,7 @@ import { ObservablePersistMMKV } from '@legendapp/state/persist-plugins/mmkv'
 import { isAndroid, isWeb } from '@/lib/utils'
 import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
-import { sanitizeGestureBrightnessSide, sanitizeGestureZoneWidth, type GestureSide } from '@/lib/gesture-zones'
+import { sanitizeGestureZones, type GestureAction } from '@/lib/gesture-zones'
 import { normalizePlaybackRate } from '@/lib/playback-rate'
 import { sanitizeWebServices, type OptionalWebService } from '@/lib/web-services'
 import {
@@ -54,10 +54,13 @@ export interface SettingsSnapshot {
   watchLaterTab: boolean
   watchLaterSwipe: boolean
   gesturesV9: boolean
-  // Which side of the fullscreen player drags brightness; volume takes the
-  // other. Zone width is the share of the screen each side zone covers.
-  gestureBrightnessSide: GestureSide
-  gestureZoneWidth: number
+  // The fullscreen player splits in three vertical zones: the sides gesture,
+  // the middle stays free for the player's own taps. leftEnd/rightStart are
+  // the zone bounds in percent of the screen width.
+  gestureLeftEnd: number
+  gestureRightStart: number
+  gestureLeftAction: GestureAction
+  gestureRightAction: GestureAction
   fullscreenToolbarV9: boolean
   cadrageV2: boolean
   // One-time migration flag: 2026.12.7 turns every PK option on once, then the
@@ -224,8 +227,11 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   if (typeof data.playbackRate === 'number') {
     data.playbackRate = normalizePlaybackRate(data.playbackRate)
   }
-  data.gestureBrightnessSide = sanitizeGestureBrightnessSide(data.gestureBrightnessSide)
-  data.gestureZoneWidth = sanitizeGestureZoneWidth(data.gestureZoneWidth)
+  const zones = sanitizeGestureZones(data as Record<string, unknown>)
+  data.gestureLeftEnd = zones.leftEnd
+  data.gestureRightStart = zones.rightStart
+  data.gestureLeftAction = zones.leftAction
+  data.gestureRightAction = zones.rightAction
   if (typeof data.disableAutoplay !== 'boolean') {
     data.disableAutoplay = false
   }
@@ -417,7 +423,9 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   return data
 }
 
-export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings$.get()): SettingsSnapshot => ({
+export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings$.get()): SettingsSnapshot => {
+  const gestureZones = sanitizeGestureZones(value as Record<string, unknown>)
+  return {
   language: normalizeI18nLanguage(value?.language),
   home: value?.home === 'yt-music' ? 'yt-music' : 'yt',
 
@@ -439,8 +447,10 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   watchLaterTab: typeof value?.watchLaterTab === 'boolean' ? value.watchLaterTab : true,
   watchLaterSwipe: value?.pkOptionsV2 ? (typeof value.watchLaterSwipe === 'boolean' ? value.watchLaterSwipe : true) : true,
   gesturesV9: value?.pkOptionsV2 ? (typeof value.gesturesV9 === 'boolean' ? value.gesturesV9 : true) : true,
-  gestureBrightnessSide: sanitizeGestureBrightnessSide(value?.gestureBrightnessSide),
-  gestureZoneWidth: sanitizeGestureZoneWidth(value?.gestureZoneWidth),
+  gestureLeftEnd: gestureZones.leftEnd,
+  gestureRightStart: gestureZones.rightStart,
+  gestureLeftAction: gestureZones.leftAction,
+  gestureRightAction: gestureZones.rightAction,
   fullscreenToolbarV9: value?.pkOptionsV2
     ? typeof value.fullscreenToolbarV9 === 'boolean'
       ? value.fullscreenToolbarV9
@@ -543,7 +553,8 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   proxyType: value?.proxyType === 'socks' ? 'socks' : 'http',
   proxyHost: typeof value?.proxyHost === 'string' ? value.proxyHost : '',
   proxyPort: typeof value?.proxyPort === 'string' ? value.proxyPort : '',
-})
+  }
+}
 
 export const settings$ = observable<Store>({
   language: null,
@@ -568,8 +579,10 @@ export const settings$ = observable<Store>({
   watchLaterTab: true,
   watchLaterSwipe: true,
   gesturesV9: true,
-  gestureBrightnessSide: 'left',
-  gestureZoneWidth: 40,
+  gestureLeftEnd: 40,
+  gestureRightStart: 60,
+  gestureLeftAction: 'brightness',
+  gestureRightAction: 'volume',
   fullscreenToolbarV9: true,
   cadrageV2: true,
   pkOptionsV2: true,

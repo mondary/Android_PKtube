@@ -119,15 +119,20 @@
     "showScriptsButtonHint": "Ajoute un bouton par script utilisateur épinglé dans la barre d'outils.",
     "gesturesV9": {
       "label": "Gestes plein écran",
-      "hint": "Glissez sur les côtés pour la luminosité et le volume. Appuyez deux fois pour avancer ou reculer de 10 s."
+      "hint": "Glissez sur les côtés pour la luminosité et le volume. Zones réglables ci-dessous ; le double appui avance ou recule de 10 s."
     },
     "gestureZones": {
-      "side": "Côté de la luminosité",
-      "sideHint": "Le volume prend l'autre côté. Le double appui recule à gauche et avance à droite.",
-      "width": "Largeur des zones",
-      "widthHint": "Part de l'écran prise par chaque zone active ; le centre reste sans geste.",
-      "left": "Gauche",
-      "right": "Droite"
+      "title": "Zones de gestes",
+      "editorHint": "Fais glisser les bords pour la largeur, touche une zone pour changer son geste. Le centre reste sans geste.",
+      "middle": "Sans geste",
+      "reset": "Réinitialiser",
+      "left": "Zone gauche",
+      "right": "Zone droite",
+      "actions": {
+        "brightness": "Luminosité",
+        "volume": "Volume",
+        "none": "Aucun"
+      }
     },
     "fullscreenToolbarV9": {
       "label": "Afficher la barre vitesse et qualité en plein écran",

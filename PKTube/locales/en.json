@@ -330,15 +330,20 @@
     "showScriptsButtonHint": "Shows one button per pinned user script. Leave off if you don't use user scripts.",
     "gesturesV9": {
       "label": "Fullscreen gestures",
-      "hint": "Swipe on either side for brightness and volume. Double-tap for ±10 s."
+      "hint": "Swipe on either side for brightness and volume. Zones configurable below; double-tap skips ±10 s."
     },
     "gestureZones": {
-      "side": "Brightness side",
-      "sideHint": "Volume takes the other side. Double-tap still rewinds on the left and forwards on the right.",
-      "width": "Zone width",
-      "widthHint": "Share of the screen each active zone covers; the middle stays gesture-free.",
-      "left": "Left",
-      "right": "Right"
+      "title": "Gesture zones",
+      "editorHint": "Drag the edges for width, tap a zone to change its action. The middle stays gesture-free.",
+      "middle": "No gesture",
+      "reset": "Reset",
+      "left": "Left zone",
+      "right": "Right zone",
+      "actions": {
+        "brightness": "Brightness",
+        "volume": "Volume",
+        "none": "None"
+      }
     },
     "fullscreenToolbarV9": {
       "label": "Fullscreen speed/quality bar",

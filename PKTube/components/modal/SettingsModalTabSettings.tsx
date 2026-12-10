@@ -4,7 +4,6 @@ import { debounce } from 'es-toolkit'
 import { useLocales } from 'expo-localization'
 import { clsx, isAndroid, isIos, isWeb, nIf } from '@/lib/utils'
 import { isDynamicColorAvailable } from '@/lib/dynamic-palette'
-import { gestureZoneWidths } from '@/lib/gesture-zones'
 import { useValue } from '@legendapp/state/react'
 import { settings$, ZOOM_PRESETS } from '@/states/settings'
 import { optionalWebServices } from '@/lib/web-services'
@@ -42,6 +41,7 @@ import {
 import { userStyles$ } from '@/states/user-styles'
 import { useTwColor } from '@/lib/theme'
 import { PkBadge } from './PkBadge'
+import { GestureZonesEditor } from './GestureZonesEditor'
 import { setFeedNotificationsEnabled } from '@/lib/feed-notifications'
 import { feederLoop } from '@/lib/feeder'
 import { ToolbarButtonOrderList } from './ToolbarButtonOrderList'
@@ -213,39 +213,6 @@ const SettingsToggleRow: React.FC<{
         />
       </View>
     </Pressable>
-  )
-}
-
-const SettingsSegmentedRow: React.FC<{
-  label: string
-  description?: string
-  icon: MaterialIconsIconName
-  options: string[]
-  selectedIndex: number
-  onChange: (index: number) => void
-  isLast?: boolean
-}> = ({ label, description, icon, options, selectedIndex, onChange, isLast = false }) => {
-  const tw = useTwColor()
-  const colorScheme = useColorScheme()
-  const isDark = colorScheme !== 'light'
-  return (
-    <View className={clsx('px-4 py-4', !isLast && 'border-b-2 border-zinc-100 dark:border-zinc-950')}>
-      <View className="flex-row items-start gap-3">
-        <View className={iconWrapCls}>
-          <MaterialIcons name={icon} color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
-        </View>
-        <View className="flex-1">
-          <NouText className="font-medium">{label}</NouText>
-          {nIf(
-            !!description,
-            <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">{description}</NouText>,
-          )}
-        </View>
-      </View>
-      <View className="mt-3 items-end">
-        <Segmented options={options} selectedIndex={selectedIndex} size={1} onChange={onChange} />
-      </View>
-    </View>
   )
 }
 
@@ -639,24 +606,9 @@ export const SettingsPkContent = () => {
           />
           {nIf(
             settings.gesturesV9,
-            <>
-              <SettingsSegmentedRow
-                label={t('settings.gestureZones.side')}
-                description={t('settings.gestureZones.sideHint')}
-                icon="brightness-6"
-                options={[t('settings.gestureZones.left'), t('settings.gestureZones.right')]}
-                selectedIndex={settings.gestureBrightnessSide === 'right' ? 1 : 0}
-                onChange={(index) => settings$.gestureBrightnessSide.set(index === 1 ? 'right' : 'left')}
-              />
-              <SettingsSegmentedRow
-                label={t('settings.gestureZones.width')}
-                description={t('settings.gestureZones.widthHint')}
-                icon="aspect-ratio"
-                options={gestureZoneWidths.map((width) => `${width} %`)}
-                selectedIndex={Math.max(0, gestureZoneWidths.indexOf(settings.gestureZoneWidth))}
-                onChange={(index) => settings$.gestureZoneWidth.set(gestureZoneWidths[index])}
-              />
-            </>,
+            <View className="border-b-2 border-zinc-100 dark:border-zinc-950 px-4 py-4">
+              <GestureZonesEditor />
+            </View>,
           )}
           <SettingsToggleRow
             label={t('settings.fullscreenToolbarV9.label')}

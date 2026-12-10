@@ -1,0 +1,2 @@
+- Reworked gesture zone settings: a player preview shows the zones in color, drag the edges for width and tap a zone to pick its action (brightness, volume or none), down to 10 % per side
+- The stream player now keeps up to 5 minutes ahead (2 minutes minimum, was 50 s): videos watched at 1.5× freeze far less often

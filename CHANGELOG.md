@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.105] - 2026-12-10
+
+### Changed
+
+- Réglage des zones de gestes repensé : un aperçu du lecteur affiche les zones en couleurs. On fait glisser les bords pour la largeur et on touche une zone pour choisir son geste (luminosité, volume ou aucun). Chaque côté peut descendre à 10 % de l’écran, le centre reste sans geste. Les anciens réglages (côté, largeur) sont conservés.
+
+### Added
+
+- Le lecteur de flux garde désormais jusqu’à 5 minutes d’avance (2 minutes minimum, au lieu de 50 s) : les vidéos regardées en 1,5× gèlent beaucoup moins souvent.
+
 ## [2026.12.104] - 2026-12-10
 
 ### Added

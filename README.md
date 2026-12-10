@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.104** · Android · arm64
+Version **2026.12.105** · Android · arm64
 
 PKTube est une application Android pour YouTube et YouTube Music, issue de [NouTube](https://github.com/nonbili/NouTube).
 
@@ -24,7 +24,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - **Un seul mini-lecteur pour toute l’application** : une vidéo YouTube continue dans un coin quand vous ouvrez un autre service, et une vidéo du navigateur y continue quand vous revenez sur YouTube. Un appui sur le mini-lecteur le rallonge, sa croix le ferme. Les onglets de PK Vidéocaster sont conservés d’une session à l’autre.
 - En plein écran, les commandes PK s’affichent automatiquement par-dessus le lecteur du site et se replient pour laisser accès à ses commandes. Elles donnent accès à la lecture/pause, à la vitesse (jusqu’à 2×), au cadrage, à la luminosité, au volume et aux flux détectés.
 - Maintenez le doigt sur une vidéo en lecture pour passer temporairement à 2× ; relâchez pour retrouver la vitesse précédente. Fonctionne dans YouTube, Vidéocaster et le lecteur de flux.
-- Ouvrez un flux direct compatible dans le lecteur Android pour changer de source sans quitter le lecteur, ou touchez l’icône **Chromecast** de la feuille des flux pour l’envoyer sur un appareil Cast. Choisissez la vitesse, le **zoom** (0–100 %) et la qualité avec les boutons du lecteur. Un double appui à gauche ou à droite recule ou avance de 10 s. **Éco** utilise le débit le plus bas proposé par la source. La barre de progression montre les portions déjà chargées. Glissez sur les côtés pour la luminosité et le volume : le côté de la luminosité et la largeur des zones se règlent dans **Paramètres → Options PK**.
+- Ouvrez un flux direct compatible dans le lecteur Android pour changer de source sans quitter le lecteur, ou touchez l’icône **Chromecast** de la feuille des flux pour l’envoyer sur un appareil Cast. Choisissez la vitesse, le **zoom** (0–100 %) et la qualité avec les boutons du lecteur. Un double appui à gauche ou à droite recule ou avance de 10 s. **Éco** utilise le débit le plus bas proposé par la source. Le lecteur précharge jusqu’à 5 minutes d’avance pour enchaîner les vitesses élevées. La barre de progression montre les portions déjà chargées. Glissez sur les côtés pour la luminosité et le volume : les zones (côté, largeur, ou aucune) se règlent dans **Paramètres → Options PK** avec un aperçu du lecteur.
 - **SponsorBlock** est installé au premier usage du navigateur pour passer les séquences sponsorisées ; uBlock Origin bloque les publicités. Le gestionnaire d’extensions s’ouvre aussi depuis les réglages, section Outils.
 - Les champs de connexion compatibles utilisent le service d’autoremplissage Android. Si le fournisseur refuse le navigateur intégré, **Extensions → Ouvrir dans le navigateur système** permet de continuer dans une session séparée.
 - Android Auto : recherche YouTube et lecture audio. Connectez votre compte YouTube dans PKTube pour accéder à **À regarder plus tard**, à vos playlists et à votre historique YouTube. Les playlists s’enchaînent même si l’autoplay général est désactivé ; les commandes **Précédent**, **Suivant**, **J’aime** et vitesse cyclique sont disponibles sur l’écran de la voiture, sans bouton de vitesse en double. Le son se met en pause pendant une annonce ou un appel, et reprend ensuite. Une vidéo lancée depuis la voiture joue sur la page YouTube du téléphone quand l’application est encore ouverte, pour que le son sorte par le même chemin.

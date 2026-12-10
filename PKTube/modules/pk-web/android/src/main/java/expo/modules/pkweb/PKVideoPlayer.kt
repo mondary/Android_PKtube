@@ -42,6 +42,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -82,8 +83,22 @@ internal object PKVideoPlayer {
     val french = Locale.getDefault().language == "fr"
     val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
     val trackSelector = DefaultTrackSelector(activity)
+    // Watching at 1.5× empties the forward buffer half again as fast: keep
+    // minutes of stream ready instead of the 50 s default, so a speed bump or
+    // a slow server does not stall the picture.
+    val loadControl = DefaultLoadControl.Builder()
+      .setBufferDurationsMs(
+        /* minBufferMs = */ 120_000,
+        /* maxBufferMs = */ 300_000,
+        /* bufferForPlaybackMs = */ 2_500,
+        /* bufferForPlaybackAfterRebufferMs = */ 5_000,
+      )
+      .setBackBufferMs(120_000)
+      .setPrioritizeTimeOverSizeThresholds(true)
+      .build()
     val player = ExoPlayer.Builder(activity)
       .setTrackSelector(trackSelector)
+      .setLoadControl(loadControl)
       // Taking the audio focus is what a car expects: a navigation prompt or a
       // call lowers or pauses the stream, and losing the headset or the car's
       // Bluetooth stops it instead of playing on with no sound.
