@@ -7,6 +7,7 @@ import type { DownloadPreset } from '@/lib/download-format'
 import { sanitizeGestureZones, type GestureAction } from '@/lib/gesture-zones'
 import { normalizePlaybackRate } from '@/lib/playback-rate'
 import { sanitizeStreamBufferMinutes, sanitizeStreamCacheMb, sanitizeStreamPrefetchMinutes } from '@/lib/stream-cache'
+import { sanitizeUpdateChannel, type UpdateChannel } from '@/lib/update-channel'
 import { sanitizeWebServices, type OptionalWebService } from '@/lib/web-services'
 import {
   defaultToolbarButtonOrder,
@@ -61,6 +62,8 @@ export interface SettingsSnapshot {
   streamCacheMb: number
   /** Watched minutes before a progressive stream downloads fully in the background; 0 = off. */
   streamPrefetchMinutes: number
+  /** Stable only sees validated releases; Dev also sees pre-releases. */
+  updateChannel: UpdateChannel
   // The fullscreen player splits in three vertical zones: the sides gesture,
   // the middle stays free for the player's own taps. leftEnd/rightStart are
   // the zone bounds in percent of the screen width.
@@ -242,6 +245,7 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   data.streamBufferMinutes = sanitizeStreamBufferMinutes(data.streamBufferMinutes)
   data.streamCacheMb = sanitizeStreamCacheMb(data.streamCacheMb)
   data.streamPrefetchMinutes = sanitizeStreamPrefetchMinutes(data.streamPrefetchMinutes)
+  data.updateChannel = sanitizeUpdateChannel(data.updateChannel)
   if (typeof data.disableAutoplay !== 'boolean') {
     data.disableAutoplay = false
   }
@@ -460,6 +464,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   streamBufferMinutes: sanitizeStreamBufferMinutes(value?.streamBufferMinutes),
   streamCacheMb: sanitizeStreamCacheMb(value?.streamCacheMb),
   streamPrefetchMinutes: sanitizeStreamPrefetchMinutes(value?.streamPrefetchMinutes),
+  updateChannel: sanitizeUpdateChannel(value?.updateChannel),
   gestureLeftEnd: gestureZones.leftEnd,
   gestureRightStart: gestureZones.rightStart,
   gestureLeftAction: gestureZones.leftAction,
@@ -599,6 +604,7 @@ export const settings$ = observable<Store>({
   streamBufferMinutes: 5,
   streamCacheMb: 0,
   streamPrefetchMinutes: 10,
+  updateChannel: 'stable',
   fullscreenToolbarV9: true,
   cadrageV2: true,
   pkOptionsV2: true,

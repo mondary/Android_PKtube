@@ -96,7 +96,7 @@ export async function checkForUpdateNow(): Promise<void> {
   if (Date.now() - last < FOREGROUND_THROTTLE) return
   await AsyncStorage.setItem(LAST_CHECK_KEY, String(Date.now()))
   try {
-    const result = await mainClient.checkForUpdate()
+    const result = await (mainClient as any).checkForUpdate?.(settings$.updateChannel.get())
     if (result.status === 'available' && result.version) await announce(result.version)
   } catch (error) {
     console.warn('Update check failed:', error)

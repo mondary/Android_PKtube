@@ -337,9 +337,9 @@ class NouTubeViewModule : Module() {
 
     // Checks only: no download, no installer. The update dialog shows the
     // changelog and lets the user start the download explicitly.
-    AsyncFunction("checkForUpdate") Coroutine { ->
+    AsyncFunction("checkForUpdate") Coroutine { channel: String? ->
       val context = appContext.reactContext ?: throw Exception("Application context is unavailable")
-      val release = NouUpdater.latestRelease()
+      val release = NouUpdater.latestRelease(channel == "dev")
         ?: return@Coroutine mapOf("status" to "not-available")
       if (!NouUpdater.isNewer(release.version, NouUpdater.currentVersion(context))) {
         return@Coroutine mapOf("status" to "not-available", "version" to release.version)
@@ -353,9 +353,9 @@ class NouTubeViewModule : Module() {
       )
     }
 
-    AsyncFunction("downloadUpdate") Coroutine { ->
+    AsyncFunction("downloadUpdate") Coroutine { channel: String? ->
       val context = appContext.reactContext ?: throw Exception("Application context is unavailable")
-      val release = NouUpdater.latestRelease()
+      val release = NouUpdater.latestRelease(channel == "dev")
         ?: return@Coroutine mapOf("status" to "not-available")
       if (!NouUpdater.isNewer(release.version, NouUpdater.currentVersion(context))) {
         return@Coroutine mapOf("status" to "not-available", "version" to release.version)

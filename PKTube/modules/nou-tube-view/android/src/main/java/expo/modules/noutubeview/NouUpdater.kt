@@ -52,7 +52,7 @@ object NouUpdater {
     return false
   }
 
-  fun latestRelease(): Release? {
+  fun latestRelease(includePrereleases: Boolean = false): Release? {
     val conn = URL(API).openConnection() as HttpURLConnection
     conn.setRequestProperty("User-Agent", USER_AGENT)
     conn.setRequestProperty("Accept", "application/vnd.github+json")
@@ -71,7 +71,9 @@ object NouUpdater {
       var best: Release? = null
       for (i in 0 until releases.length()) {
         val json = releases.optJSONObject(i) ?: continue
-        if (json.optBoolean("draft") || json.optBoolean("prerelease")) continue
+        if (json.optBoolean("draft")) continue
+        // Stable skips pre-releases: a dev build reaches it only once promoted.
+        if (!includePrereleases && json.optBoolean("prerelease")) continue
         val version = json.optString("tag_name").removePrefix("v")
         val assets = json.optJSONArray("assets") ?: continue
         for (j in 0 until assets.length()) {

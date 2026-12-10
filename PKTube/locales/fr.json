@@ -584,7 +584,13 @@
     "later": "Plus tard",
     "retry": "Réessayer",
     "downloadingVersion": "Téléchargement de la version {{version}}…",
-    "ready": "Mise à jour téléchargée. L'installer maintenant ?"
+    "ready": "Mise à jour téléchargée. L'installer maintenant ?",
+    "channel": {
+      "label": "Canal de mise à jour",
+      "hint": "Stable : versions validées. Dev : builds de test publiés avant validation.",
+      "stable": "Stable",
+      "dev": "Dev"
+    }
   },
   "bookmarks": {
     "removed": "Signet supprimé",

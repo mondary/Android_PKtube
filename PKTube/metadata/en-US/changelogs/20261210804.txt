@@ -1,0 +1,2 @@
+- Two update channels in Settings → About: Stable (validated releases) and Dev (test builds published as pre-releases)
+- Includes the smooth gesture zone editor from 2026.12.107

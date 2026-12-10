@@ -145,7 +145,13 @@
     "later": "Later",
     "retry": "Retry",
     "downloadingVersion": "Downloading version {{version}}…",
-    "ready": "Update downloaded. Install it now?"
+    "ready": "Update downloaded. Install it now?",
+    "channel": {
+      "label": "Update channel",
+      "hint": "Stable: validated releases. Dev: test builds published before validation.",
+      "stable": "Stable",
+      "dev": "Dev"
+    }
   },
   "sleepTimer": {
     "label": "Sleep timer",

@@ -31,6 +31,7 @@ import { SettingsUserStylesContent } from './SettingsUserStylesContent'
 import { SettingsBlocklistContent } from './SettingsBlocklistContent'
 import { useTwColor } from '@/lib/theme'
 import { SettingsScrollContext, useSettingsScrollView } from './settings-scroll'
+import { Segmented } from '../picker/Segmented'
 import { PkBadge } from './PkBadge'
 
 const repo = 'https://github.com/mondary/Android_PKtube'
@@ -179,6 +180,7 @@ export const SettingsTree = forwardRef<
   const [importingList, setImportingList] = useState(false)
   const [importingTakeout, setImportingTakeout] = useState(false)
   const [updateSupported, setUpdateSupported] = useState(false)
+  const updateChannel = useValue(settings$.updateChannel)
 
   const currentPage = pageStack[pageStack.length - 1]
   const canGoBack = pageStack.length > 1
@@ -333,13 +335,32 @@ export const SettingsTree = forwardRef<
                 />
                 {nIf(
                   updateSupported,
-                  <SettingsActionRow
-                    label={t('update.check')}
-                    description={`v${version} · ${t('update.checkHint')}`}
-                    icon="system-update"
-                    onPress={() => ui$.updateModalOpen.set(true)}
-                    isLast
-                  />,
+                  <>
+                    <View className="flex-row items-center gap-3 border-b-2 border-zinc-100 px-4 py-4 dark:border-zinc-950">
+                      <View className={iconWrapCls}>
+                        <MaterialIcons name="science" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+                      </View>
+                      <View className="flex-1">
+                        <NouText className="font-medium">{t('update.channel.label')}</NouText>
+                        <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                          {t('update.channel.hint')}
+                        </NouText>
+                      </View>
+                      <Segmented
+                        options={[t('update.channel.stable'), t('update.channel.dev')]}
+                        selectedIndex={updateChannel === 'dev' ? 1 : 0}
+                        size={1}
+                        onChange={(index) => settings$.updateChannel.set(index === 1 ? 'dev' : 'stable')}
+                      />
+                    </View>
+                    <SettingsActionRow
+                      label={t('update.check')}
+                      description={`v${version} · ${t('update.checkHint')}`}
+                      icon="system-update"
+                      onPress={() => ui$.updateModalOpen.set(true)}
+                      isLast
+                    />
+                  </>,
                 )}
               </View>
             </SettingsSection>

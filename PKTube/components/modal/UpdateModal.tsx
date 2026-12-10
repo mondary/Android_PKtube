@@ -8,6 +8,7 @@ import NouTubeViewModule from '@/modules/nou-tube-view'
 import { NouText } from '../NouText'
 import { NouButton } from '../button/NouButton'
 import { BaseCenterModal } from './BaseCenterModal'
+import { settings$ } from '@/states/settings'
 import { version } from '../../package.json'
 
 type Phase = 'checking' | 'available' | 'downloading' | 'downloaded' | 'up-to-date' | 'error'
@@ -32,7 +33,7 @@ export function UpdateModal() {
     setError('')
     setResult(null)
     try {
-      const res = await mainClient.checkForUpdate()
+      const res = await (mainClient as any).checkForUpdate?.(settings$.updateChannel.get())
       if (res.status === 'available') {
         setResult(res)
         setPhase('available')
@@ -53,7 +54,7 @@ export function UpdateModal() {
     setProgress(0)
     setError('')
     try {
-      const res = await (mainClient as any).downloadUpdate?.()
+      const res = await (mainClient as any).downloadUpdate?.(settings$.updateChannel.get())
       if (res?.status === 'downloaded') {
         setPhase('downloaded')
       } else if (res?.status === 'not-available') {

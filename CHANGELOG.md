@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.108] - 2026-12-10
+
+### Added
+
+- Deux canaux de mise à jour, réglables dans **Paramètres → À propos** : **Stable** (versions validées) et **Dev** (builds de test publiés en pré-version). Un build Dev ne passe sur le canal Stable qu’après validation.
+- Inclut la fluidité de l’éditeur de zones de gestes de la 2026.12.107.
+
 ## [2026.12.107] - 2026-12-10
 
 ### Fixed
