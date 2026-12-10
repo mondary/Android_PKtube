@@ -1,0 +1,3 @@
+- Back and Forward buttons in the web browser toolbar; Forward becomes active as soon as you leave a page
+- Back from a site no longer lands on about:blank: the empty entry of a new tab is removed on the first load
+- Single-page sites (SPA) now expose their real history, so Back returns to the previous site page instead of jumping to the start

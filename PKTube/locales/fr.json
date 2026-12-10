@@ -633,6 +633,7 @@
     "systemBrowser": "Ouvrir dans le navigateur système",
     "systemBrowserHint": "Pour la connexion et les mots de passe enregistrés. La session reste dans ce navigateur.",
     "back": "Retour",
+    "forward": "Suivant",
     "address": "Adresse du site",
     "stop": "Arrêter",
     "reload": "Actualiser",

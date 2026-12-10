@@ -1,5 +1,16 @@
 # Changelog PKTube
 
+## [2026.12.123] - 2026-12-10
+
+### Added
+
+- Boutons **Précédent / Suivant** dans la barre du navigateur web. « Suivant » s’active dès qu’une page a été quittée.
+
+### Fixed
+
+- Le retour depuis un site ne repasse plus par `about:blank` : l’entrée vide du nouvel onglet est supprimée du premier chargement.
+- L’historique des sites à navigation interne (SPA) est maintenant lu correctement, donc Retour revient à la page précédente du site au lieu de sauter à l’accueil.
+
 ## [2026.12.122] - 2026-12-10
 
 ### Fixed

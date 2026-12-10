@@ -1296,6 +1296,13 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             }}
             accessibilityLabel={t('web.back')}
           />
+          <MaterialButton
+            name="arrow-forward"
+            color={home ? '#f4f4f5' : undefined}
+            disabled={home || !state.canGoForward}
+            onPress={() => void refs.current[activeId]?.goForward()}
+            accessibilityLabel={t('web.forward')}
+          />
           <TextInput
             className={home ? 'h-10 flex-1 rounded-full bg-zinc-900 px-3 text-zinc-100' : 'h-10 flex-1 rounded-full bg-zinc-100 px-3 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100'}
             value={address}

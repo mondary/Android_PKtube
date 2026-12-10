@@ -640,6 +640,7 @@
     "systemBrowser": "Open in system browser",
     "systemBrowserHint": "For sign-in and saved passwords. This session stays in the browser.",
     "back": "Back",
+    "forward": "Forward",
     "address": "Site address",
     "stop": "Stop",
     "reload": "Reload",

@@ -346,6 +346,12 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       val item = historyList.getOrNull(historyList.currentIndex) ?: return
       post {
         url = item.uri
+        // Single-page apps push history without a navigation: the navigation
+        // delegate's canGoBack/canGoForward stay stale unless the history list
+        // is read here. This is what makes Back return to a listing instead of
+        // the blank start of the tab.
+        canGoBack = historyList.currentIndex > 0
+        canGoForward = historyList.currentIndex < historyList.size - 1
         publish()
       }
     }
@@ -832,6 +838,11 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
 
   fun loadUrl(value: String) {
     if (closed) return
+    // A fresh tab starts on about:blank. Leaving it in the history makes the
+    // first Back land on a blank screen instead of the previous site page.
+    if ((url.isBlank() || url == "about:blank") && value.startsWith("http")) {
+      session.purgeHistory()
+    }
     url = value
     loading = true
     publish()
