@@ -351,6 +351,21 @@
         "none": "None"
       }
     },
+    "floatingButtonColor": {
+      "label": "Floating button colour",
+      "hint": "Choose the colour of the services button. The change applies immediately.",
+      "colors": {
+        "default": "Default",
+        "red": "Red",
+        "orange": "Orange",
+        "amber": "Amber",
+        "green": "Green",
+        "teal": "Teal",
+        "blue": "Blue",
+        "purple": "Purple",
+        "pink": "Pink"
+      }
+    },
     "fullscreenToolbarV9": {
       "label": "Fullscreen speed/quality bar",
       "hint": "Adds a discreet bar at the top of the fullscreen player."

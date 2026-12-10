@@ -9,6 +9,7 @@ import { normalizePlaybackRate } from '@/lib/playback-rate'
 import { sanitizeStreamBufferMinutes, sanitizeStreamCacheMb, sanitizeStreamPrefetchMinutes } from '@/lib/stream-cache'
 import { sanitizeUpdateChannel, type UpdateChannel } from '@/lib/update-channel'
 import { sanitizeWebServices, type OptionalWebService } from '@/lib/web-services'
+import { normalizeWebFabColor } from '@/lib/web-fab-color'
 import {
   defaultToolbarButtonOrder,
   sanitizeToolbarButtonOrder,
@@ -90,6 +91,8 @@ export interface SettingsSnapshot {
   // Pages saved from the PK Vidéocaster address bar.
   webBookmarks: FavoriteSite[]
   webServices: OptionalWebService[]
+  /** Colour of the floating service button; null keeps the default indigo. */
+  webFabColor: string | null
   // 2026.12.11 reduces the header to History and Watch Later once, turns
   // Picture-in-Picture on, then the user's own toolbar toggles win again.
   pkToolbarV1: boolean
@@ -199,6 +202,7 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   }
   data.language = normalizeI18nLanguage(data.language)
   data.webServices = sanitizeWebServices(data.webServices)
+  data.webFabColor = normalizeWebFabColor(data.webFabColor)
   data.webBookmarks = Array.isArray(data.webBookmarks)
     ? data.webBookmarks.filter(
         (site) => site && typeof site.name === 'string' && typeof site.url === 'string',
@@ -546,6 +550,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
       )
     : [],
   webServices: sanitizeWebServices(value?.webServices),
+  webFabColor: normalizeWebFabColor(value?.webFabColor),
   toolbarButtonOrder: sanitizeToolbarButtonOrder(value?.toolbarButtonOrder),
   toolbarMenuButtons: sanitizeToolbarMenuButtons(value?.toolbarMenuButtons),
   showMediaNotificationPrevButton:
@@ -618,6 +623,7 @@ export const settings$ = observable<Store>({
   favoriteSites: defaultFavoriteSites,
   webBookmarks: [],
   webServices: sanitizeWebServices(undefined),
+  webFabColor: null,
   webFabPosition: { x: 1, y: 1 },
   webLibrary: [],
   webLibrarySource: '',

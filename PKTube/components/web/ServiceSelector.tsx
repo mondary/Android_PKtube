@@ -9,6 +9,7 @@ import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
 import { snapToEdge } from '@/lib/service-navigation'
+import { DEFAULT_WEB_FAB_COLOR } from '@/lib/web-fab-color'
 import { NouText } from '../NouText'
 
 const SIZE = 44
@@ -35,6 +36,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
   const saved = useValue(settings$.webFabPosition)
+  const fabColor = useValue(settings$.webFabColor) || DEFAULT_WEB_FAB_COLOR
   const enabledServices = useValue(settings$.webServices)
   const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
@@ -163,7 +165,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
           accessibilityRole="button"
           accessibilityLabel={expanded ? t('web.closeMenu') : t('web.services')}
           accessibilityState={{ expanded }}
-          style={{ ...button, left: 0, top: 0, backgroundColor: '#4338a0', elevation: 3 }}
+          style={{ ...button, left: 0, top: 0, backgroundColor: fabColor, elevation: 3 }}
         >
           <Icon name={expanded ? 'close' : 'television'} size={24} color="white" />
         </View>

@@ -134,6 +134,21 @@
         "none": "Aucun"
       }
     },
+    "floatingButtonColor": {
+      "label": "Couleur du bouton flottant",
+      "hint": "Choisis la couleur du bouton de services. Le changement s’applique immédiatement.",
+      "colors": {
+        "default": "Défaut",
+        "red": "Rouge",
+        "orange": "Orange",
+        "amber": "Ambre",
+        "green": "Vert",
+        "teal": "Turquoise",
+        "blue": "Bleu",
+        "purple": "Violet",
+        "pink": "Rose"
+      }
+    },
     "fullscreenToolbarV9": {
       "label": "Afficher la barre vitesse et qualité en plein écran",
       "hint": "Ajoute les commandes de vitesse et de qualité en haut du lecteur plein écran."

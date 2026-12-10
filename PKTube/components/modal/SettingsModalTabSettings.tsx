@@ -4,6 +4,7 @@ import { debounce } from 'es-toolkit'
 import { useLocales } from 'expo-localization'
 import { clsx, isAndroid, isIos, isWeb, nIf } from '@/lib/utils'
 import { isDynamicColorAvailable } from '@/lib/dynamic-palette'
+import { normalizeWebFabColor, WEB_FAB_COLOR_SWATCHES } from '@/lib/web-fab-color'
 import { useValue } from '@legendapp/state/react'
 import { settings$, ZOOM_PRESETS } from '@/states/settings'
 import { optionalWebServices } from '@/lib/web-services'
@@ -642,6 +643,38 @@ export const SettingsPkContent = () => {
           />
         </View>
       </SettingsSection>
+      {nIf(
+        isAndroid,
+        <View className="mt-2">
+          <SettingsSection label={t('settings.floatingButtonColor.label')}>
+            <View className={`${surfaceCls} px-4 py-4`}>
+              <NouText className="text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                {t('settings.floatingButtonColor.hint')}
+              </NouText>
+              <View className="mt-4 flex-row flex-wrap gap-3">
+                {WEB_FAB_COLOR_SWATCHES.map((swatch) => {
+                  const active =
+                    normalizeWebFabColor(settings.webFabColor) === normalizeWebFabColor(swatch.value)
+                  return (
+                    <Pressable
+                      key={swatch.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={t(`settings.floatingButtonColor.colors.${swatch.id}`)}
+                      accessibilityState={{ checked: active }}
+                      onPress={() => settings$.webFabColor.set(swatch.value)}
+                      className={`h-11 w-11 items-center justify-center rounded-full border-2 ${
+                        active ? 'border-zinc-900 dark:border-white' : 'border-transparent'
+                      }`}
+                    >
+                      <View className="h-7 w-7 rounded-full" style={{ backgroundColor: swatch.color }} />
+                    </Pressable>
+                  )
+                })}
+              </View>
+            </View>
+          </SettingsSection>
+        </View>,
+      )}
     </View>
   )
 }

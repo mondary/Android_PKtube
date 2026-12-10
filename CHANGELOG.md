@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.118] - 2026-12-10
+
+### Added
+
+- Paramètres → Options PK : nouveau choix de **couleur du bouton flottant** (défaut, rouge, orange, ambre, vert, turquoise, bleu, violet, rose). La couleur s’applique immédiatement et est conservée dans les sauvegardes.
+
 ## [2026.12.117] - 2026-12-10
 
 ### Fixed

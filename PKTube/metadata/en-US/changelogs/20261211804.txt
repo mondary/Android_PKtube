@@ -1,0 +1,1 @@
+- Settings → PK options: choose the floating services button colour (default, red, orange, amber, green, teal, blue, purple, pink); it applies immediately and is kept in backups
