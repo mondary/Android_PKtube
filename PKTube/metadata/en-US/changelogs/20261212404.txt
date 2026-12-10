@@ -1,0 +1,2 @@
+- One sound at a time: starting a YouTube video, a web page video or PK Vidéocaster pauses the other sources; web pages also pause the other tabs, and only one video per page can play
+- Android media notification for streaming site videos: the video appears in the system media carousel with its title and play/pause/stop controls, even when the site provides no media session

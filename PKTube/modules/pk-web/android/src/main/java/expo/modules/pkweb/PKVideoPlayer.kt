@@ -1,6 +1,8 @@
 package expo.modules.pkweb
 
 import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -13,6 +15,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import androidx.core.app.NotificationCompat
+import androidx.media.app.NotificationCompat.MediaStyle
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -63,6 +70,9 @@ import kotlin.math.roundToInt
 object PKVideoPlayer {
   private const val LOWEST_BITRATE = 0
   private const val SEEK_STEP_MS = 10_000L
+  private const val PLAYER_MEDIA_CHANNEL = "pk-player-media"
+  private const val PLAYER_MEDIA_TAG = "pk-player-media"
+  private const val PLAYER_MEDIA_ID = 424244
   private val RATES = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
 
   // The overlay lives in the activity's own window, which is what Android pins:
@@ -72,6 +82,7 @@ object PKVideoPlayer {
     val enter: () -> Unit,
     val mode: (Boolean) -> Unit,
     val close: () -> Unit,
+    val pause: () -> Unit,
   )
 
   @Volatile private var activeSession: ActiveSession? = null
@@ -81,6 +92,11 @@ object PKVideoPlayer {
   /** Closes the player from the activity's back key, before React Native sees it. */
   fun closeActive() {
     activeSession?.close()
+  }
+
+  /** Another engine started: this player gives up the sound. */
+  fun pauseActive() {
+    activeSession?.pause()
   }
 
   /** Returns true when this player handled the departure (it is the top layer). */
@@ -185,6 +201,68 @@ object PKVideoPlayer {
     }
     view.clipChildren = false
     (view.getChildAt(0) as? ViewGroup)?.clipChildren = false
+
+    // The same media carousel as the YouTube view: a session and a MediaStyle
+    // card, so the stream can be paused or resumed from the system player.
+    var currentIndex = initialIndex
+    val notificationManager = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+      notificationManager.getNotificationChannel(PLAYER_MEDIA_CHANNEL) == null
+    ) {
+      notificationManager.createNotificationChannel(
+        NotificationChannel(PLAYER_MEDIA_CHANNEL, "PK Vidéocaster", NotificationManager.IMPORTANCE_LOW),
+      )
+    }
+    var playerSession: MediaSessionCompat? = MediaSessionCompat(activity, "PKVideoPlayer").also { session ->
+      session.setCallback(object : MediaSessionCompat.Callback() {
+        override fun onPlay() {
+          player.play()
+        }
+
+        override fun onPause() {
+          player.pause()
+        }
+
+        override fun onStop() {
+          closePlayer()
+        }
+      })
+      session.isActive = true
+    }
+    fun updatePlayerNotification() {
+      val session = playerSession ?: return
+      val playing = player.isPlaying
+      val detail = sources.getOrNull(currentIndex)?.label?.ifBlank { null } ?: "PK Vidéocaster"
+      session.setMetadata(
+        MediaMetadataCompat.Builder()
+          .putString(MediaMetadataCompat.METADATA_KEY_TITLE, "PK Vidéocaster")
+          .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, detail)
+          .build(),
+      )
+      session.setPlaybackState(
+        PlaybackStateCompat.Builder()
+          .setActions(
+            PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_STOP,
+          )
+          .setState(
+            if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
+            PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN,
+            1f,
+          )
+          .build(),
+      )
+      val notification = NotificationCompat.Builder(activity, PLAYER_MEDIA_CHANNEL)
+        .setSmallIcon(android.R.drawable.ic_media_play)
+        .setContentTitle("PK Vidéocaster")
+        .setContentText(detail)
+        .setOngoing(playing)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        .setOnlyAlertOnce(true)
+        .setStyle(MediaStyle().setMediaSession(session.sessionToken))
+        .build()
+      notificationManager.notify(PLAYER_MEDIA_TAG, PLAYER_MEDIA_ID, notification)
+    }
+
     val root = FrameLayout(activity).apply {
       setBackgroundColor(Color.BLACK)
       addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -276,7 +354,6 @@ object PKVideoPlayer {
     }
 
     val handler = Handler(Looper.getMainLooper())
-    var currentIndex = initialIndex
     var currentStarted = false
     var previousStream: StreamPosition? = null
     var wantedHeight: Int? = null
@@ -781,6 +858,10 @@ object PKVideoPlayer {
         ) markStarted()
       }
 
+      override fun onIsPlayingChanged(isPlaying: Boolean) {
+        updatePlayerNotification()
+      }
+
       override fun onRenderedFirstFrame() {
         markStarted()
       }
@@ -890,6 +971,9 @@ object PKVideoPlayer {
         hud.removeCallbacks(hideHud)
         view.player = null
         player.release()
+        notificationManager.cancel(PLAYER_MEDIA_TAG, PLAYER_MEDIA_ID)
+        playerSession?.release()
+        playerSession = null
         // false means the stream never started: the caller can offer the site player.
         onClosed(!failed, zoom)
       }
@@ -900,7 +984,7 @@ object PKVideoPlayer {
       }
     }
     (activity as? androidx.activity.ComponentActivity)?.onBackPressedDispatcher?.addCallback(backCallback!!)
-    activeSession = ActiveSession(activity, enterPip, ::setPipMode, closePlayer)
+    activeSession = ActiveSession(activity, enterPip, ::setPipMode, closePlayer) { player.pause() }
     content.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     // The activity window only takes an inset request once it has the focus.
     hideSystemBars()

@@ -214,6 +214,29 @@ internal object Gecko {
     return true
   }
 
+  /** Pauses every page video the detector attached, across every open tab. */
+  fun pauseAllSessions() {
+    val ports = synchronized(lock) { players.values.toList() }
+    ports.forEach { port ->
+      try {
+        port.postMessage(JSONObject().put("action", "pause").put("value", 0))
+      } catch (_: Exception) {
+        // The port is closing; the page's own pause event follows.
+      }
+    }
+  }
+
+  /** Pauses every tab except the one asking, so a new page can take over. */
+  fun pauseOtherSessions(session: GeckoSession) {
+    val ports = synchronized(lock) { players.values.filter { it.sender.session !== session } }
+    ports.forEach { port ->
+      try {
+        port.postMessage(JSONObject().put("action", "pause").put("value", 0))
+      } catch (_: Exception) {
+      }
+    }
+  }
+
   fun registerVideoSession(session: GeckoSession, callback: (String, String, String) -> Unit) {
     synchronized(lock) {
       videoSessions[session] = callback

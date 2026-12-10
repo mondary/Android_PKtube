@@ -16,6 +16,8 @@ declare class PKWebModule {
   castVideo(url: string, title: string): Promise<CastResult>
   setFullscreenBars(hidden: boolean): Promise<void>
   setPreferredColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>
+  pauseAllVideos(): Promise<void>
+  pauseNativePlayer(): Promise<void>
   listExtensions(): Promise<InstalledExtension[]>
   ensureExtension(url: string, id: string): Promise<boolean>
   installExtension(url: string): Promise<InstalledExtension>

@@ -46,6 +46,8 @@ dependencies {
   implementation "androidx.media3:media3-exoplayer-hls:1.8.0"
   implementation "androidx.media3:media3-exoplayer-dash:1.8.0"
   implementation "androidx.media3:media3-ui:1.8.0"
+  // MediaStyle notifications and the session token Android's media carousel reads.
+  implementation "androidx.media:media:1.7.0"
   // The Firefox engine: the only Android engine that runs the add-ons users choose.
   implementation("org.mozilla.geckoview:geckoview:153.0.20260810162159") {
     // GeckoView's API jar is Java; PKTube already packages its own Kotlin runtime.

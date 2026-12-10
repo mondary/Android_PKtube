@@ -100,6 +100,14 @@ class PKWebModule : Module() {
       Gecko.setPreferredColorScheme(context(), scheme)
     }
 
+    // One sound at a time: a new playback asks the other engines to pause.
+    AsyncFunction("pauseAllVideos") Coroutine { ->
+      onMain { Gecko.pauseAllSessions() }
+    }
+    AsyncFunction("pauseNativePlayer") Coroutine { ->
+      onMain { PKVideoPlayer.pauseActive() }
+    }
+
     AsyncFunction("listExtensions") Coroutine { ->
       Gecko.list(context()).map { it.toMap() }
     }
@@ -123,6 +131,9 @@ class PKWebModule : Module() {
       AsyncFunction("thumbnail") Coroutine { view: PKWebView -> view.thumbnail() }
       AsyncFunction("controlVideo") Coroutine { view: PKWebView, id: String, action: String, value: Double ->
         onMain { view.controlVideo(id, action, value) }
+      }
+      AsyncFunction("pauseOtherVideos") Coroutine { view: PKWebView ->
+        onMain { view.pauseOtherVideos() }
       }
 
       AsyncFunction("loadUrl") Coroutine { view: PKWebView, url: String -> onMain { view.loadUrl(url) } }

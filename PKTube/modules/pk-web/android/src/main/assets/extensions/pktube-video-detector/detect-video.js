@@ -249,6 +249,12 @@
       const audibleEvents = ['play', 'pause', 'ended']
       const onAudible = () => {
         try {
+          // One sound per page: a video that starts takes over from the others.
+          if (!video.paused) {
+            for (const other of document.querySelectorAll('video, audio')) {
+              if (other !== video) other.pause()
+            }
+          }
           port.postMessage(JSON.stringify({
             kind: 'audible',
             playing: !video.paused,

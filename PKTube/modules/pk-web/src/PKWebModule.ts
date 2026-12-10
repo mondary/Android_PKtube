@@ -25,6 +25,12 @@ class PKWebModule {
   setPreferredColorScheme(_scheme: 'light' | 'dark' | 'system'): Promise<void> {
     return Promise.resolve()
   }
+  pauseAllVideos(): Promise<void> {
+    return Promise.resolve()
+  }
+  pauseNativePlayer(): Promise<void> {
+    return Promise.resolve()
+  }
 
   listExtensions(): Promise<InstalledExtension[]> {
     return Promise.resolve([])

@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.124] - 2026-12-10
+
+### Added
+
+- **Une seule lecture à la fois** : lancer une vidéo YouTube, une vidéo de site web ou PK Vidéocaster met automatiquement en pause les autres sources. Les pages web mettent aussi en pause les autres onglets, et une seule vidéo par page peut jouer.
+- **Notification multimédia Android** pour les vidéos des sites de streaming : la vidéo apparaît dans le carrousel multimédia du système avec son titre et les commandes lecture/pause/stop, même si le site ne fournit pas de session média.
+
 ## [2026.12.123] - 2026-12-10
 
 ### Added

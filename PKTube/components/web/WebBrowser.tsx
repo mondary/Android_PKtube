@@ -25,6 +25,7 @@ import { toYouTubeWatchUrl } from '@/lib/youtube-watch-url'
 import { isChromelessService } from '@/lib/web-service-mode'
 import { browserTabs, isBrowserHome, requestedTab } from '@/lib/web-tab-routing'
 import { bufferedRanges } from '@/lib/web-buffer'
+import { claimPlayback } from '@/lib/playback-coordinator'
 import { preferStream, streamGroup, streamLabel, streamQuality } from '@/lib/web-streams'
 import { saveSitePreview } from '@/lib/web-site-previews'
 
@@ -1124,6 +1125,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           userAgent: stream.userAgent || '',
           cookies: stream.cookies || '',
         }))
+      // PK Vidéocaster takes the sound: YouTube and the page videos pause.
+      claimPlayback({ kind: 'native', id: video.url })
       const result = await playWebStream(sources, sources.findIndex(stream => stream.url === video.url))
       if (activeIdRef.current !== activeId || !ui$.webOpen.peek()) return
       if (!result.started) {
@@ -1463,7 +1466,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                   </Pressable>
                   {castSupported ? (
                     <Pressable
-                      onPress={() => void castWebStream(video)}
+                      onPress={() => {
+                        claimPlayback({ kind: 'cast', id: video.url })
+                        void castWebStream(video)
+                      }}
                       hitSlop={8}
                       className="ml-2 h-10 w-10 items-center justify-center rounded-full bg-zinc-100 active:bg-zinc-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
                       accessibilityRole="button"
@@ -1594,6 +1600,12 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                       },
                     }
                   })
+                  if (message.playing === true) {
+                    // A page video takes the sound back from YouTube or the
+                    // native player, and asks the other tabs to pause.
+                    claimPlayback({ kind: 'web', id: `${tab.id}:${message.url}` })
+                    void refs.current[tab.id]?.pauseOtherVideos().catch(() => undefined)
+                  }
                   return
                 }
                 if ((message.type === 'site-player' || message.type === 'remove-player') && message.url) {

@@ -12,6 +12,7 @@ import NouTubeViewModule, { NouTubeView } from '@/modules/nou-tube-view'
 import { AppState, StyleSheet, View } from 'react-native'
 import { openSharedUrl, setPageUrl } from '@/lib/page'
 import { closeWebBrowser } from '@/lib/web'
+import { claimPlayback, setYouTubePause } from '@/lib/playback-coordinator'
 import { advanceQueue, trackQueuePlaying } from '@/lib/queue'
 import { getLastPlaying } from '@/lib/last-playing'
 import { normalizeUrl } from '@/lib/url'
@@ -564,6 +565,15 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
     desktopMode,
   )
   const getNoutube = useCallback(() => ui$.webview.get() || nativeRef.current, [])
+  // The playback coordinator pauses this view when another engine starts.
+  useEffect(() => {
+    setYouTubePause(() => {
+      try {
+        void getNoutube()?.executeJavaScript?.('window.NouTube?.pause?.()')?.catch?.(() => undefined)
+      } catch {}
+    })
+    return () => setYouTubePause(null)
+  }, [getNoutube])
   const nativeDoubleTapHeader = isAndroid && doubleTapToToggleHeader
   // Native has no vertical sidebar layout, so the toolbar overlays the page in
   // portrait and landscape alike.
@@ -842,6 +852,9 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
           }
           break
         case 'play-state':
+          if (data?.playing) {
+            claimPlayback({ kind: 'youtube', id: `${source}:${ui$.pageUrl.get() || 'youtube'}` })
+          }
           if (source === 'player') {
             setPlayerPlaying(Boolean(ui$.playerUrl.get() && data?.playing))
             // A player that says it is playing has to be audible: the page can

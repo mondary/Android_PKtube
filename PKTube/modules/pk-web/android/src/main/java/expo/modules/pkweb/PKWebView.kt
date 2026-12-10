@@ -42,6 +42,10 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.media.app.NotificationCompat.MediaStyle
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
@@ -93,13 +97,16 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   companion object {
     private const val MEDIA_CHANNEL_ID = "browser-media"
     private const val MEDIA_NOTIFICATION_ID = 424243
-    private const val MEDIA_NOTIFICATION_TAG = "pkweb-media"
   }
 
   // The shade's media notification for the page's own player (X, Instagram,
   // Facebook...): working pause/resume and stop, and tapping it comes back to
   // the app where the sound comes from.
-  private val mediaAction = "${context.packageName}.PKWEB_MEDIA_ACTION"
+  // Every tab is its own view: a shared tag would let one tab's deactivation
+  // cancel the notification another tab just posted.
+  private val mediaAction = "${context.packageName}.PKWEB_MEDIA_ACTION.${System.identityHashCode(this)}"
+  private val mediaNotificationTag = "pkweb-media-${System.identityHashCode(this)}"
+  private val mediaRequestBase = System.identityHashCode(this)
   private var mediaTitle = ""
   private var mediaPlaying = false
 
@@ -138,6 +145,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
 
   private fun showMediaNotification(paused: Boolean = false) {
     try {
+      ensureMediaSession()
       val appContext = context.applicationContext
       val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(MEDIA_CHANNEL_ID) == null) {
@@ -145,38 +153,65 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
           NotificationChannel(MEDIA_CHANNEL_ID, "PK Vidéocaster", NotificationManager.IMPORTANCE_LOW),
         )
       }
+      val name = mediaTitle.ifBlank { title.ifBlank { "PK Vidéocaster" } }
+      mediaSession?.setMetadata(
+        MediaMetadataCompat.Builder()
+          .putString(MediaMetadataCompat.METADATA_KEY_TITLE, name)
+          .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "PKTube")
+          .build(),
+      )
+      mediaSession?.setPlaybackState(
+        PlaybackStateCompat.Builder()
+          .setActions(
+            PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_STOP,
+          )
+          .setState(
+            if (paused) PlaybackStateCompat.STATE_PAUSED else PlaybackStateCompat.STATE_PLAYING,
+            PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN,
+            1f,
+          )
+          .build(),
+      )
       val openIntent = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)
         ?.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       val openPending = PendingIntent.getActivity(
         appContext,
-        MEDIA_NOTIFICATION_ID,
+        mediaRequestBase,
         openIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
       val toggleIntent = Intent(mediaAction).setPackage(appContext.packageName).putExtra("action", if (paused) "play" else "pause")
       val togglePending = PendingIntent.getBroadcast(
         appContext,
-        1,
+        mediaRequestBase + 1,
         toggleIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
       val stopIntent = Intent(mediaAction).setPackage(appContext.packageName).putExtra("action", "stop")
       val stopPending = PendingIntent.getBroadcast(
         appContext,
-        2,
+        mediaRequestBase + 2,
         stopIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
       val notification = androidx.core.app.NotificationCompat.Builder(appContext, MEDIA_CHANNEL_ID)
         .setSmallIcon(android.R.drawable.ic_media_play)
-        .setContentTitle(mediaTitle.ifBlank { title.ifBlank { "PK Vidéocaster" } })
+        .setContentTitle(name)
         .setContentText(if (paused) "En pause" else "Lecture en cours")
         .setContentIntent(openPending)
         .setOngoing(!paused)
+        .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
+        .setOnlyAlertOnce(true)
+        .setShowWhen(false)
         .addAction(android.R.drawable.ic_media_pause, if (paused) "Lecture" else "Pause", togglePending)
         .addAction(android.R.drawable.ic_delete, "Stop", stopPending)
+        .setStyle(
+          MediaStyle()
+            .setMediaSession(mediaSession?.sessionToken)
+            .setShowActionsInCompactView(0, 1),
+        )
         .build()
-      manager.notify(MEDIA_NOTIFICATION_TAG, MEDIA_NOTIFICATION_ID, notification)
+      manager.notify(mediaNotificationTag, MEDIA_NOTIFICATION_ID, notification)
     } catch (e: Exception) {
       Log.w(PKWEB_TAG, "media notification failed: ${e.message}")
     }
@@ -185,7 +220,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   private fun cancelMediaNotification() {
     try {
       val manager = context.applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-      manager.cancel(MEDIA_NOTIFICATION_TAG, MEDIA_NOTIFICATION_ID)
+      manager.cancel(mediaNotificationTag, MEDIA_NOTIFICATION_ID)
     } catch (_: Exception) {
     }
   }
@@ -194,6 +229,81 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   // the notification's actions drive it back through the same object.
   private var media: MediaSession? = null
   private var mediaStopped = false
+  // Android's own session, so the notification lands in the system media
+  // carousel (with play/pause) rather than among ordinary notifications.
+  private var mediaSession: MediaSessionCompat? = null
+  private var mediaPlayerId = ""
+  private val playerTitles = mutableMapOf<String, String>()
+
+  private fun ensureMediaSession() {
+    if (mediaSession != null) return
+    val session = MediaSessionCompat(context, "PKWebMedia")
+    session.setCallback(object : MediaSessionCompat.Callback() {
+      override fun onPlay() = toggleMedia(true)
+      override fun onPause() = toggleMedia(false)
+      override fun onStop() = stopMedia()
+    })
+    session.isActive = true
+    mediaSession = session
+  }
+
+  private fun toggleMedia(play: Boolean) {
+    val page = media
+    if (page != null) {
+      if (play) page.play() else page.pause()
+    } else if (mediaPlayerId.isNotBlank()) {
+      Gecko.controlVideo(session, mediaPlayerId, if (play) "play" else "pause", 0.0)
+    }
+    mediaStopped = !play
+    mediaPlaying = play
+    showMediaNotification(paused = !play)
+  }
+
+  private fun stopMedia() {
+    val page = media
+    if (page != null) {
+      page.stop()
+    } else if (mediaPlayerId.isNotBlank()) {
+      Gecko.controlVideo(session, mediaPlayerId, "pause", 0.0)
+    }
+    mediaStopped = true
+    mediaPlaying = false
+    cancelMediaNotification()
+    mediaSession?.isActive = false
+  }
+
+  /** The detector's view of the page: a site without a Media Session still
+   * gets a carousel card, driven by its video events. */
+  private fun onDetectorMedia(type: String, id: String, value: String) {
+    when (type) {
+      "site-player" -> {
+        playerTitles[id] = value
+        if (id == mediaPlayerId && mediaPlaying) {
+          mediaTitle = value
+          showMediaNotification()
+        }
+      }
+      "site-audible" -> {
+        val playing = value.startsWith("1")
+        if (playing) {
+          mediaPlayerId = id
+          mediaTitle = playerTitles[id] ?: title
+          mediaPlaying = true
+          mediaStopped = false
+          showMediaNotification()
+        } else if (id == mediaPlayerId) {
+          mediaPlaying = false
+          showMediaNotification(paused = true)
+        }
+      }
+      "remove-player" -> if (id == mediaPlayerId) {
+        mediaPlayerId = ""
+        mediaPlaying = false
+        cancelMediaNotification()
+        mediaSession?.isActive = false
+      }
+    }
+  }
 
   override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
     media = mediaSession
@@ -209,7 +319,10 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
 
   override fun onStop(session: GeckoSession, mediaSession: MediaSession) {
     mediaPlaying = false
-    cancelMediaNotification()
+    // The detector is the authority for page videos: Gecko can report a stop
+    // or a deactivation while the video is still playing (a site without a
+    // Media Session, or a transient one), and that must not cancel the card.
+    if (mediaPlayerId.isBlank()) cancelMediaNotification() else showMediaNotification(paused = true)
   }
 
   override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
@@ -218,7 +331,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
 
   override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
     media = null
-    cancelMediaNotification()
+    if (mediaPlayerId.isBlank()) cancelMediaNotification()
   }
 
   override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, metadata: MediaSession.Metadata) {
@@ -731,6 +844,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     Gecko.registerVideoSession(created) { type, detectedUrl, detectedTitle ->
       post {
         if (closed || created !== session) return@post
+        onDetectorMedia(type, detectedUrl, detectedTitle)
         // The page script reports each address once per document; the tab list removes repeats.
         onMessage(
           when (type) {
@@ -820,6 +934,9 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   fun controlVideo(id: String, action: String, value: Double) =
     Gecko.controlVideo(session, id, action, value)
 
+  /** The page that just started playing asks every other tab to pause. */
+  fun pauseOtherVideos() = Gecko.pauseOtherSessions(session)
+
   private fun publish() {
     if (closed) return
     onNavigate(
@@ -891,6 +1008,8 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     } catch (_: Exception) {
     }
     cancelMediaNotification()
+    mediaSession?.release()
+    mediaSession = null
     Gecko.unregisterVideoSession(session)
     browser.releaseSession()
     session.close()
