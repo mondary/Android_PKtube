@@ -11,6 +11,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -684,12 +685,29 @@ object PKVideoPlayer {
     var volume = 0
     // The player view sees the double tap before its own controls: with the
     // controller visible it would otherwise swallow the gesture.
+    // Consecutive double-taps on the same side add up (+10, +20, +30...).
+    // Seeking from the last target, not the live position, matters: the
+    // player has not necessarily caught up with the previous jump yet.
+    var seekBurstAt = 0L
+    var seekBurstTarget = 0L
+    var seekBurstDirection = 0
+    var seekBurstCount = 0
     view.onDoubleTap = { x ->
-      val delta = if (x < view.width / 2f) -SEEK_STEP_MS else SEEK_STEP_MS
+      val direction = if (x < view.width / 2f) -1 else 1
+      val now = SystemClock.uptimeMillis()
       val duration = player.duration
-      val target = (player.currentPosition + delta).coerceIn(0L, if (duration > 0) duration else Long.MAX_VALUE)
-      player.seekTo(target)
-      showSeek(delta)
+      val max = if (duration > 0) duration else Long.MAX_VALUE
+      if (seekBurstCount > 0 && direction == seekBurstDirection && now - seekBurstAt <= 1_500L) {
+        seekBurstCount += 1
+        seekBurstTarget = (seekBurstTarget + direction * SEEK_STEP_MS).coerceIn(0L, max)
+      } else {
+        seekBurstDirection = direction
+        seekBurstCount = 1
+        seekBurstTarget = (player.currentPosition + direction * SEEK_STEP_MS).coerceIn(0L, max)
+      }
+      seekBurstAt = now
+      player.seekTo(seekBurstTarget)
+      showSeek(direction * SEEK_STEP_MS * seekBurstCount)
     }
     view.onLongPressStart = {
       if (locked || !player.isPlaying) {

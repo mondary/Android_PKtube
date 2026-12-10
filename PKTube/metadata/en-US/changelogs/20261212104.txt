@@ -1,0 +1,1 @@
+- Double-tap seek now adds up (+10 s, +20 s, +30 s...) when you double-tap several times on the same side, in PK Vidéocaster and in the fullscreen gestures

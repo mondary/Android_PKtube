@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.121] - 2026-12-10
+
+### Added
+
+- Double appui pour avancer ou reculer : les sauts s’additionnent maintenant (+10 s, +20 s, +30 s…) quand on double-appuie plusieurs fois du même côté, dans PK Vidéocaster et dans les gestes plein écran.
+
 ## [2026.12.120] - 2026-12-10
 
 ### Fixed

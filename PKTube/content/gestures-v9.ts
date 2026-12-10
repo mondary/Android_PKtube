@@ -16,6 +16,10 @@ let pointer: number | null = null
 let hud: HTMLElement | null = null
 let hideJob: any = 0
 let lastTap: any = null
+// Consecutive double-taps on the same side add up (+10, +20, +30...), so the
+// jump follows the number of taps instead of restarting from a position the
+// player has not reached yet.
+let seekBurst: { side: GestureSide; at: number; target: number; count: number } | null = null
 let blockClick: any = null
 let heldVideo: HTMLVideoElement | null = null
 let holdStart = { x: 0, y: 0 }
@@ -343,7 +347,23 @@ function endGesture(e: TouchEvent, cancelled: boolean) {
       const seconds = gestureSeekSeconds(gesture.side)
       try {
         const v = video() as HTMLVideoElement | null
-        if (v) v.currentTime = clamp(v.currentTime + seconds, 0, v.duration || Infinity)
+        if (v) {
+          const duration = Number.isFinite(v.duration) ? v.duration : Infinity
+          const burst = seekBurst
+          if (burst && burst.side === gesture.side && now - burst.at < 1_500) {
+            burst.count += 1
+            burst.target = clamp(burst.target + seconds, 0, duration)
+            burst.at = now
+          } else {
+            seekBurst = {
+              side: gesture.side,
+              at: now,
+              target: clamp(v.currentTime + seconds, 0, duration),
+              count: 1,
+            }
+          }
+          v.currentTime = seekBurst!.target
+        }
       } catch {}
       lastTap = null
     } else {
@@ -379,6 +399,8 @@ function onFullscreenChange() {
   heldVideo = null
   gesture = null
   pointer = null
+  lastTap = null
+  seekBurst = null
   clearTimeout(hideJob)
   hud?.remove()
   hud = null
