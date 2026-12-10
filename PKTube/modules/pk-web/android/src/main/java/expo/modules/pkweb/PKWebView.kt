@@ -75,13 +75,20 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   }
 
   private val runtime = Gecko.get(context.applicationContext)
-  private val browser = Engine(activity() ?: context).apply {
+  // A TextureView composes with the RN overlays (toolbar, share chip, corner
+  // player) and can be scaled; a SurfaceView would sit behind the window and
+  // be hidden by the app's own backgrounds.
+  private fun createBrowser() = Engine(activity() ?: context).apply {
     id = View.generateViewId()
     setAutofillEnabled(true)
     importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
-    // A TextureView composes with the RN overlays and hidden tabs.
     setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
+    setOnTouchListener { _, event ->
+      followsTouch(event)
+      false
+    }
   }
+  private var browser = createBrowser()
 
   companion object {
     private const val MEDIA_CHANNEL_ID = "browser-media"
@@ -779,10 +786,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   }
 
   init {
-    browser.setOnTouchListener { _, event ->
-      followsTouch(event)
-      false
-    }
     addView(browser, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     browser.setSession(session)
     session.textInput.setView(browser)

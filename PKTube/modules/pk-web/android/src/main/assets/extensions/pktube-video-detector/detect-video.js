@@ -97,12 +97,14 @@
     try {
       const port = browser.runtime.connectNative(NATIVE_APP)
       players.set(video, port)
-      // Only a player PKTube opened sends its position: a page can hold many
-      // videos and each open port would otherwise talk every half second.
+      // Only a player PKTube opened, or the one the page put in fullscreen,
+      // sends its position continuously: a feed can hold a dozen playing
+      // videos and every report redraws the app's media bar.
       let wanted = false
       let lastState = 0
       let originalFit
       let resumeAfterHandoff = false
+      const focused = () => wanted || fullscreenPlayer === video
       const restoreFit = () => {
         if (!originalFit) return
         const [value, priority] = originalFit
@@ -112,16 +114,14 @@
       }
       const sendState = (force = false) => {
         if (!video.isConnected) return
-      // Only a player PKTube attached its controls to, the one the page put
-      // in fullscreen, or a playing one reports: a paused unknown video would
-      // only add noise, but the playing ones feed the unified media bar.
-      if (!wanted && fullscreenPlayer !== video && video.paused) return
+        // A paused video nobody watches has nothing to say; a playing one
+        // still reports its play/pause changes, but no continuous position.
+        if (!focused() && video.paused) return
         const now = Date.now()
         if (!force && now - lastState < 450) return
         lastState = now
         try {
-          const box = video.getBoundingClientRect()
-          port.postMessage(JSON.stringify({
+          const state = {
             kind: 'state',
             current: video.currentTime || 0,
             duration: Number.isFinite(video.duration) ? video.duration : 0,
@@ -131,18 +131,30 @@
             paused: video.paused,
             rate: video.playbackRate,
             volume: video.muted ? 0 : video.volume,
-            // Where the picture sits on the page and its own shape, for the
-            // corner player. A frame reports its position inside itself, so
-            // it also says whether it is the top document.
-            rect: [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)],
-            pixels: video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0,
-            top: window.top === window,
-          }))
+          }
+          // Where the picture sits on the page and its own shape, for the
+          // corner player. Reading the box forces a layout, so only the
+          // player actually being watched pays for it.
+          if (focused()) {
+            const box = video.getBoundingClientRect()
+            state.rect = [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)]
+            state.pixels = video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0
+            // A frame reports its position inside itself, so it also says
+            // whether it is the top document.
+            state.top = window.top === window
+          }
+          port.postMessage(JSON.stringify(state))
         } catch { /* the port is closing */ }
       }
-      const timer = setInterval(() => sendState(), 500)
+      // A background video only needs its events; the heartbeat is for the
+      // player PKTube is actually showing.
+      const timer = setInterval(() => { if (focused()) sendState() }, 500)
       const stateEvents = ['play', 'pause', 'seeked', 'durationchange', 'progress', 'ended', 'ratechange', 'volumechange']
-      const onStateChange = () => sendState(true)
+      const onStateChange = (event) => {
+        // Buffering progress fires constantly on a busy feed.
+        if (!focused() && event.type === 'progress') return
+        sendState(true)
+      }
       for (const name of stateEvents) {
         video.addEventListener(name, onStateChange)
       }
@@ -205,13 +217,32 @@
         event.preventDefault()
         event.stopImmediatePropagation()
       }
-      video.addEventListener('touchstart', onHoldStart, { capture: true, passive: true })
-      video.addEventListener('touchmove', onHoldMove, { capture: true, passive: false })
-      video.addEventListener('touchend', onHoldEnd, { capture: true, passive: false })
-      video.addEventListener('touchcancel', onHoldEnd, { capture: true, passive: false })
-      video.addEventListener('click', onHoldClick, true)
-      video.addEventListener('pause', restoreHoldRate)
-      video.addEventListener('ended', restoreHoldRate)
+      // These are bound only once PKTube owns the player: a non-passive
+      // touchmove on every feed video would block the compositor's scrolling.
+      let holdBound = false
+      const bindHold = () => {
+        if (holdBound) return
+        holdBound = true
+        video.addEventListener('touchstart', onHoldStart, { capture: true, passive: true })
+        video.addEventListener('touchmove', onHoldMove, { capture: true, passive: false })
+        video.addEventListener('touchend', onHoldEnd, { capture: true, passive: false })
+        video.addEventListener('touchcancel', onHoldEnd, { capture: true, passive: false })
+        video.addEventListener('click', onHoldClick, true)
+        video.addEventListener('pause', restoreHoldRate)
+        video.addEventListener('ended', restoreHoldRate)
+      }
+      const unbindHold = () => {
+        if (!holdBound) return
+        holdBound = false
+        video.removeEventListener('touchstart', onHoldStart, true)
+        video.removeEventListener('touchmove', onHoldMove, true)
+        video.removeEventListener('touchend', onHoldEnd, true)
+        video.removeEventListener('touchcancel', onHoldEnd, true)
+        video.removeEventListener('click', onHoldClick, true)
+        video.removeEventListener('pause', restoreHoldRate)
+        video.removeEventListener('ended', restoreHoldRate)
+        restoreHoldRate()
+      }
       // Playing or not reaches the app for every media element, attached or
       // not: a background tab that sounds must stay identifiable.
       const audibleEvents = ['play', 'pause', 'ended']
@@ -231,20 +262,14 @@
         clearInterval(timer)
         for (const name of stateEvents) video.removeEventListener(name, onStateChange)
         for (const name of audibleEvents) video.removeEventListener(name, onAudible)
-        restoreHoldRate()
-        video.removeEventListener('touchstart', onHoldStart, true)
-        video.removeEventListener('touchmove', onHoldMove, true)
-        video.removeEventListener('touchend', onHoldEnd, true)
-        video.removeEventListener('touchcancel', onHoldEnd, true)
-        video.removeEventListener('click', onHoldClick, true)
-        video.removeEventListener('pause', restoreHoldRate)
-        video.removeEventListener('ended', restoreHoldRate)
+        unbindHold()
         restoreFit()
         players.delete(video)
       })
       port.onMessage.addListener(({ action, value }) => {
         if (action === 'open' || action === 'attach') {
           wanted = true
+          bindHold()
           if (action === 'open') {
             if (!document.fullscreenElement) video.scrollIntoView({ block: 'center' })
             if (video.paused) video.play().catch(() => {})
@@ -253,6 +278,7 @@
         }
         if (action === 'release') {
           wanted = false
+          unbindHold()
           restoreFit()
         }
         if (action === 'handoff') {
@@ -307,20 +333,21 @@
     for (const frame of document.querySelectorAll('iframe[src]')) {
       if (isYouTube(frame.src) && /\/embed\/[^/?#]+/.test(frame.src)) report(frame.src, true)
     }
-    // Walk only the links that look like media: a feed has thousands of
-    // anchors and the resource list grows without bound.
-    for (const link of document.querySelectorAll('a[href*=".m3u8"], a[href*=".mp4"], a[href*=".mpd"], a[href*=".webm"], a[href*=".mkv"]')) report(link.href)
+    // No anchor sweep: a full-document query on every feed mutation is what
+    // made scrolling stutter; the performance observer covers real loads.
   }
 
-  // Busy pages change their markup hundreds of times a second; one scan per pause is enough.
+  // Busy pages change their markup hundreds of times a second; one scan per
+  // pause is enough. A hidden page has nothing to detect.
   let scheduled = false
   const schedule = () => {
     if (scheduled) return
     scheduled = true
     setTimeout(() => {
       scheduled = false
+      if (document.visibilityState === 'hidden') return
       scan()
-    }, 300)
+    }, 700)
   }
 
   new MutationObserver(schedule).observe(document.documentElement || document, {
@@ -329,6 +356,7 @@
     subtree: true,
     attributeFilter: ['src', 'href'],
   })
+  document.addEventListener('visibilitychange', schedule)
   document.addEventListener('loadedmetadata', schedule, true)
   document.addEventListener('playing', schedule, true)
   document.addEventListener('durationchange', schedule, true)

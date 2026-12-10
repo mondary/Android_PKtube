@@ -1,7 +1,6 @@
 package expo.modules.pkweb
 
 import android.app.Activity
-import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -9,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -59,10 +59,50 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Full-screen player for the streams the browser detects; the page that hosted them is the referer. */
-internal object PKVideoPlayer {
+object PKVideoPlayer {
   private const val LOWEST_BITRATE = 0
   private const val SEEK_STEP_MS = 10_000L
   private val RATES = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
+
+  // The overlay lives in the activity's own window, which is what Android pins:
+  // a Dialog would keep playing sound with no window left to show.
+  private class ActiveSession(
+    val activity: Activity,
+    val enter: () -> Unit,
+    val mode: (Boolean) -> Unit,
+    val close: () -> Unit,
+  )
+
+  @Volatile private var activeSession: ActiveSession? = null
+
+  fun isActive(): Boolean = activeSession != null
+
+  /** Closes the player from the activity's back key, before React Native sees it. */
+  fun closeActive() {
+    activeSession?.close()
+  }
+
+  /** Returns true when this player handled the departure (it is the top layer). */
+  fun onUserLeaveHint(activity: Activity): Boolean {
+    val session = activeSession ?: return false
+    if (session.activity !== activity) return false
+    session.enter()
+    return true
+  }
+
+  fun onModeChanged(activity: Activity, inPictureInPicture: Boolean) {
+    val session = activeSession ?: return
+    if (session.activity !== activity) return
+    session.mode(inPictureInPicture)
+  }
+
+  fun onActivityStopped(activity: Activity) {
+    val session = activeSession ?: return
+    if (session.activity !== activity) return
+    // The pinned window was dismissed (the X or a swipe down): no window is
+    // left to show the stream, so stop it instead of playing on unseen.
+    if (activity.isInPictureInPictureMode) session.close()
+  }
 
   private fun rateLabel(rate: Float, french: Boolean): String {
     val number = if (rate == rate.toInt().toFloat()) rate.toInt().toString() else rate.toString()
@@ -89,7 +129,14 @@ internal object PKVideoPlayer {
     require(sources.all { it.url.startsWith("https://") || it.url.startsWith("http://") })
     var failed = false
     val french = Locale.getDefault().language == "fr"
-    val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+    // The player is a view in the activity's own window, not a Dialog: Android
+    // can only pin the activity, and a Dialog would leave the sound playing
+    // with no window to show it when the user goes home.
+    val window = activity.window
+    val content = activity.findViewById<ViewGroup>(android.R.id.content)
+    val originalBrightness = window.attributes.screenBrightness
+    var closePlayer: () -> Unit = {}
+    var enterPip: () -> Unit = {}
     val trackSelector = DefaultTrackSelector(activity)
     // Watching at 1.5× empties the forward buffer half again as fast: keep the
     // configured minutes ready (was the 50 s default) so a speed bump or a slow
@@ -127,6 +174,14 @@ internal object PKVideoPlayer {
     view.player = player
     view.setBackgroundColor(Color.BLACK)
     view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+    // The timeline keeps the played part indigo, the buffer cyan and the rest
+    // translucent, so the three zones cannot be confused.
+    view.findViewById<androidx.media3.ui.DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
+      setPlayedColor(0xFF818CF8.toInt())
+      setBufferedColor(0xFF22D3EE.toInt())
+      setUnplayedColor(0x40FFFFFF)
+      setScrubberColor(Color.WHITE)
+    }
     view.clipChildren = false
     (view.getChildAt(0) as? ViewGroup)?.clipChildren = false
     val root = FrameLayout(activity).apply {
@@ -372,7 +427,7 @@ internal object PKVideoPlayer {
       } else {
         failed = true
         Toast.makeText(activity, reason, Toast.LENGTH_LONG).show()
-        dialog.dismiss()
+        closePlayer()
       }
     }
 
@@ -575,7 +630,10 @@ internal object PKVideoPlayer {
     val lockTitle = if (french) "Verrouiller les commandes" else "Lock controls"
     val unlockTitle = if (french) "Déverrouiller les commandes" else "Unlock controls"
     val close = round("✕", if (french) "Fermer le lecteur" else "Close player").apply {
-      setOnClickListener { dialog.dismiss() }
+      setOnClickListener { closePlayer() }
+    }
+    val pip = round("⧉", if (french) "Picture-in-picture" else "Picture in picture").apply {
+      setOnClickListener { enterPip() }
     }
     val lock = round("🔓", lockTitle)
     val topBar = LinearLayout(activity).apply {
@@ -584,6 +642,7 @@ internal object PKVideoPlayer {
       setPadding(8.dp(), 6.dp(), 8.dp(), 0)
       addView(close, LinearLayout.LayoutParams(40.dp(), 40.dp()))
       addView(scroller, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(6.dp(), 0, 6.dp(), 0) })
+      addView(pip, LinearLayout.LayoutParams(40.dp(), 40.dp()).apply { setMargins(0, 0, 6.dp(), 0) })
       addView(lock, LinearLayout.LayoutParams(40.dp(), 40.dp()))
     }
     lock.setOnClickListener {
@@ -593,6 +652,7 @@ internal object PKVideoPlayer {
       view.useController = !locked
       // Locked, only the lock stays under the same finger.
       close.visibility = if (locked) View.GONE else View.VISIBLE
+      pip.visibility = if (locked) View.GONE else View.VISIBLE
       scroller.visibility = if (locked) View.GONE else View.VISIBLE
       topBar.animate().cancel()
       topBar.visibility = View.VISIBLE
@@ -661,7 +721,7 @@ internal object PKVideoPlayer {
           startX = event.x
           startY = event.y
           // Until this player sets its own value, the window follows the system brightness.
-          brightness = dialog.window?.attributes?.screenBrightness?.takeIf { it >= 0 }
+          brightness = window.attributes.screenBrightness.takeIf { it >= 0 }
             ?: Settings.System.getInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f
           volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
           moved = false
@@ -674,11 +734,9 @@ internal object PKVideoPlayer {
           if (moved) {
             if (startX < view.width / 2f) {
               val value = (brightness + delta).coerceIn(0.01f, 1f)
-              dialog.window?.let { window ->
-                val params = window.attributes
-                params.screenBrightness = value
-                window.attributes = params
-              }
+              val params = window.attributes
+              params.screenBrightness = value
+              window.attributes = params
               showGesture("☀", (value * 100).roundToInt())
             } else {
               val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -744,39 +802,91 @@ internal object PKVideoPlayer {
         failStream(reason)
       }
     })
-    dialog.setContentView(root)
     ViewCompat.setOnApplyWindowInsetsListener(topBar) { _, insets ->
       val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
       topBar.updatePadding(top = safe.top + 6.dp())
       insets
     }
-    dialog.setOnDismissListener {
-      closed = true
-      handler.removeCallbacks(startTimeout)
-      handler.removeCallbacks(prefetchCheck)
-      cancelPrefetch()
-      hud.removeCallbacks(hideHud)
-      view.player = null
-      player.release()
-      // false means the stream never started: the caller can offer the site player.
-      onClosed(!failed, zoom)
-    }
-    fun hideSystemBars(window: android.view.Window) {
+
+    fun hideSystemBars() {
       WindowCompat.setDecorFitsSystemWindows(window, false)
       WindowCompat.getInsetsController(window, window.decorView).apply {
         systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         hide(WindowInsetsCompat.Type.systemBars())
       }
     }
-    dialog.setOnShowListener {
-      dialog.window?.let { window ->
-        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-        // A window only takes an inset request once it has the focus.
-        hideSystemBars(window)
-        window.decorView.postDelayed({ if (dialog.isShowing) hideSystemBars(window) }, 250)
+    fun showSystemBars() {
+      WindowCompat.setDecorFitsSystemWindows(window, true)
+      WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    fun setPipMode(inPictureInPicture: Boolean) {
+      if (inPictureInPicture) {
+        topBar.animate().cancel()
+        topBar.visibility = View.GONE
+        hud.visibility = View.GONE
+        seekHud.visibility = View.GONE
+        view.useController = false
+      } else {
+        view.useController = !locked
+        if (!locked) {
+          topBar.visibility = View.VISIBLE
+          topBar.alpha = 1f
+        }
+        // The expanded window gets its system bars back: hide them again.
+        window.decorView.postDelayed({ if (!closed) hideSystemBars() }, 100)
       }
     }
-    dialog.show()
+
+    enterPip = {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.isInPictureInPictureMode) {
+        val size = player.videoSize
+        val ratio = if (size.width > 0 && size.height > 0) {
+          size.width.toFloat() / size.height
+        } else {
+          16f / 9f
+        }
+        val params = android.app.PictureInPictureParams.Builder()
+          .setAspectRatio(android.util.Rational((ratio.coerceIn(1f / 2.39f, 2.39f) * 1000).toInt(), 1000))
+          .build()
+        try {
+          activity.enterPictureInPictureMode(params)
+        } catch (error: Exception) {
+          Log.w(PKWEB_TAG, "Unable to enter picture-in-picture", error)
+        }
+      }
+    }
+
+    var backCallback: androidx.activity.OnBackPressedCallback? = null
+    closePlayer = {
+      if (!closed) {
+        closed = true
+        activeSession = null
+        backCallback?.remove()
+        content.removeView(root)
+        showSystemBars()
+        window.attributes = window.attributes.apply { screenBrightness = originalBrightness }
+        handler.removeCallbacks(startTimeout)
+        handler.removeCallbacks(prefetchCheck)
+        cancelPrefetch()
+        hud.removeCallbacks(hideHud)
+        view.player = null
+        player.release()
+        // false means the stream never started: the caller can offer the site player.
+        onClosed(!failed, zoom)
+      }
+    }
+    backCallback = object : androidx.activity.OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        closePlayer()
+      }
+    }
+    (activity as? androidx.activity.ComponentActivity)?.onBackPressedDispatcher?.addCallback(backCallback!!)
+    activeSession = ActiveSession(activity, enterPip, ::setPipMode, closePlayer)
+    content.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    // The activity window only takes an inset request once it has the focus.
+    hideSystemBars()
+    window.decorView.postDelayed({ if (!closed) hideSystemBars() }, 250)
     loadStream(initialIndex)
   }
 }

@@ -165,17 +165,41 @@ const withSecondaryDisplayMetricsFix: ConfigPlugin = (config) =>
 const PICTURE_IN_PICTURE = `
   override fun onPictureInPictureModeChanged(inPictureInPicture: Boolean, newConfig: android.content.res.Configuration) {
     super.onPictureInPictureModeChanged(inPictureInPicture, newConfig)
-    expo.modules.noutubeview.NouPictureInPicture.onModeChanged(this, inPictureInPicture)
+    val nativePlayer = expo.modules.pkweb.PKVideoPlayer.isActive()
+    expo.modules.pkweb.PKVideoPlayer.onModeChanged(this, inPictureInPicture)
+    if (!nativePlayer) {
+      expo.modules.noutubeview.NouPictureInPicture.onModeChanged(this, inPictureInPicture)
+    }
   }
 
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
-    expo.modules.noutubeview.NouPictureInPicture.onUserLeaveHint(this)
+    // PK Vidéocaster is the top layer while it is open; it pins itself.
+    if (!expo.modules.pkweb.PKVideoPlayer.onUserLeaveHint(this)) {
+      expo.modules.noutubeview.NouPictureInPicture.onUserLeaveHint(this)
+    }
   }
 
   override fun onStop() {
-    expo.modules.noutubeview.NouPictureInPicture.onActivityStopped(this)
+    val nativePlayer = expo.modules.pkweb.PKVideoPlayer.isActive()
+    expo.modules.pkweb.PKVideoPlayer.onActivityStopped(this)
+    if (!nativePlayer) {
+      expo.modules.noutubeview.NouPictureInPicture.onActivityStopped(this)
+    }
     super.onStop()
+  }
+
+  // The native player owns the back key while it is open: React Native's own
+  // handler would otherwise background the app with the player still running.
+  override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+    if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK &&
+      event.action == android.view.KeyEvent.ACTION_UP &&
+      expo.modules.pkweb.PKVideoPlayer.isActive()
+    ) {
+      expo.modules.pkweb.PKVideoPlayer.closeActive()
+      return true
+    }
+    return super.dispatchKeyEvent(event)
   }
 `
 

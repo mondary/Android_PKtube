@@ -1,5 +1,16 @@
 # Changelog PKTube
 
+## [2026.12.119] - 2026-12-10
+
+### Fixed
+
+- Fluidité du navigateur web : les onglets en arrière-plan ne sont plus composés, le détecteur de vidéos ne bloque plus le défilement (les écouteurs tactiles sont retirés des vidéos des fils) et les vidéos en arrière-plan n’envoient plus leur position en continu.
+- Le buffer de la barre de lecture est désormais cyan, bien distinct de la partie lue (indigo), dans le lecteur web et PK Vidéocaster.
+
+### Added
+
+- PK Vidéocaster : bouton **Picture-in-picture** dans le lecteur. Quitter l’application épingle le lecteur ; fermer la fenêtre flottante arrête la lecture.
+
 ## [2026.12.118] - 2026-12-10
 
 ### Added

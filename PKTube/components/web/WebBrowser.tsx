@@ -133,7 +133,7 @@ function SeekBar({
       accessibilityLabel={t('web.progress')}
       accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(current) }}
     >
-      <View style={{ height: 4, borderRadius: 2, backgroundColor: '#ffffff40' }}>
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: '#ffffff26' }}>
         {bufferedRanges(buffered, duration).map(([start, end], index) => (
           <View
             key={`${start}-${end}-${index}`}
@@ -141,7 +141,8 @@ function SeekBar({
               position: 'absolute',
               height: 4,
               borderRadius: 2,
-              backgroundColor: '#ffffff99',
+              // The loaded span is cyan; the played one stays indigo.
+              backgroundColor: '#22d3ee',
               left: `${(start / duration) * 100}%`,
               width: `${((end - start) / duration) * 100}%`,
             }}
@@ -1481,7 +1482,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
               top: 0,
               right: 0,
               bottom: 0,
-              opacity: tab.id === activeId ? 1 : 0,
+              // A hidden tab is removed from the compositor entirely: leaving
+              // it at opacity 0 kept every page's surface in every frame.
+              display: tab.id === activeId ? 'flex' : 'none',
             }}
           >
             {(tab.id === activeId || loadedIds.current.has(tab.id)) && <PKWebView

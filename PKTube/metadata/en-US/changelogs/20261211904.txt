@@ -1,0 +1,3 @@
+- Smoother web scrolling: background tabs are no longer composited, feed videos no longer block touch scrolling, and background players stop sending continuous state
+- The player timeline now shows the buffer in cyan, clearly apart from the indigo played part (web and PK Vidéocaster)
+- PK Vidéocaster: Picture-in-picture button; leaving the app pins the player, and closing the pinned window stops playback

@@ -81,7 +81,7 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
-ext.abiCodes = ["arm64-v8a": 4]
+ext.abiCodes = [x86:1, x86_64:2, 'armeabi-v7a':3, 'arm64-v8a': 4]
 
 android {
     flavorDimensions "distribution"
@@ -103,8 +103,8 @@ android {
         applicationId 'com.mondary.pktube'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 20261279
-        versionName "2026.12.79"
+        versionCode 202612119
+        versionName "2026.12.119"
 // @generated begin expo-localization-supported-locales - expo prebuild (DO NOT MODIFY) sync-fefc0efb7190274e8806633196c4a475fee8245b
         resourceConfigurations += ["b+en", "b+de", "b+es", "b+fr", "b+gl", "b+in", "b+it", "b+ja", "b+pl", "b+pt", "b+pt+BR", "b+ru", "b+tr", "b+uk", "b+vi", "b+zh+Hans", "zh-rCN", "b+zh+Hant", "zh-rTW", "zh-rHK"]
 // @generated end expo-localization-supported-locales
@@ -157,7 +157,15 @@ android {
         variant.outputs.each { output ->
             def baseAbiVersionCode = project.ext.abiCodes.get(output.getFilter(com.android.build.OutputFile.ABI))
             if (baseAbiVersionCode != null) {
-                output.versionCodeOverride = (100 * project.android.defaultConfig.versionCode) + baseAbiVersionCode
+                // The 100x ABI slot overflows 2^31-1 past 2026.12.99. Codes up to
+                // that release keep the historical formula. Above it, each version
+                // adds 1,000,000 to the highest published code: still under the
+                // Android limit, and above every release already installed.
+                def code = project.android.defaultConfig.versionCode
+                def base = code > 20_261_299
+                  ? (2_026_129_905 + (code - 202_612_099) * 1_000_000)
+                  : (100 * code)
+                output.versionCodeOverride = base + baseAbiVersionCode
             }
         }
     }
