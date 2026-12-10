@@ -545,6 +545,11 @@
       "off": "Off",
       "gb": "GB",
       "mb": "MB"
+    },
+    "streamPrefetch": {
+      "label": "Stream pre-download",
+      "hint": "After this much watch time, the rest of the video downloads in the background into the disk cache. Requires the disk cache; progressive videos only.",
+      "off": "Off"
     }
   },
   "native": {

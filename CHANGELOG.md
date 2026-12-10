@@ -6,6 +6,7 @@
 
 - L’avance du lecteur de flux devient un réglage : de 1 à 30 minutes gardées en buffer (5 par défaut).
 - Nouveau cache disque optionnel pour les flux (512 Mo à 2 Go, désactivé par défaut) : ce qui a été téléchargé survit au lecteur, la relecture et le retour arrière sortent du disque, et les données les plus anciennes sont purgées automatiquement.
+- Nouveau pré-téléchargement des vidéos progressives : après le temps de visionnage choisi (10 min par défaut, désactivable), le reste du fichier se télécharge en arrière-plan dans le cache disque — la lecture ne dépend plus du réseau. Nécessite le cache disque.
 
 ## [2026.12.105] - 2026-12-10
 

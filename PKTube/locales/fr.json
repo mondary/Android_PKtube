@@ -437,6 +437,11 @@
       "off": "Désactivé",
       "gb": "Go",
       "mb": "Mo"
+    },
+    "streamPrefetch": {
+      "label": "Pré-téléchargement des flux",
+      "hint": "Après ce temps de visionnage, le reste de la vidéo se télécharge en arrière-plan dans le cache disque. Nécessite le cache disque ; vidéos progressives seulement.",
+      "off": "Désactivé"
     }
   },
   "sync": {

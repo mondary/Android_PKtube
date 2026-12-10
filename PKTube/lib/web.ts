@@ -17,6 +17,7 @@ export async function playWebStream(sources: VideoSource[], initialIndex = 0) {
     settings$.playerZoom.peek(),
     settings$.streamBufferMinutes.peek(),
     settings$.streamCacheMb.peek(),
+    settings$.streamPrefetchMinutes.peek(),
   )
   if (typeof result.zoom === 'number' && Number.isFinite(result.zoom)) {
     settings$.playerZoom.set(Math.min(100, Math.max(0, Math.round(result.zoom))))

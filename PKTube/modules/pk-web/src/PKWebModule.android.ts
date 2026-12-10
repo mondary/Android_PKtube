@@ -5,7 +5,14 @@ import type { CastResult, ExtensionUpdate, InstalledExtension, VideoPlayerResult
 declare class PKWebModule {
   /** False in the FOSS build, which ships without Google Play Services. */
   castSupported: boolean
-  playVideo(sources: VideoSource[], initialIndex: number, zoom: number, bufferMinutes?: number, cacheMb?: number): Promise<VideoPlayerResult>
+  playVideo(
+    sources: VideoSource[],
+    initialIndex: number,
+    zoom: number,
+    bufferMinutes?: number,
+    cacheMb?: number,
+    prefetchMinutes?: number,
+  ): Promise<VideoPlayerResult>
   castVideo(url: string, title: string): Promise<CastResult>
   setFullscreenBars(hidden: boolean): Promise<void>
   setPreferredColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>

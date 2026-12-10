@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { sanitizeStreamBufferMinutes, sanitizeStreamCacheMb } from './stream-cache'
+import { sanitizeStreamBufferMinutes, sanitizeStreamCacheMb, sanitizeStreamPrefetchMinutes } from './stream-cache'
 
 describe('stream buffer and cache settings', () => {
   it('keeps only the offered buffer minutes and defaults to 5', () => {
@@ -14,5 +14,12 @@ describe('stream buffer and cache settings', () => {
     expect(sanitizeStreamCacheMb(1024)).toBe(1024)
     expect(sanitizeStreamCacheMb(1)).toBe(0)
     expect(sanitizeStreamCacheMb('512')).toBe(512)
+  })
+
+  it('prefetch starts after the watched minutes, 0 keeps it off', () => {
+    expect(sanitizeStreamPrefetchMinutes(undefined)).toBe(10)
+    expect(sanitizeStreamPrefetchMinutes(0)).toBe(0)
+    expect(sanitizeStreamPrefetchMinutes(5)).toBe(5)
+    expect(sanitizeStreamPrefetchMinutes(7)).toBe(10)
   })
 })

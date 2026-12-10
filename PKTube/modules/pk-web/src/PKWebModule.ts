@@ -12,6 +12,7 @@ class PKWebModule {
     _zoom: number,
     _bufferMinutes?: number,
     _cacheMb?: number,
+    _prefetchMinutes?: number,
   ): Promise<VideoPlayerResult> {
     return unavailable('playVideo')
   }

@@ -42,7 +42,7 @@ import { userStyles$ } from '@/states/user-styles'
 import { useTwColor } from '@/lib/theme'
 import { PkBadge } from './PkBadge'
 import { GestureZonesEditor } from './GestureZonesEditor'
-import { streamBufferChoices, streamCacheChoices } from '@/lib/stream-cache'
+import { streamBufferChoices, streamCacheChoices, streamPrefetchChoices } from '@/lib/stream-cache'
 import { setFeedNotificationsEnabled } from '@/lib/feed-notifications'
 import { feederLoop } from '@/lib/feeder'
 import { ToolbarButtonOrderList } from './ToolbarButtonOrderList'
@@ -713,6 +713,17 @@ export const SettingsYouTubeContent = () => {
       ) : undefined,
   }))
 
+  const streamPrefetchItems = streamPrefetchChoices.map((minutes) => ({
+    label: minutes === 0
+      ? t('settings.streamPrefetch.off')
+      : `${minutes} min`,
+    handler: () => settings$.streamPrefetchMinutes.set(minutes),
+    meta:
+      settings.streamPrefetchMinutes === minutes ? (
+        <MaterialIcons name="check" size={18} color={isDark ? tw('blue-400') : tw('blue-700')} />
+      ) : undefined,
+  }))
+
   const clickbaitMenuItems = clickbaitOptions.map((option) => ({
     label: clickbaitLabel(option),
     handler: () => settings$.clickbaitThumbnail.set(option),
@@ -840,7 +851,7 @@ export const SettingsYouTubeContent = () => {
                     items={streamBufferItems}
                   />
                 </View>
-                <View className="flex-row items-center gap-3 px-4 py-4">
+                <View className="flex-row items-center gap-3 border-b-2 border-zinc-100 px-4 py-4 dark:border-zinc-950">
                   <View className={iconWrapCls}>
                     <MaterialIcons name="storage" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
                   </View>
@@ -861,6 +872,31 @@ export const SettingsYouTubeContent = () => {
                       )
                     }
                     items={streamCacheItems}
+                  />
+                </View>
+                <View className="flex-row items-center gap-3 px-4 py-4">
+                  <View className={iconWrapCls}>
+                    <MaterialIcons name="cloud-download" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+                  </View>
+                  <View className="flex-1">
+                    <NouText className="font-medium">{t('settings.streamPrefetch.label')}</NouText>
+                    <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                      {t('settings.streamPrefetch.hint')}
+                    </NouText>
+                  </View>
+                  <NouMenu
+                    trigger={
+                      isWeb ? (
+                        <NouButton size="1" variant="outline" onPress={() => {}}>
+                          {settings.streamPrefetchMinutes === 0
+                            ? t('settings.streamPrefetch.off')
+                            : `${settings.streamPrefetchMinutes} min`}
+                        </NouButton>
+                      ) : (
+                        'ellipsis'
+                      )
+                    }
+                    items={streamPrefetchItems}
                   />
                 </View>
               </>,

@@ -41,8 +41,11 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.datasource.CacheDataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.cache.CacheWriter
+import java.io.IOException
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -78,6 +81,7 @@ internal object PKVideoPlayer {
     initialZoom: Int,
     bufferMinutes: Int,
     cacheMb: Int,
+    prefetchMinutes: Int,
     onClosed: (Boolean, Int) -> Unit,
   ) {
     require(initialIndex in sources.indices)
@@ -224,10 +228,92 @@ internal object PKVideoPlayer {
     var locked = false
     lateinit var startTimeout: Runnable
 
+    // Background full download of the current progressive stream into the disk
+    // cache: once the configured minutes have been watched, the rest of the
+    // file lands on disk ahead of the playback, so the network stops mattering.
+    @Volatile var prefetchCancelled = false
+    var prefetchThread: Thread? = null
+    var prefetchKey = ""
+
+    val isProgressive: Boolean
+      get() = sources.getOrNull(currentIndex)?.url?.substringBefore('?')?.lowercase()?.let {
+        !it.endsWith(".m3u8") && !it.endsWith(".mpd")
+      } ?: false
+
+    fun cancelPrefetch() {
+      prefetchCancelled = true
+      prefetchThread?.interrupt()
+      prefetchThread = null
+      prefetchKey = ""
+    }
+
+    fun startPrefetch(cache: androidx.media3.datasource.cache.SimpleCache, url: String) {
+      prefetchKey = url
+      prefetchThread = Thread({
+        try {
+          val source = sources[currentIndex]
+          val upstream = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(
+              buildMap {
+                if (source.referer.startsWith("http://") || source.referer.startsWith("https://")) {
+                  put("Referer", source.referer)
+                }
+                put("User-Agent", source.userAgent.ifBlank { MOBILE_UA })
+                if (source.cookies.isNotBlank()) put("Cookie", source.cookies)
+              },
+            )
+          val dataSource = CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(upstream)
+            .createDataSource() as CacheDataSource
+          val spec = DataSpec.Builder()
+            .setUri(android.net.Uri.parse(url))
+            .setLength(C.LENGTH_UNSET)
+            .build()
+          val writer = CacheWriter(dataSource, spec, ByteArray(512 * 1024), null)
+          while (!prefetchCancelled && !Thread.currentThread().isInterrupted) {
+            try {
+              // Skips the stretches already on disk, then keeps downloading;
+              // the player reads what is complete and falls back to its own
+              // connection for the span being written, so nothing stalls.
+              writer.cache()
+              break // the whole stream is on disk
+            } catch (error: IOException) {
+              if (prefetchCancelled) break
+              // Network hiccup: pick up again from where it stopped.
+              Thread.sleep(2_000)
+            }
+          }
+        } catch (_: Exception) {
+          // A closed player or an interrupted read simply ends the prefetch.
+        }
+      }, "pk-prefetch").apply { start() }
+    }
+
+    val prefetchCheck = object : Runnable {
+      override fun run() {
+        if (!prefetchCancelled) {
+          val cache = if (cacheMb > 0) StreamCache.get(activity, cacheMb) else null
+          val url = sources.getOrNull(currentIndex)?.url
+          if (cache != null && prefetchMinutes > 0 && !failed && url != null && isProgressive &&
+            player.duration > 0 && player.currentPosition >= prefetchMinutes * 60_000L &&
+            prefetchThread == null && prefetchKey != url
+          ) {
+            startPrefetch(cache, url)
+          }
+          handler.postDelayed(this, 5_000)
+        }
+      }
+    }
+    handler.postDelayed(prefetchCheck, 5_000)
+    lateinit var startTimeout: Runnable
+
     fun loadStream(index: Int, positionMs: Long = C.TIME_UNSET, playWhenReady: Boolean = true) {
       val source = sources[index]
       currentIndex = index
       currentStarted = false
+      if (prefetchKey != source.url) cancelPrefetch()
       // What the page's own player would send: its frame as the referer, its
       // origin, its browser user agent and its cookies.
       val headers = buildMap {
@@ -654,6 +740,8 @@ internal object PKVideoPlayer {
     }
     dialog.setOnDismissListener {
       handler.removeCallbacks(startTimeout)
+      handler.removeCallbacks(prefetchCheck)
+      cancelPrefetch()
       hud.removeCallbacks(hideHud)
       view.player = null
       player.release()
