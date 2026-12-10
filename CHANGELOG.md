@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.122] - 2026-12-10
+
+### Fixed
+
+- Les liens externes de YouTube (descriptions, commentaires, liens ouverts dans un nouvel onglet) ouvrent directement leur destination dans le navigateur, sans rester bloqués sur l’interstitiel « quitter YouTube ? ».
+
 ## [2026.12.121] - 2026-12-10
 
 ### Added
