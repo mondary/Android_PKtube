@@ -13,7 +13,6 @@ export type PKWebViewRef = {
   thumbnail(): Promise<string>
   controlVideo(id: string, action: string, value: number): Promise<boolean>
   loadUrl(url: string): Promise<void>
-  adoptSession(windowId: string): Promise<void>
   goBack(): Promise<void>
   goForward(): Promise<void>
   reload(): Promise<void>
@@ -61,6 +60,7 @@ export type PKWebViewProps = {
   style?: any
   ref?: React.Ref<any>
   onNavigate?: (event: { nativeEvent: PKWebState }) => void
+  onOpenLink?: (event: { nativeEvent: { url: string } }) => void
   onMessage?: (event: {
     nativeEvent: {
       type: string
@@ -74,7 +74,6 @@ export type PKWebViewProps = {
       userAgent?: string
       playing?: boolean
       muted?: boolean
-      windowId?: string
     }
   }) => void
 }

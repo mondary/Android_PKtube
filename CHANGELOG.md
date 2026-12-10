@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.113] - 2026-12-10
+
+### Fixed
+
+- Les liens qui ouvrent une nouvelle fenêtre (X, `target="_blank"`, `window.open`) s’ouvrent dans un onglet normal du navigateur, sans la fenêtre native qui faisait planter l’application.
+
 ## [2026.12.112] - 2026-12-10
 
 ### Fixed

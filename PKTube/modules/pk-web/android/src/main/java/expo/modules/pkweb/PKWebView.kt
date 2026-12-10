@@ -52,7 +52,6 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebResponse
-import java.util.concurrent.ConcurrentHashMap
 
 private typealias PromptResponse = GeckoSession.PromptDelegate.PromptResponse
 
@@ -65,6 +64,7 @@ private val STREAM_URL = Regex("\\.(m3u8|mpd|mp4|m4v|webm|mov|mkv|flv|avi|m4a|mp
 class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, appContext), MediaSession.Delegate {
   private val onNavigate by EventDispatcher()
   private val onMessage by EventDispatcher()
+  private val onOpenLink by EventDispatcher()
 
   // Subclassed only so the keyboard treats the page as a text field.
   private inner class Engine(context: Context) : GeckoView(context) {
@@ -87,18 +87,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     private const val MEDIA_CHANNEL_ID = "browser-media"
     private const val MEDIA_NOTIFICATION_ID = 424243
     private const val MEDIA_NOTIFICATION_TAG = "pkweb-media"
-    // Sessions Gecko asked for with window.open()/target=_blank, waiting for
-    // the browser to open the tab that will show them.
-    private val pendingWindows = ConcurrentHashMap<String, GeckoSession>()
-    private var pendingWindowSequence = 0
-
-    fun registerPendingWindow(session: GeckoSession): String {
-      val id = "popup-${pendingWindowSequence++}"
-      pendingWindows[id] = session
-      return id
-    }
-
-    fun takePendingWindow(id: String): GeckoSession? = pendingWindows.remove(id)
   }
 
   // The shade's media notification for the page's own player (X, Instagram,
@@ -327,31 +315,13 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       return GeckoResult.deny()
     }
 
-    // A link that opens a new window (target=_blank, window.open) becomes a
-    // normal browser tab instead of a native popup. Gecko needs a session back
-    // right away, so it is created here and handed over when the tab mounts.
+    // Send target="_blank" through the app tab strip, preserving the browser
+    // chrome and its sharing, download and extension features. Returning null
+    // blocks the child window: the tab strip loads the URL in its own session.
     override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
-      if (closed) return null
-      val child = GeckoSession(settings())
-      child.contentDelegate = object : GeckoSession.ContentDelegate {
-        override fun onCloseRequest(session: GeckoSession) {
-          session.close()
-        }
-
-        override fun onCrash(session: GeckoSession) {
-          session.close()
-        }
-      }
-      if (!child.isOpen) {
-        try {
-          child.open(runtime)
-        } catch (_: Exception) {
-          return null
-        }
-      }
-      val windowId = registerPendingWindow(child)
-      onMessage(mapOf("type" to "open-window", "url" to uri, "windowId" to windowId))
-      return GeckoResult.fromValue(child)
+      if (closed || !uri.startsWith("http://") && !uri.startsWith("https://")) return null
+      onOpenLink(mapOf("url" to uri))
+      return null
     }
   }
 
@@ -759,21 +729,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     }
   }
 
-  /**
-   * Shows a session Gecko opened for a window.open()/target=_blank link in
-   * this tab, replacing the blank one. Called once the browser has opened the
-   * tab that owns this view.
-   */
-  fun adoptSession(id: String) {
-    val child = takePendingWindow(id) ?: return
-    if (!child.isOpen) return
-    val previous = session
-    session = child
-    attach(child)
-    browser.setSession(child)
-    session.textInput.setView(browser)
-    if (previous !== child && previous.isOpen) previous.close()
-  }
+
 
   // The toolbar follows the finger: a drag up (the page scrolls down) hides it
   // and a drag down brings it back. The engine still gets every event.

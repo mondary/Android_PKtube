@@ -1,0 +1,1 @@
+- Links that open a new window now open in a normal browser tab instead of the native window that crashed the app

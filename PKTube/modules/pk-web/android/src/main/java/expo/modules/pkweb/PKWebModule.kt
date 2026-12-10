@@ -118,7 +118,7 @@ class PKWebModule : Module() {
     AsyncFunction("updateExtensions") Coroutine { -> Gecko.updateAll(context()) }
 
     View(PKWebView::class) {
-      Events("onNavigate", "onMessage")
+      Events("onNavigate", "onMessage", "onOpenLink")
       OnViewDestroys { it.close() }
       AsyncFunction("thumbnail") Coroutine { view: PKWebView -> view.thumbnail() }
       AsyncFunction("controlVideo") Coroutine { view: PKWebView, id: String, action: String, value: Double ->
@@ -126,7 +126,6 @@ class PKWebModule : Module() {
       }
 
       AsyncFunction("loadUrl") Coroutine { view: PKWebView, url: String -> onMain { view.loadUrl(url) } }
-      AsyncFunction("adoptSession") Coroutine { view: PKWebView, id: String -> onMain { view.adoptSession(id) } }
       AsyncFunction("goBack") Coroutine { view: PKWebView -> onMain { view.goBack() } }
       AsyncFunction("goForward") Coroutine { view: PKWebView -> onMain { view.goForward() } }
       AsyncFunction("reload") Coroutine { view: PKWebView -> onMain { view.reload() } }
