@@ -1,0 +1,1 @@
+- In-app updates: the chosen channel (Stable or Dev) is now actually passed to the native updater, so Dev pre-releases like 109 finally appear on the Dev channel

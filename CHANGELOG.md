@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.110] - 2026-12-10
+
+### Fixed
+
+- Mise à jour depuis l’app : le canal choisi (Stable ou Dev) est maintenant réellement transmis au vérificateur. Les pré-versions comme la 109 apparaissent enfin sur le canal Dev.
+
 ## [2026.12.109] - 2026-12-10
 
 ### Fixed

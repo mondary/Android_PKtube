@@ -34,8 +34,8 @@ export interface MainClient {
   setBlocklist(blocklist: unknown): Promise<void> | void
   setBlockAds(enabled: boolean): Promise<void> | void
   isUpdateSupported(): Promise<boolean>
-  checkForUpdate(): Promise<UpdateCheckResult>
-  downloadUpdate?(): Promise<{ status: 'downloaded' | 'not-available' | 'error'; version?: string; size?: number; message?: string }>
+  checkForUpdate(channel?: string): Promise<UpdateCheckResult>
+  downloadUpdate?(channel?: string): Promise<{ status: 'downloaded' | 'not-available' | 'error'; version?: string; size?: number; message?: string }>
   installUpdate?(): Promise<{ status: string }>
   quitAndInstall(): Promise<void> | void
   discordLogin(): Promise<{ loggedIn: boolean }>
@@ -123,25 +123,26 @@ export const mainClient: MainClient = {
   async isUpdateSupported() {
     return isAndroid
   },
-  async checkForUpdate() {
+  async checkForUpdate(channel?: string) {
     if (!isAndroid) {
       return { status: 'not-available' }
     }
-    const check = (NouTubeViewModule as { checkForUpdate?: () => Promise<UpdateCheckResult> }).checkForUpdate
+    const check = (NouTubeViewModule as { checkForUpdate?: (channel?: string) => Promise<UpdateCheckResult> })
+      .checkForUpdate
     if (typeof check !== 'function') {
       return { status: 'not-available' }
     }
-    return check()
+    return check(channel)
   },
-  async downloadUpdate() {
+  async downloadUpdate(channel?: string) {
     if (!isAndroid) {
       return { status: 'not-available' }
     }
-    const download = (NouTubeViewModule as { downloadUpdate?: () => Promise<any> }).downloadUpdate
+    const download = (NouTubeViewModule as { downloadUpdate?: (channel?: string) => Promise<any> }).downloadUpdate
     if (typeof download !== 'function') {
       return { status: 'error', message: 'download API unavailable' }
     }
-    return download()
+    return download(channel)
   },
   async installUpdate() {
     if (!isAndroid) {
