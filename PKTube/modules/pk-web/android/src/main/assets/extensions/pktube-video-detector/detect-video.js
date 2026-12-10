@@ -139,10 +139,11 @@
             const box = video.getBoundingClientRect()
             state.rect = [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)]
             state.pixels = video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0
-            // A frame reports its position inside itself, so it also says
-            // whether it is the top document.
-            state.top = window.top === window
           }
+          // A frame reports its position inside itself, so it also says
+          // whether it is the top document. This is cheap and the corner
+          // player needs it even before PKTube attaches its controls.
+          state.top = window.top === window
           port.postMessage(JSON.stringify(state))
         } catch { /* the port is closing */ }
       }
@@ -312,6 +313,9 @@
         kind: 'title',
         title: video.getAttribute('aria-label') || video.title || document.title || location.hostname,
       }))
+      // One state as soon as the port exists: a video that started playing
+      // before the scan attached it would otherwise never reach the app.
+      sendState(true)
     } catch { /* The next scan retries when the native delegate is ready. */ }
   }
   const scan = () => {

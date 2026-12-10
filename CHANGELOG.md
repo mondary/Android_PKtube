@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.120] - 2026-12-10
+
+### Fixed
+
+- Le mini-lecteur d’un site (bouton « réduire ») fonctionne à nouveau : la première position d’une vidéo déjà lancée est envoyée dès que le détecteur la voit, même si ses contrôles ne sont pas encore attachés.
+
 ## [2026.12.119] - 2026-12-10
 
 ### Fixed
