@@ -1,0 +1,4 @@
+- Settings are now organized into five categories: YouTube, Player & gestures, Interface, General & network, System
+- Sync is no longer offered in the app (it depended on the upstream service); local backup and restore remain under System
+- Local history is grouped together: choose whether it is kept in General & network, and open it from System
+- The floating button colour now lives in Interface with the other appearance settings

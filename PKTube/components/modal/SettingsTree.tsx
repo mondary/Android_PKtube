@@ -19,6 +19,7 @@ import { SettingsModalTabSync } from './SettingsModalTabSync'
 import {
   SettingsActionRow,
   SettingsAppearanceContent,
+  SettingsFabColorContent,
   SettingsPreferencesContent,
   SettingsToolsContent,
   SettingsTransferContent,
@@ -48,7 +49,11 @@ export const iconWrapCls =
 
 export type SettingsPage =
   | 'home'
-  | 'preferences'
+  | 'youtube'
+  | 'player'
+  | 'interface'
+  | 'general'
+  | 'system'
   | 'blocklist'
   | 'styles'
   | 'tools'
@@ -228,7 +233,11 @@ export const SettingsTree = forwardRef<
 
   const pageMeta = {
     home: { title: t('settings.label') },
-    preferences: { title: t('settings.preferences') },
+    youtube: { title: t('settings.groupYouTube') },
+    player: { title: t('settings.categoryPlayer') },
+    interface: { title: t('settings.categoryInterface') },
+    general: { title: t('settings.categoryGeneral') },
+    system: { title: t('settings.categorySystem') },
     blocklist: { title: t('settings.blocklist.label') },
     styles: { title: t('settings.userStyles.label') },
     tools: { title: t('settings.tools') },
@@ -243,21 +252,49 @@ export const SettingsTree = forwardRef<
     switch (currentPage) {
       case 'home':
         return (
-          <View className="gap-8">
-            <SettingsSection label="PKTube" badge={<PkBadge />}>
-              <View className={surfaceCls}>
-                <SettingsNavRow
-                  title={t('settings.preferences')}
-                  description={t('settings.preferencesAllHint')}
-                  icon="tune"
-                  badge={<PkBadge />}
-                  onPress={() => pushPage('preferences')}
-                  isLast
-                />
-              </View>
-            </SettingsSection>
+          <View className="gap-6">
+            <View className={surfaceCls}>
+              <SettingsNavRow
+                title={t('settings.groupYouTube')}
+                description={t('settings.categoryYouTubeHint')}
+                icon="smart-display"
+                onPress={() => pushPage('youtube')}
+              />
+              <SettingsNavRow
+                title={t('settings.categoryPlayer')}
+                description={t('settings.categoryPlayerHint')}
+                icon="tune"
+                onPress={() => pushPage('player')}
+              />
+              <SettingsNavRow
+                title={t('settings.categoryInterface')}
+                description={t('settings.categoryInterfaceHint')}
+                icon="palette"
+                onPress={() => pushPage('interface')}
+              />
+              <SettingsNavRow
+                title={t('settings.categoryGeneral')}
+                description={t('settings.categoryGeneralHint')}
+                icon="settings"
+                onPress={() => pushPage('general')}
+              />
+              <SettingsNavRow
+                title={t('settings.categorySystem')}
+                description={t('settings.categorySystemHint')}
+                icon="folder"
+                meta={`v${version}`}
+                onPress={() => pushPage('system')}
+                isLast
+              />
+            </View>
+            <NouText className="text-center text-xs text-zinc-500 dark:text-zinc-600">PKTube v{version}</NouText>
+          </View>
+        )
 
-            <SettingsSection label={t('settings.groupYouTube')}>
+      case 'youtube':
+        return (
+          <View className="gap-6">
+            <SettingsSection label={t('settings.customization')}>
               <View className={surfaceCls}>
                 <SettingsNavRow
                   title={t('settings.blocklist.label')}
@@ -270,21 +307,33 @@ export const SettingsTree = forwardRef<
                   description={t('settings.userStyles.hint')}
                   icon="brush"
                   onPress={() => pushPage('styles')}
-                />
-                <SettingsNavRow
-                  title={t('menus.localHistory')}
-                  description={t('settings.historyHint')}
-                  icon="history"
-                  onPress={() => ui$.historyModalOpen.set(true)}
                   isLast
                 />
               </View>
             </SettingsSection>
+            <SettingsYouTubeContent />
+          </View>
+        )
 
-            <SettingsSection label={t('settings.tools')}>
-              <View className={surfaceCls}>
-                {nIf(
-                  isAndroid,
+      case 'player':
+        return <SettingsPkContent />
+
+      case 'interface':
+        return (
+          <View className="gap-6">
+            {nIf(isAndroid, <SettingsFabColorContent />)}
+            <SettingsAppearanceContent />
+          </View>
+        )
+
+      case 'general':
+        return (
+          <View className="gap-6">
+            <SettingsPreferencesContent />
+            {nIf(
+              isAndroid && showShellTools,
+              <SettingsSection label={t('web.extensions')}>
+                <View className={surfaceCls}>
                   <SettingsNavRow
                     title={t('web.extensions')}
                     description={t('settings.extensionsHint')}
@@ -294,22 +343,51 @@ export const SettingsTree = forwardRef<
                       openWebBrowser()
                       ui$.webExtensionsOpen.set(true)
                     }}
-                  />,
-                )}
-                <SettingsNavRow
-                  title={t('sync.label')}
-                  description={user?.email || t('settings.syncHintShort')}
-                  icon="sync"
-                  meta={formatPlanLabel(plan)}
-                  onPress={() => pushPage('sync')}
-                />
+                    isLast
+                  />
+                </View>
+              </SettingsSection>,
+            )}
+            {nIf(
+              !!renderSync,
+              <SettingsSection label={t('sync.label')}>
+                <View className={surfaceCls}>
+                  <SettingsNavRow
+                    title={t('sync.label')}
+                    description={user?.email || t('settings.syncHintShort')}
+                    icon="sync"
+                    meta={formatPlanLabel(plan)}
+                    onPress={() => pushPage('sync')}
+                    isLast
+                  />
+                </View>
+              </SettingsSection>,
+            )}
+          </View>
+        )
+
+      case 'system':
+        return (
+          <View className="gap-6">
+            <SettingsSection label={t('settings.data')}>
+              <View className={surfaceCls}>
                 <SettingsNavRow
                   title={t('settings.transfer')}
                   description={t('settings.transferHint')}
                   icon="import-export"
                   onPress={() => pushPage('transfer')}
-                  isLast={!showShellTools}
+                  isLast={!showShellTools && isWeb}
                 />
+                {nIf(
+                  !isWeb,
+                  <SettingsNavRow
+                    title={t('menus.localHistory')}
+                    description={t('settings.historyHint')}
+                    icon="history"
+                    onPress={() => ui$.historyModalOpen.set(true)}
+                    isLast={!showShellTools}
+                  />,
+                )}
                 {nIf(
                   showShellTools,
                   <SettingsNavRow
@@ -322,7 +400,6 @@ export const SettingsTree = forwardRef<
                 )}
               </View>
             </SettingsSection>
-
             <SettingsSection label={t('about.label')}>
               <View className={surfaceCls}>
                 <SettingsNavRow
@@ -331,50 +408,11 @@ export const SettingsTree = forwardRef<
                   icon="info-outline"
                   meta={`v${version}`}
                   onPress={() => pushPage('about')}
-                  isLast={!updateSupported}
+                  isLast
                 />
-                {nIf(
-                  updateSupported,
-                  <>
-                    <View className="flex-row items-center gap-3 border-b-2 border-zinc-100 px-4 py-4 dark:border-zinc-950">
-                      <View className={iconWrapCls}>
-                        <MaterialIcons name="science" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
-                      </View>
-                      <View className="flex-1">
-                        <NouText className="font-medium">{t('update.channel.label')}</NouText>
-                        <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
-                          {t('update.channel.hint')}
-                        </NouText>
-                      </View>
-                      <Segmented
-                        options={[t('update.channel.stable'), t('update.channel.dev')]}
-                        selectedIndex={updateChannel === 'dev' ? 1 : 0}
-                        size={1}
-                        onChange={(index) => settings$.updateChannel.set(index === 1 ? 'dev' : 'stable')}
-                      />
-                    </View>
-                    <SettingsActionRow
-                      label={t('update.check')}
-                      description={`v${version} · ${t('update.checkHint')}`}
-                      icon="system-update"
-                      onPress={() => ui$.updateModalOpen.set(true)}
-                      isLast
-                    />
-                  </>,
-                )}
               </View>
             </SettingsSection>
           </View>
-        )
-
-      case 'preferences':
-        return (
-          <>
-            <SettingsPkContent />
-            <SettingsYouTubeContent />
-            <SettingsPreferencesContent />
-            <SettingsAppearanceContent />
-          </>
         )
 
       case 'blocklist':
@@ -417,6 +455,34 @@ export const SettingsTree = forwardRef<
 
             <SettingsSection label={t('about.updates')}>
               <View className={surfaceCls}>
+                {nIf(
+                  updateSupported,
+                  <>
+                    <View className="flex-row items-center gap-3 border-b-2 border-zinc-100 px-4 py-4 dark:border-zinc-950">
+                      <View className={iconWrapCls}>
+                        <MaterialIcons name="science" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+                      </View>
+                      <View className="flex-1">
+                        <NouText className="font-medium">{t('update.channel.label')}</NouText>
+                        <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                          {t('update.channel.hint')}
+                        </NouText>
+                      </View>
+                      <Segmented
+                        options={[t('update.channel.stable'), t('update.channel.dev')]}
+                        selectedIndex={updateChannel === 'dev' ? 1 : 0}
+                        size={1}
+                        onChange={(index) => settings$.updateChannel.set(index === 1 ? 'dev' : 'stable')}
+                      />
+                    </View>
+                    <SettingsActionRow
+                      label={t('update.check')}
+                      description={`v${version} · ${t('update.checkHint')}`}
+                      icon="system-update"
+                      onPress={() => ui$.updateModalOpen.set(true)}
+                    />
+                  </>,
+                )}
                 <SettingsNavRow
                   title={t('changelog.label')}
                   description={t('changelog.hint')}

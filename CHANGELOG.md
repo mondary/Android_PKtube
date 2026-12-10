@@ -1,5 +1,14 @@
 # Changelog PKTube
 
+## [2026.12.125] - 2026-12-10
+
+### Changed
+
+- **Réglages entièrement réorganisés** en 5 catégories : YouTube, Lecteur & gestes, Interface, Général & réseau, Système.
+- La synchronisation n’est plus proposée dans l’application (elle dépendait du service du projet d’origine) ; la sauvegarde et la restauration locales restent dans **Système**.
+- L’historique local est regroupé au même endroit : on choisit s’il est conservé dans **Général & réseau**, et on l’ouvre depuis **Système**.
+- La couleur du bouton flottant rejoint **Interface**, avec les autres réglages d’apparence.
+
 ## [2026.12.124] - 2026-12-10
 
 ### Added
