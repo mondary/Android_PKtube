@@ -3,7 +3,6 @@ package expo.modules.pkweb
 import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
-import android.app.Dialog
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.content.ClipData
@@ -25,9 +24,6 @@ import android.text.InputType
 import android.util.Log
 import android.util.Base64
 import android.view.View
-import android.view.WindowManager
-import android.widget.Button
-import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -56,6 +52,7 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebResponse
+import java.util.concurrent.ConcurrentHashMap
 
 private typealias PromptResponse = GeckoSession.PromptDelegate.PromptResponse
 
@@ -85,12 +82,23 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     // A TextureView composes with the RN overlays and hidden tabs.
     setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
   }
-  private var popup: Dialog? = null
 
   companion object {
     private const val MEDIA_CHANNEL_ID = "browser-media"
     private const val MEDIA_NOTIFICATION_ID = 424243
     private const val MEDIA_NOTIFICATION_TAG = "pkweb-media"
+    // Sessions Gecko asked for with window.open()/target=_blank, waiting for
+    // the browser to open the tab that will show them.
+    private val pendingWindows = ConcurrentHashMap<String, GeckoSession>()
+    private var pendingWindowSequence = 0
+
+    fun registerPendingWindow(session: GeckoSession): String {
+      val id = "popup-${pendingWindowSequence++}"
+      pendingWindows[id] = session
+      return id
+    }
+
+    fun takePendingWindow(id: String): GeckoSession? = pendingWindows.remove(id)
   }
 
   // The shade's media notification for the page's own player (X, Instagram,
@@ -319,49 +327,30 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       return GeckoResult.deny()
     }
 
-    // Gecko opens this session and associates window.opener itself. Returning the
-    // already-open parent here throws on sign-in flows using window.open().
+    // A link that opens a new window (target=_blank, window.open) becomes a
+    // normal browser tab instead of a native popup. Gecko needs a session back
+    // right away, so it is created here and handed over when the tab mounts.
     override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
-      val current = activity()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return null
-      if (closed || popup != null) return null
+      if (closed) return null
       val child = GeckoSession(settings())
-      val dialog = Dialog(current)
-      val origin = TextView(current).apply { text = Uri.parse(uri).host.orEmpty() }
-      val childView = GeckoView(current).apply {
-        setAutofillEnabled(true)
-        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
-        setSession(child)
-      }
-      child.navigationDelegate = object : GeckoSession.NavigationDelegate {
-        override fun onLocationChange(session: GeckoSession, location: String?,
-          permissions: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
-          origin.text = location?.let(Uri::parse)?.let { "${it.scheme}://${it.authority.orEmpty().substringAfterLast('@')}" }.orEmpty()
+      child.contentDelegate = object : GeckoSession.ContentDelegate {
+        override fun onCloseRequest(session: GeckoSession) {
+          session.close()
+        }
+
+        override fun onCrash(session: GeckoSession) {
+          session.close()
         }
       }
-      child.contentDelegate = object : GeckoSession.ContentDelegate {
-        override fun onCloseRequest(session: GeckoSession) = dialog.dismiss()
-        override fun onCrash(session: GeckoSession) = dialog.dismiss()
+      if (!child.isOpen) {
+        try {
+          child.open(runtime)
+        } catch (_: Exception) {
+          return null
+        }
       }
-      val header = LinearLayout(current).apply {
-        addView(origin, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(Button(current).apply {
-          setText(android.R.string.cancel)
-          setOnClickListener { dialog.dismiss() }
-        })
-      }
-      dialog.setContentView(LinearLayout(current).apply {
-        orientation = LinearLayout.VERTICAL
-        addView(header)
-        addView(childView, LinearLayout.LayoutParams(-1, 0, 1f))
-      })
-      dialog.setOnDismissListener {
-        childView.releaseSession()
-        if (child.isOpen) child.close()
-        popup = null
-      }
-      popup = dialog
-      dialog.show()
-      dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+      val windowId = registerPendingWindow(child)
+      onMessage(mapOf("type" to "open-window", "url" to uri, "windowId" to windowId))
       return GeckoResult.fromValue(child)
     }
   }
@@ -724,7 +713,10 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     )
     .build()
 
-  private fun openSession(): GeckoSession = GeckoSession(settings()).also { created ->
+  private fun openSession(): GeckoSession = GeckoSession(settings()).also(::attach)
+
+  /** Gives a session the page's delegates, opens it and wires its messages. */
+  private fun attach(created: GeckoSession) {
     created.textInput.setDelegate(textInput)
     created.navigationDelegate = navigation
     created.progressDelegate = progressDelegate
@@ -732,7 +724,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
     created.promptDelegate = prompts
     created.permissionDelegate = permissions
     created.setMediaSessionDelegate(this)
-    created.open(runtime)
+    if (!created.isOpen) created.open(runtime)
     Gecko.registerVideoSession(created) { type, detectedUrl, detectedTitle ->
       post {
         if (closed || created !== session) return@post
@@ -765,6 +757,22 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
         )
       }
     }
+  }
+
+  /**
+   * Shows a session Gecko opened for a window.open()/target=_blank link in
+   * this tab, replacing the blank one. Called once the browser has opened the
+   * tab that owns this view.
+   */
+  fun adoptSession(id: String) {
+    val child = takePendingWindow(id) ?: return
+    if (!child.isOpen) return
+    val previous = session
+    session = child
+    attach(child)
+    browser.setSession(child)
+    session.textInput.setView(browser)
+    if (previous !== child && previous.isOpen) previous.close()
   }
 
   // The toolbar follows the finger: a drag up (the page scrolls down) hides it
@@ -888,7 +896,6 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   fun close() {
     if (closed) return
     closed = true
-    popup?.dismiss()
     try {
       context.applicationContext.unregisterReceiver(mediaReceiver)
     } catch (_: Exception) {

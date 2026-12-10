@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.112] - 2026-12-10
+
+### Fixed
+
+- Les liens qui ouvrent une nouvelle fenêtre (X, Instagram, `target="_blank"`) s’ouvrent désormais dans un véritable onglet de PK Vidéocaster, avec la barre d’adresse, les onglets et toutes les commandes, au lieu de la surimpression native avec un bouton Annuler.
+
 ## [2026.12.111] - 2026-12-10
 
 ### Fixed

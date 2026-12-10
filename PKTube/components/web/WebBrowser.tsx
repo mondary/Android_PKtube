@@ -178,6 +178,8 @@ type BrowserTab = {
   players?: DetectedVideo[]
   fullscreenPlayer?: string
   service?: string
+  /** Gecko session created for a window.open()/target=_blank link, adopted on mount. */
+  adoptSessionId?: string
 }
 
 /** Short technical label shown before each stream, e.g. HLS, DASH, MP4. */
@@ -779,7 +781,17 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   useEffect(() => {
     for (const tab of tabs) {
       if (tab.id !== activeId) continue
-      if (loadedIds.current.has(tab.id) || !refs.current[tab.id] || !tab.url || tab.url === 'about:blank') continue
+      if (loadedIds.current.has(tab.id) || !refs.current[tab.id]) continue
+      if (tab.adoptSessionId) {
+        loadedIds.current.add(tab.id)
+        const windowId = tab.adoptSessionId
+        retryNativeViewCall(
+          () => refs.current[tab.id]?.adoptSession(windowId),
+          () => !refs.current[tab.id],
+        )
+        continue
+      }
+      if (!tab.url || tab.url === 'about:blank') continue
       loadedIds.current.add(tab.id)
       retryNativeViewCall(
         () => refs.current[tab.id]?.loadUrl(tab.url),
@@ -867,6 +879,19 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     setTabs((current) => [...current, { id, url: 'about:blank', state: EMPTY }])
     setActiveId(id)
     setAddress('')
+    editingRef.current = false
+  }
+
+  // A page opened a new window (X, Instagram, target=_blank): a normal tab
+  // takes over the Gecko session it created, with the full browser around it.
+  const addPopupTab = (url: string, windowId: string) => {
+    const id = String(nextId.current++)
+    setTabs((current) => [...current, { id, url, state: EMPTY, adoptSessionId: windowId }])
+    setActiveId(id)
+    setAddress(url === 'about:blank' ? '' : url)
+    setTabsOpen(false)
+    setChromeHidden(false)
+    ui$.webHomeOpen.set(false)
     editingRef.current = false
   }
 
@@ -1416,6 +1441,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
               }}
               onMessage={(event) => {
                 const message = event.nativeEvent
+                if (message.type === 'open-window' && message.windowId) {
+                  addPopupTab(message.url || 'about:blank', message.windowId)
+                  return
+                }
                 if (message.type === 'scroll' && message.direction) {
                   if (tab.id === activeIdRef.current && !homeRef.current) setChromeHidden(message.direction === 'down')
                   return

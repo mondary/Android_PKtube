@@ -13,6 +13,7 @@ export type PKWebViewRef = {
   thumbnail(): Promise<string>
   controlVideo(id: string, action: string, value: number): Promise<boolean>
   loadUrl(url: string): Promise<void>
+  adoptSession(windowId: string): Promise<void>
   goBack(): Promise<void>
   goForward(): Promise<void>
   reload(): Promise<void>
@@ -73,6 +74,7 @@ export type PKWebViewProps = {
       userAgent?: string
       playing?: boolean
       muted?: boolean
+      windowId?: string
     }
   }) => void
 }

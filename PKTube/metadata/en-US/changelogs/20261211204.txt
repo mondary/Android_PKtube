@@ -1,0 +1,1 @@
+- Links that open a new window (X, Instagram, target=_blank) now open in a real PK Vidéocaster tab with the address bar, tabs and every control, instead of the native overlay with a Cancel button
