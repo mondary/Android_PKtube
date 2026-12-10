@@ -93,7 +93,7 @@ internal object PKVideoPlayer {
         /* bufferForPlaybackMs = */ 2_500,
         /* bufferForPlaybackAfterRebufferMs = */ 5_000,
       )
-      .setBackBufferMs(120_000)
+      .setBackBuffer(120_000, true)
       .setPrioritizeTimeOverSizeThresholds(true)
       .build()
     val player = ExoPlayer.Builder(activity)
