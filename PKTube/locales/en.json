@@ -698,6 +698,7 @@
     "directStreamHint": "A stream that does not start here plays with the site player (protected session).",
     "minimize": "Shrink to mini player",
     "expandVideo": "Expand video",
+    "sharePage": "Share page",
     "extensionsHint": "These add-ons apply to the PK Vidéocaster browser.",
     "details": "Details",
     "longPressHint": "Long-press a source to manage it.",

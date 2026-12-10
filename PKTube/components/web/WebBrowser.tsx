@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
+import { Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, Share, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -441,6 +441,96 @@ function AudibleBubble() {
   )
 }
 
+const SHARE_CHIP_SIZE = 40
+const SHARE_CHIP_MARGIN = 14
+const SHARE_CHIP_POSITION_KEY = 'pktube.shareChip.position'
+
+/**
+ * Green floating button: shares the page being viewed through Android's share
+ * sheet. Draggable like the media chip; the spot is remembered.
+ */
+function ShareChip({ url, title }: { url: string; title?: string }) {
+  const insets = useSafeAreaInsets()
+  const { width, height } = useWindowDimensions()
+  const [saved, setSaved] = useState<{ x: number; y: number } | null>(null)
+  const [drag, setDrag] = useState({ x: 0, y: 0 })
+  const size = SHARE_CHIP_SIZE
+  const roomX = Math.max(1, width - size - SHARE_CHIP_MARGIN * 2)
+  const roomY = Math.max(1, height - insets.top - insets.bottom - size - SHARE_CHIP_MARGIN * 2)
+  const position = saved ?? { x: 1, y: 0.45 }
+  const left = SHARE_CHIP_MARGIN + position.x * roomX
+  const top = insets.top + SHARE_CHIP_MARGIN + position.y * roomY
+  const frame = useRef({ left, top })
+  useEffect(() => {
+    frame.current = { left, top }
+  })
+  useEffect(() => {
+    let active = true
+    void AsyncStorage.getItem(SHARE_CHIP_POSITION_KEY).then((raw) => {
+      if (!active || !raw) return
+      try {
+        const parsed = JSON.parse(raw) as { x: number; y: number }
+        if (Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) setSaved({ x: clamp01(parsed.x), y: clamp01(parsed.y) })
+      } catch { /* A damaged position falls back to the default edge. */ }
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [])
+  const drop = (dx: number, dy: number) => {
+    const next = {
+      x: clamp01((frame.current.left + dx - SHARE_CHIP_MARGIN) / roomX),
+      y: clamp01((frame.current.top + dy - insets.top - SHARE_CHIP_MARGIN) / roomY),
+    }
+    setSaved(next)
+    setDrag({ x: 0, y: 0 })
+    void AsyncStorage.setItem(SHARE_CHIP_POSITION_KEY, JSON.stringify(next)).catch(() => undefined)
+  }
+  const share = () => {
+    void Share.share({ title, message: url }).catch(() => undefined)
+  }
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_event, gesture) => {
+        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6) setDrag({ x: gesture.dx, y: gesture.dy })
+      },
+      onPanResponderRelease: (_event, gesture) => {
+        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) < 6) {
+          setDrag({ x: 0, y: 0 })
+          share()
+          return
+        }
+        drop(gesture.dx, gesture.dy)
+      },
+      onPanResponderTerminate: (_event, gesture) => drop(gesture.dx, gesture.dy),
+    }),
+  ).current
+  return (
+    <View
+      {...pan.panHandlers}
+      style={{ position: 'absolute', left: left + drag.x, top: top + drag.y, width: size, height: size }}
+    >
+      <View
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={t('web.sharePage')}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: '#16a34ae6',
+          elevation: 6,
+        }}
+      >
+        <MaterialIcons name="share" size={20} color="white" />
+      </View>
+    </View>
+  )
+}
+
 function WebBrowserPage({ open, mini, area, pageSize }: {
   open: boolean
   mini: boolean
@@ -511,6 +601,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // page during that hand-off.
   const home = isBrowserHome(activeTab?.url, target, open)
   const chromelessService = isChromelessService(activeTab?.service)
+  // Share chip: every real page can be shared, chromeless services included.
+  const shareUrl = !home && activeTab && activeTab.url !== 'about:blank' ? activeTab.url : ''
   const homeRef = useRef(home)
   const detectedVideos = activeTab?.detectedVideos ?? []
   const players = activeTab?.players ?? []
@@ -534,6 +626,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   }, [fullscreen, playingId])
   const overlay = !!sitePlayer || fullscreen
   const progress = playback[sitePlayer] ?? INITIAL_PROGRESS
+  // The chip hides while a page player owns the screen: its controls win.
+  const shareChipVisible = !mini && !overlay && !locked && !!shareUrl
   // A video can follow into the corner when the page is in fullscreen (the
   // picture fills the view) or when the player is in the page itself.
   const miniReady = (!!playingId && (fullscreen || playback[playingId]?.top === true))
@@ -1730,6 +1824,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           <MaterialIcons name="close" size={18} color="#fff" />
         </Pressable>
       </>}
+      {shareChipVisible && <ShareChip url={shareUrl} title={state.title} />}
     </View>
   )
 }

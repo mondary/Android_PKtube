@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.114] - 2026-12-10
+
+### Added
+
+- PK Vidéocaster : nouveau **bouton vert flottant « Partager »** — un appui partage la page consultée (titre + lien) via la feuille de partage Android, sur X, Instagram ou n’importe quel site. Déplaçable, l’emplacement est mémorisé.
+
 ## [2026.12.113] - 2026-12-10
 
 ### Fixed

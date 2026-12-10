@@ -691,6 +691,7 @@
     "directStreamHint": "Un flux qui ne démarre pas ici se lit avec le lecteur du site (session protégée).",
     "minimize": "Réduire en mini-lecteur",
     "expandVideo": "Agrandir la vidéo",
+    "sharePage": "Partager la page",
     "extensionsHint": "Ces extensions s’appliquent au navigateur PK Vidéocaster.",
     "details": "Détails",
     "longPressHint": "Appui long sur une source pour la gérer.",

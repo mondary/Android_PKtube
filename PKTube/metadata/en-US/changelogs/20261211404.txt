@@ -1,0 +1,1 @@
+- New green floating Share button in PK Vidéocaster: one tap shares the page you're on (title + link) through Android's share sheet, on X, Instagram or any site. Draggable, position remembered.
