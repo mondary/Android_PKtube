@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.116] - 2026-12-10
+
+### Changed
+
+- Le vérificateur de mises à jour n’utilise plus l’API GitHub : il lit le flux Atom public et la redirection `releases/latest`. Fini l’erreur 403 « quota GitHub » lors des mises à jour.
+- Plus aucune référence visible à « NouTube » dans l’application : réglages, synchronisation, notifications, noms de fichiers d’export et aide utilisent PKTube. Le crédit du code d’origine reste dans la licence.
+
 ## [2026.12.115] - 2026-12-10
 
 ### Fixed

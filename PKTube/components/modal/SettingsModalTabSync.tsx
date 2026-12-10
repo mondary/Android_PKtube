@@ -89,7 +89,7 @@ export const SettingsModalTabSync = () => {
     if (!switchBackup) return
     try {
       // A fresh name each time: native saves refuse a file already in the cache.
-      await saveFile(`NouTube_bookmarks_${Date.now()}.csv`, switchBackup.bookmarksCsv)
+      await saveFile(`PKTube_bookmarks_${Date.now()}.csv`, switchBackup.bookmarksCsv)
       await saveFile(settingsBackupFilename(), switchBackup.settingsJson)
     } catch (error) {
       setActionError(getErrorMessage(error))
@@ -250,7 +250,7 @@ export const SettingsModalTabSync = () => {
                   href="https://noutube.inks.page/auth/app"
                   target="_blank"
                 >
-                  Login NouTube
+                  Login PKTube
                 </NouLink>
               </View>
             </View>

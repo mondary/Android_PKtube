@@ -3,7 +3,6 @@ package expo.modules.noutubeview
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
-import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -16,13 +15,18 @@ import java.net.URL
  * `.apk` asset. The APK is downloaded to the app cache and handed to Android's
  * package installer through a FileProvider. Android still shows its own
  * "install this app?" confirmation; a normal app cannot install silently.
+ *
+ * The anonymous GitHub API allows 60 requests an hour per IP and answers 403
+ * once it is spent. The updater therefore reads the public releases Atom feed
+ * (HTML, no quota): the stable tag comes from the releases/latest redirect,
+ * the Dev tag from the feed itself, and the asset URL follows the release
+ * naming convention.
  */
 object NouUpdater {
   private const val REPO = "mondary/Android_PKtube"
-  // The recent releases list, not releases/latest: two builds finishing out of
-  // order leave GitHub's "latest" flag on an older version, which would tell
-  // up-to-date apps to stay put. The newest comparable version wins instead.
-  private const val API = "https://api.github.com/repos/$REPO/releases?per_page=10"
+  private const val FEED = "https://github.com/$REPO/releases.atom"
+  private const val LATEST = "https://github.com/$REPO/releases/latest"
+  private const val DOWNLOAD = "https://github.com/$REPO/releases/download"
   private const val USER_AGENT = "PKTube-Updater"
 
   data class Release(
@@ -32,6 +36,8 @@ object NouUpdater {
     val notes: String,
   )
 
+  private data class FeedEntry(val version: String, val notes: String)
+
   fun currentVersion(context: Context): String {
     return runCatching {
       context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -40,9 +46,8 @@ object NouUpdater {
 
   /** True when `latest` is a newer dotted numeric version than `current`. */
   fun isNewer(latest: String, current: String): Boolean {
-    fun parts(value: String) = value.trim().removePrefix("v").split('.').mapNotNull { it.toIntOrNull() }
-    val a = parts(latest)
-    val b = parts(current)
+    val a = versionParts(latest)
+    val b = versionParts(current)
     if (a.isEmpty()) return false
     for (i in 0 until maxOf(a.size, b.size)) {
       val x = a.getOrElse(i) { 0 }
@@ -53,46 +58,112 @@ object NouUpdater {
   }
 
   fun latestRelease(includePrereleases: Boolean = false): Release? {
-    val conn = URL(API).openConnection() as HttpURLConnection
+    val entries = feedEntries()
+    if (entries.isEmpty()) return null
+    val chosen = if (includePrereleases) {
+      entries.maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
+    } else {
+      val stable = latestStableVersion()
+      if (stable != null) {
+        entries.firstOrNull { it.version == stable } ?: FeedEntry(stable, "")
+      } else {
+        entries.maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
+      }
+    } ?: return null
+    return Release(
+      version = chosen.version,
+      apkUrl = "$DOWNLOAD/v${chosen.version}/PKTube-${chosen.version}-arm64.apk",
+      size = 0L,
+      notes = chosen.notes,
+    )
+  }
+
+  private fun versionParts(value: String) =
+    value.trim().removePrefix("v").split('.').mapNotNull { it.toIntOrNull() }
+
+  private fun compareVersions(a: String, b: String): Int {
+    val pa = versionParts(a)
+    val pb = versionParts(b)
+    for (i in 0 until maxOf(pa.size, pb.size)) {
+      val x = pa.getOrElse(i) { 0 }
+      val y = pb.getOrElse(i) { 0 }
+      if (x != y) return x.compareTo(y)
+    }
+    return 0
+  }
+
+  /** The newest non-prerelease tag, via the public releases/latest redirect. */
+  private fun latestStableVersion(): String? = runCatching {
+    val conn = URL(LATEST).openConnection() as HttpURLConnection
     conn.setRequestProperty("User-Agent", USER_AGENT)
-    conn.setRequestProperty("Accept", "application/vnd.github+json")
+    conn.instanceFollowRedirects = true
+    conn.connectTimeout = 10_000
+    conn.readTimeout = 15_000
+    try {
+      if (conn.responseCode !in 200..299) {
+        null
+      } else {
+        val tag = conn.url.toString().substringAfterLast("/tag/", "")
+        tag.removePrefix("v").ifBlank { null }
+      }
+    } finally {
+      conn.disconnect()
+    }
+  }.getOrNull()
+
+  private fun feedEntries(): List<FeedEntry> {
+    val body = httpGet(FEED)
+    return Regex("<entry>([\\s\\S]*?)</entry>").findAll(body).mapNotNull { match ->
+      val entry = match.groupValues[1]
+      val tag = Regex("/releases/tag/([^\"<]+)").find(entry)?.groupValues?.get(1)
+        ?: return@mapNotNull null
+      val version = tag.removePrefix("v")
+      val content = Regex("<content type=\"html\">([\\s\\S]*?)</content>")
+        .find(entry)
+        ?.groupValues
+        ?.get(1)
+        .orEmpty()
+      FeedEntry(version, htmlToText(content))
+    }.toList()
+  }
+
+  private fun httpGet(url: String): String {
+    val conn = URL(url).openConnection() as HttpURLConnection
+    conn.setRequestProperty("User-Agent", USER_AGENT)
+    conn.setRequestProperty("Accept", "application/atom+xml, text/html;q=0.9")
+    conn.instanceFollowRedirects = true
     conn.connectTimeout = 10_000
     conn.readTimeout = 15_000
     try {
       val code = conn.responseCode
-      if (code == HttpURLConnection.HTTP_NOT_FOUND) {
-        return null
-      }
       if (code !in 200..299) {
         throw IllegalStateException("GitHub a répondu $code")
       }
-      val body = conn.inputStream.bufferedReader().use { it.readText() }
-      val releases = JSONArray(body)
-      var best: Release? = null
-      for (i in 0 until releases.length()) {
-        val json = releases.optJSONObject(i) ?: continue
-        if (json.optBoolean("draft")) continue
-        // Stable skips pre-releases: a dev build reaches it only once promoted.
-        if (!includePrereleases && json.optBoolean("prerelease")) continue
-        val version = json.optString("tag_name").removePrefix("v")
-        val assets = json.optJSONArray("assets") ?: continue
-        for (j in 0 until assets.length()) {
-          val asset = assets.optJSONObject(j) ?: continue
-          if (!asset.optString("name").endsWith(".apk", ignoreCase = true)) continue
-          val candidate = Release(
-            version = version,
-            apkUrl = asset.optString("browser_download_url"),
-            size = asset.optLong("size", 0L),
-            notes = json.optString("body"),
-          )
-          if (best == null || isNewer(candidate.version, best.version)) best = candidate
-          break
-        }
-      }
-      return best
+      return conn.inputStream.bufferedReader().use { it.readText() }
     } finally {
       conn.disconnect()
     }
+  }
+
+  private fun htmlToText(html: String): String {
+    var text = html
+      .replace("&lt;", "<")
+      .replace("&gt;", ">")
+      .replace("&quot;", "\"")
+      .replace("&#39;", "'")
+      .replace("&#x27;", "'")
+    text = Regex("&#(\\d+);").replace(text) { match ->
+      match.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: match.value
+    }
+    text = Regex("&#x([0-9a-fA-F]+);").replace(text) { match ->
+      match.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: match.value
+    }
+    text = text.replace("&amp;", "&")
+    text = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE).replace(text, "\n")
+    text = Regex("</li\\s*>", RegexOption.IGNORE_CASE).replace(text, "\n")
+    text = Regex("<li[^>]*>", RegexOption.IGNORE_CASE).replace(text, "• ")
+    text = Regex("<[^>]+>").replace(text, "")
+    return text.replace(Regex("\\n{3,}"), "\n\n").trim()
   }
 
   fun download(context: Context, url: String, onProgress: (Int) -> Unit): File {

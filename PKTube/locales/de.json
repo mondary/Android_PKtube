@@ -203,15 +203,15 @@
       "hint": "Sprache auswählen oder Systemsprache folgen."
     },
     "importSettings": "Einstellungen importieren",
-    "importSettingsDescription": "Einstellungen aus einer NouTube-Einstellungsdatei wiederherstellen",
+    "importSettingsDescription": "Einstellungen aus einer PKTube-Einstellungsdatei wiederherstellen",
     "importSettingsDone": "Importiert: {{sections}}",
     "exportSettings": "Einstellungen exportieren",
     "groupYouTube": "YouTube",
-    "groupNouTube": "NouTube",
+    "groupPKTube": "PKTube",
     "preferencesComments": "Kommentare",
     "sidebar": "Seitenleiste",
     "preferencesYouTubeHint": "YouTube-Voreinstellungen",
-    "preferencesNouTubeHint": "NouTube-Voreinstellungen"
+    "preferencesPKTubeHint": "PKTube-Voreinstellungen"
   },
   "sync": {
     "label": "Synchronisieren",

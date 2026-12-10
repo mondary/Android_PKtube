@@ -56,8 +56,8 @@ bun run bundle
 )
 
 UNSIGNED="android/app/build/outputs/apk/full/release/app-full-arm64-v8a-release-unsigned.apk"
-OUT="releases/PKTube-${VERSION}-arm64.apk"
-mkdir -p releases
+OUT="../releases/PKTube-${VERSION}-arm64.apk"
+mkdir -p ../releases
 
 if [[ -s "$SIGNING_DIR/release.keystore" ]]; then
   BUILD_TOOLS=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)

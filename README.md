@@ -2,9 +2,9 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.115** · Android · arm64
+Version **2026.12.116** · Android · arm64
 
-PKTube est une application Android pour YouTube et YouTube Music, issue de [NouTube](https://github.com/nonbili/NouTube).
+PKTube est une application Android pour YouTube et YouTube Music.
 
 ## Installation
 
@@ -36,11 +36,9 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 
 La page de présentation, la bannière et le kit média vivent dans [`store/`](store/index.html).
 
-## Projet d’origine
+## Licence
 
-NouTube est également disponible sur [F-Droid](https://f-droid.org/packages/jp.nonbili.noutube), [TestFlight](https://testflight.apple.com/join/kkUdF2hV) et [ordinateur](https://github.com/nonbili/NouTube-Desktop), ainsi qu’en extension pour [Firefox](https://addons.mozilla.org/addon/noutube/) et [Chrome](https://chromewebstore.google.com/detail/noutube/cpmippodfdmialcoaegbbmhpdamodoif).
-
-Consultez les [instructions de contribution](CONTRIBUTING.md) et les [traductions sur Weblate](https://hosted.weblate.org/projects/noutube).
+PKTube est distribué sous licence libre. Les copyrights et crédits du code d’origine figurent dans [LICENSE](LICENSE).
 
 ## Soutenir
 

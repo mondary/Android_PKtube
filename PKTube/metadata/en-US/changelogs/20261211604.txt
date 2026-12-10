@@ -1,0 +1,2 @@
+- Update checker no longer uses the GitHub API: it reads the public Atom feed and the releases/latest redirect, ending the 403 quota errors
+- No visible NouTube branding remains in the app: settings, sync, notifications, export filenames and help use PKTube. The original code credit stays in the licence.
