@@ -290,6 +290,9 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       }
     }
 
+    // Single-page apps (X, Instagram) change addresses without reloading:
+    // NavigationDelegate never sees it, but HistoryDelegate does — and the
+    // share button, the address bar and bookmarks read the URL from there.
     override fun onCanGoForward(session: GeckoSession, value: Boolean) {
       post {
         canGoForward = value
@@ -322,6 +325,22 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       if (closed || !uri.startsWith("http://") && !uri.startsWith("https://")) return null
       onOpenLink(mapOf("url" to uri))
       return null
+    }
+  }
+
+  private val historyDelegate = object : GeckoSession.HistoryDelegate {
+    // X and Instagram push a new address without loading a document:
+    // NavigationDelegate never sees it, HistoryDelegate does. Without this the
+    // address bar and the share button kept the first x.com address.
+    override fun onHistoryStateChange(
+      session: GeckoSession,
+      historyList: GeckoSession.HistoryDelegate.HistoryList,
+    ) {
+      val item = historyList.getOrNull(historyList.currentIndex) ?: return
+      post {
+        url = item.uri
+        publish()
+      }
     }
   }
 
@@ -689,6 +708,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   private fun attach(created: GeckoSession) {
     created.textInput.setDelegate(textInput)
     created.navigationDelegate = navigation
+    created.historyDelegate = historyDelegate
     created.progressDelegate = progressDelegate
     created.contentDelegate = content
     created.promptDelegate = prompts

@@ -1,0 +1,1 @@
+- The share button now sends the exact address of single-page apps (X, Instagram): address changes without a reload were ignored, so shares carried x.com instead of the post URL

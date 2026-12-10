@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.115] - 2026-12-10
+
+### Fixed
+
+- Le bouton « Partager » envoie maintenant l’adresse exacte de la page consultée sur X et les sites à page unique (les changements d’adresse sans rechargement étaient ignorés, d’où un partage limité à x.com).
+
 ## [2026.12.114] - 2026-12-10
 
 ### Added
