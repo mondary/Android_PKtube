@@ -15,12 +15,13 @@ export const toasts$ = observable<ToastItem[]>([])
 const dismissTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
 export function pushToast(message: string, onPress?: () => void) {
+  const text = message.replace(/NouTube/gi, 'PKTube')
   while (toasts$.length >= MAX_TOASTS) {
     dismissToast(toasts$[0].id.get())
   }
 
   const id = `${Date.now()}-${Math.random()}`
-  toasts$.push({ id, message, onPress })
+  toasts$.push({ id, message: text, onPress })
   dismissTimers.set(id, setTimeout(() => dismissToast(id), TOAST_TIMEOUT_MS))
 }
 

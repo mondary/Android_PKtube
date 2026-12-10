@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.117] - 2026-12-10
+
+### Fixed
+
+- Les messages d’erreur (import de réglages, synchronisation, toasts) ne peuvent plus afficher « NouTube » : ils sont nettoyés et parlent de PKTube.
+- Le changelog de la version bureau/web lit désormais les notes de PKTube, plus celles du projet d’origine.
+
 ## [2026.12.116] - 2026-12-10
 
 ### Changed

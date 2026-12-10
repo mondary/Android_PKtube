@@ -1,0 +1,2 @@
+- Error messages (settings import, sync, toasts) can no longer show “NouTube”: they are cleaned and say PKTube
+- The desktop/web changelog now reads PKTube release notes instead of the upstream project's

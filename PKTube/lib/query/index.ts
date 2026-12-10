@@ -38,7 +38,8 @@ const defaultEntitlement: NoutubeEntitlement = {
 }
 
 function getErrorMessage(payload: any, fallback?: string) {
-  return payload?.error?.json?.message || payload?.message || fallback || 'Request failed'
+  const message = payload?.error?.json?.message || payload?.message || fallback || 'Request failed'
+  return String(message).replace(/NouTube/gi, 'PKTube')
 }
 
 async function callNoutubeApi<T>(

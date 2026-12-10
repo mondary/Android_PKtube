@@ -3,9 +3,11 @@ import { Appearance } from 'react-native'
 import { getToastColors } from './toast-theme'
 
 export function showToast(msg: string) {
+  // No upstream branding may leak from an error string into the UI.
+  const text = msg.replace(/NouTube/gi, 'PKTube')
   // Appearance follows settings$.theme, falling back to the system scheme.
   const colors = getToastColors(Appearance.getColorScheme() !== 'light')
-  toast(msg, {
+  toast(text, {
     icon: '🦦',
     style: { background: colors.background, color: colors.text },
   })

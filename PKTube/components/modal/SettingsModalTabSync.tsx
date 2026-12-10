@@ -49,7 +49,8 @@ const SettingsBadge: React.FC<{ label: string }> = ({ label }) => {
   )
 }
 
-const getErrorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
+const getErrorMessage = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error)).replace(/NouTube/gi, 'PKTube')
 
 export const SettingsModalTabSync = () => {
   const tw = useTwColor()
