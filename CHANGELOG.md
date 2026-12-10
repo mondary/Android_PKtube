@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.109] - 2026-12-10
+
+### Fixed
+
+- Bouton flottant des services : le relâcher près d’un bord le recolle à ce bord. Il peut à nouveau être décroché du côté droit puis remis à droite.
+
 ## [2026.12.108] - 2026-12-10
 
 ### Added

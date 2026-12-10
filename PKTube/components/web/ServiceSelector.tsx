@@ -8,6 +8,7 @@ import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
+import { snapToEdge } from '@/lib/service-navigation'
 import { NouText } from '../NouText'
 
 const SIZE = 44
@@ -52,9 +53,11 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value))
   const drop = (dx: number, dy: number) => {
     const { left: startLeft, top: startTop } = frame.current
+    // Released near an edge, the button sticks back onto it: otherwise a drag
+    // that ends a few pixels short leaves it floating away from the side.
     settings$.webFabPosition.set({
-      x: clamp((startLeft + dx - MARGIN) / roomX, 1),
-      y: clamp((startTop + dy - MARGIN) / roomY, 1),
+      x: snapToEdge(clamp((startLeft + dx - MARGIN) / roomX, 1), roomX),
+      y: snapToEdge(clamp((startTop + dy - MARGIN) / roomY, 1), roomY),
     })
     setDrag({ x: 0, y: 0 })
   }

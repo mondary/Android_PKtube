@@ -1,0 +1,1 @@
+- Floating service button: releasing it near an edge sticks it back onto that edge, including the right side after detaching it
