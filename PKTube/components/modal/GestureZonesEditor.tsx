@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { PanResponder, Pressable, View, useColorScheme, type GestureResponderHandlers } from 'react-native'
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { PanResponder, Pressable, View, useColorScheme, type GestureResponderHandlers, type ViewInstance } from 'react-native'
 import { clsx } from '@/lib/utils'
 import { useValue } from '@legendapp/state/react'
 import { settings$ } from '@/states/settings'
@@ -9,6 +9,7 @@ import MaterialIcons, { type MaterialIconsIconName } from '@react-native-vector-
 import { t } from 'i18next'
 
 const ACTIONS: GestureAction[] = ['brightness', 'volume', 'none']
+const HANDLE_WIDTH = 28
 
 const zoneTint = (action: GestureAction) => {
   if (action === 'brightness') return 'rgba(129,140,248,0.4)'
@@ -22,20 +23,20 @@ const zoneIcon = (action: GestureAction): MaterialIconsIconName =>
 const zoneLabel = (action: GestureAction) => t(`settings.gestureZones.actions.${action}`)
 
 const Handle: React.FC<{
-  which: 'left' | 'right'
   position: number
   dragging: boolean
   pan: GestureResponderHandlers
-}> = ({ which, position, dragging, pan }) => (
+  handleRef: Ref<ViewInstance>
+}> = ({ position, dragging, pan, handleRef }) => (
   <View
+    ref={handleRef}
     {...pan}
     style={{
       position: 'absolute',
       top: 0,
       bottom: 0,
-      left: `${position}%`,
-      width: 28,
-      marginLeft: -14,
+      left: position - HANDLE_WIDTH / 2,
+      width: HANDLE_WIDTH,
       alignItems: 'center',
       justifyContent: 'center',
     }}
@@ -69,6 +70,10 @@ const Handle: React.FC<{
  * A mock player with the gesture zones drawn over it: drag the two handles to
  * set the width of each side zone, tap a zone to cycle its action. The middle
  * always stays free for the player's own controls.
+ *
+ * During a drag only native props move. Routing every touch move through
+ * React state made Android rebuild the whole editor on each frame, which
+ * showed as blinking zones instead of a fluid handle.
  */
 export const GestureZonesEditor: React.FC = () => {
   const settings = useValue(settings$)
@@ -76,33 +81,62 @@ export const GestureZonesEditor: React.FC = () => {
   const isDark = colorScheme !== 'light'
   const [width, setWidth] = useState(0)
   const [dragging, setDragging] = useState<'left' | 'right' | null>(null)
-  const [draft, setDraft] = useState<{ leftEnd: number; rightStart: number } | null>(null)
-  const zones = draft ?? { leftEnd: settings.gestureLeftEnd, rightStart: settings.gestureRightStart }
+  const leftZoneRef = useRef<ViewInstance>(null)
+  const rightZoneRef = useRef<ViewInstance>(null)
+  const middleRef = useRef<ViewInstance>(null)
+  const leftHandleRef = useRef<ViewInstance>(null)
+  const rightHandleRef = useRef<ViewInstance>(null)
   const committed = useRef({ leftEnd: 40, rightStart: 60, width: 0 })
-  const draftRef = useRef<{ leftEnd: number; rightStart: number } | null>(null)
+  const dragStart = useRef({ x: 0, leftEnd: 40, rightStart: 60 })
+  const draft = useRef<{ leftEnd: number; rightStart: number } | null>(null)
+
   useEffect(() => {
-    committed.current = { ...zones, width }
+    committed.current = {
+      leftEnd: settings.gestureLeftEnd,
+      rightStart: settings.gestureRightStart,
+      width,
+    }
   })
 
-  const move = (which: 'left' | 'right', x: number) => {
-    const { width: bar } = committed.current
-    if (bar <= 0) return
-    const percent = Math.round((x / bar) * 100)
-    const base = draftRef.current ?? { leftEnd: committed.current.leftEnd, rightStart: committed.current.rightStart }
+  const paint = (zones: { leftEnd: number; rightStart: number }) => {
+    const total = committed.current.width
+    if (total <= 0) return
+    const left = (zones.leftEnd / 100) * total
+    const right = (zones.rightStart / 100) * total
+    leftZoneRef.current?.setNativeProps({ style: { width: left } })
+    rightZoneRef.current?.setNativeProps({ style: { width: total - right } })
+    leftHandleRef.current?.setNativeProps({ style: { left: left - HANDLE_WIDTH / 2 } })
+    rightHandleRef.current?.setNativeProps({ style: { left: right - HANDLE_WIDTH / 2 } })
+    middleRef.current?.setNativeProps({ style: { left, width: right - left } })
+  }
+
+  const move = (which: 'left' | 'right', pageX: number) => {
+    const { width: total } = committed.current
+    if (total <= 0) return
+    const delta = ((pageX - dragStart.current.x) / total) * 100
     const next = which === 'left'
-      ? { ...base, leftEnd: Math.max(GESTURE_ZONE_MIN, Math.min(percent, base.rightStart - GESTURE_ZONE_MIN)) }
-      : {
-          ...base,
-          rightStart: Math.max(base.leftEnd + GESTURE_ZONE_MIN, Math.min(percent, 100 - GESTURE_ZONE_MIN)),
+      ? {
+          leftEnd: Math.max(
+            GESTURE_ZONE_MIN,
+            Math.min(Math.round(dragStart.current.leftEnd + delta), dragStart.current.rightStart - GESTURE_ZONE_MIN),
+          ),
+          rightStart: dragStart.current.rightStart,
         }
-    draftRef.current = next
-    setDraft(next)
+      : {
+          leftEnd: dragStart.current.leftEnd,
+          rightStart: Math.max(
+            dragStart.current.leftEnd + GESTURE_ZONE_MIN,
+            Math.min(Math.round(dragStart.current.rightStart + delta), 100 - GESTURE_ZONE_MIN),
+          ),
+        }
+    draft.current = next
+    paint(next)
   }
 
   const commit = () => {
-    const done = draftRef.current
-    draftRef.current = null
-    setDraft(null)
+    const done = draft.current
+    draft.current = null
+    setDragging(null)
     if (!done) return
     settings$.gestureLeftEnd.set(done.leftEnd)
     settings$.gestureRightStart.set(done.rightStart)
@@ -112,19 +146,21 @@ export const GestureZonesEditor: React.FC = () => {
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (event) => {
+      onPanResponderGrant: (_event, gesture) => {
+        dragStart.current = {
+          x: gesture.x0,
+          leftEnd: committed.current.leftEnd,
+          rightStart: committed.current.rightStart,
+        }
+        draft.current = {
+          leftEnd: committed.current.leftEnd,
+          rightStart: committed.current.rightStart,
+        }
         setDragging(which)
-        move(which, event.nativeEvent.locationX)
       },
-      onPanResponderMove: (event) => move(which, event.nativeEvent.locationX),
-      onPanResponderRelease: () => {
-        setDragging(null)
-        commit()
-      },
-      onPanResponderTerminate: () => {
-        setDragging(null)
-        commit()
-      },
+      onPanResponderMove: (_event, gesture) => move(which, gesture.moveX),
+      onPanResponderRelease: commit,
+      onPanResponderTerminate: commit,
     })
   const leftPan = useMemo(() => makePan('left'), [])
   const rightPan = useMemo(() => makePan('right'), [])
@@ -143,16 +179,24 @@ export const GestureZonesEditor: React.FC = () => {
   }
 
   const reset = () => {
+    draft.current = null
     settings$.gestureLeftEnd.set(40)
     settings$.gestureRightStart.set(60)
     settings$.gestureLeftAction.set('brightness')
     settings$.gestureRightAction.set('volume')
   }
 
+  const leftWidth = (settings.gestureLeftEnd / 100) * width
+  const rightLeft = (settings.gestureRightStart / 100) * width
+
   return (
     <View>
       <View
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        onLayout={(event) => {
+          const next = event.nativeEvent.layout.width
+          setWidth(next)
+          committed.current = { ...committed.current, width: next }
+        }}
         style={{ aspectRatio: 16 / 9, borderRadius: 14, overflow: 'hidden', backgroundColor: '#101013' }}
       >
         {/* Fake player chrome: a playing triangle and a timeline, for scale. */}
@@ -186,6 +230,7 @@ export const GestureZonesEditor: React.FC = () => {
         </View>
         {/* The zones themselves: tap one to cycle its action. */}
         <Pressable
+          ref={leftZoneRef}
           accessibilityRole="button"
           accessibilityLabel={`${zoneLabel(settings.gestureLeftAction)} — ${t('settings.gestureZones.left')}`}
           onPress={() => cycle('left')}
@@ -194,7 +239,7 @@ export const GestureZonesEditor: React.FC = () => {
             left: 0,
             top: 0,
             bottom: 0,
-            width: `${zones.leftEnd}%`,
+            width: leftWidth,
             alignItems: 'center',
             justifyContent: 'center',
             gap: 3,
@@ -209,6 +254,7 @@ export const GestureZonesEditor: React.FC = () => {
           </NouText>
         </Pressable>
         <Pressable
+          ref={rightZoneRef}
           accessibilityRole="button"
           accessibilityLabel={`${zoneLabel(settings.gestureRightAction)} — ${t('settings.gestureZones.right')}`}
           onPress={() => cycle('right')}
@@ -217,7 +263,7 @@ export const GestureZonesEditor: React.FC = () => {
             right: 0,
             top: 0,
             bottom: 0,
-            width: `${100 - zones.rightStart}%`,
+            width: width - rightLeft,
             alignItems: 'center',
             justifyContent: 'center',
             gap: 3,
@@ -232,11 +278,12 @@ export const GestureZonesEditor: React.FC = () => {
           </NouText>
         </Pressable>
         <View
+          ref={middleRef}
           pointerEvents="none"
           style={{
             position: 'absolute',
-            left: `${zones.leftEnd}%`,
-            width: `${zones.rightStart - zones.leftEnd}%`,
+            left: leftWidth,
+            width: Math.max(0, rightLeft - leftWidth),
             top: 0,
             bottom: 0,
             alignItems: 'center',
@@ -247,8 +294,18 @@ export const GestureZonesEditor: React.FC = () => {
             {t('settings.gestureZones.middle')}
           </NouText>
         </View>
-        <Handle which="left" position={zones.leftEnd} dragging={dragging === 'left'} pan={leftPan.panHandlers} />
-        <Handle which="right" position={zones.rightStart} dragging={dragging === 'right'} pan={rightPan.panHandlers} />
+        <Handle
+          position={leftWidth}
+          dragging={dragging === 'left'}
+          pan={leftPan.panHandlers}
+          handleRef={leftHandleRef}
+        />
+        <Handle
+          position={rightLeft}
+          dragging={dragging === 'right'}
+          pan={rightPan.panHandlers}
+          handleRef={rightHandleRef}
+        />
       </View>
       <View className="mt-2 flex-row items-start justify-between gap-3">
         <NouText className="flex-1 text-xs leading-4 text-zinc-600 dark:text-zinc-400">

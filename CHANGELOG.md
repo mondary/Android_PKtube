@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.107] - 2026-12-10
+
+### Fixed
+
+- Réglage des zones de gestes : le glissement des poignées ne clignote plus et reste fluide. Les zones suivent maintenant le doigt en temps réel, sans reconstruire l’aperçu à chaque mouvement.
+
 ## [2026.12.106] - 2026-12-10
 
 ### Added

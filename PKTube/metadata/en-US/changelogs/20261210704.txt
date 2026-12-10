@@ -1,0 +1,1 @@
+- Gesture zone editor: dragging the handles no longer blinks and now follows the finger smoothly
