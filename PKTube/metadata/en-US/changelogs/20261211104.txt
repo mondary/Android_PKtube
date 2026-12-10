@@ -1,0 +1,1 @@
+- Picture-in-Picture: expanding the small window restores the full-screen video instead of leaving it small in the top-left corner

@@ -47,6 +47,10 @@ object NouPictureInPicture {
   // The webview and every ancestor it is clipped by, with the bounds React
   // Native last gave them.
   private val stretchedViews = mutableListOf<Pair<View, Rect>>()
+  // Bounds captured before PiP shrinks the window. Android reports the mode
+  // change after the resize, so capturing them there could save the pinned
+  // size and leave the expanded player small in the top-left corner.
+  private var rememberedBounds: List<Pair<View, Rect>>? = null
   private var decorView: View? = null
   private val decorLayoutListener =
     View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fillWindow() }
@@ -151,6 +155,7 @@ object NouPictureInPicture {
     if (!isSupported(activity) || activity.isInPictureInPictureMode || videoSize == null) {
       return
     }
+    rememberBounds(activity)
     setChromeHidden(true)
     // Android 12+ enters PiP itself from the params above, and does it with a
     // proper transition; entering by hand from here is the older path.
@@ -180,6 +185,7 @@ object NouPictureInPicture {
       return
     }
     val size = videoSize ?: (16 to 9)
+    rememberBounds(activity)
     setChromeHidden(true)
     view?.webView?.evaluateJavascript("window.NouTube?.preparePictureInPicture?.()", null)
     try {
@@ -282,6 +288,20 @@ object NouPictureInPicture {
     owner.webView.evaluateJavascript("window.NouTube?.pause?.()", null)
   }
 
+  private fun rememberBounds(activity: Activity) {
+    val view = view ?: return
+    val decor = activity.window?.decorView ?: return
+    val bounds = mutableListOf<Pair<View, Rect>>()
+    var node: View = view
+    while (node !== decor) {
+      bounds.add(node to Rect(node.left, node.top, node.right, node.bottom))
+      node = node.parent as? View ?: break
+    }
+    if (bounds.isNotEmpty()) {
+      rememberedBounds = bounds
+    }
+  }
+
   // React Native lays its tree out from the shadow tree of a resumed activity,
   // so nothing it commits reaches the pinned window: the webview would keep the
   // bounds -- and the page the viewport -- it had before PiP started. Measure
@@ -300,12 +320,12 @@ object NouPictureInPicture {
     // The webview alone is not enough: its ancestors keep the bounds React
     // Native gave them for the full screen -- the one below the toolbar, say --
     // and clip the webview back down to a band of the pinned window.
-    stretchedViews.clear()
-    var node: View = view
-    while (node !== decor) {
-      stretchedViews.add(node to Rect(node.left, node.top, node.right, node.bottom))
-      node = node.parent as? View ?: break
+    if (rememberedBounds == null) {
+      rememberBounds(activity)
     }
+    val bounds = rememberedBounds ?: return
+    stretchedViews.clear()
+    stretchedViews.addAll(bounds)
     // The window keeps resizing after this -- the transition animates, and the
     // user can resize the PiP window -- so follow it.
     decor.addOnLayoutChangeListener(decorLayoutListener)
@@ -360,19 +380,31 @@ object NouPictureInPicture {
   }
 
   private fun releaseWindow() {
-    decorView?.removeOnLayoutChangeListener(decorLayoutListener)
-    decorView?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(decorPreDrawListener)
+    val decor = decorView
+    decor?.removeOnLayoutChangeListener(decorLayoutListener)
+    decor?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(decorPreDrawListener)
     decorView = null
     hiddenViews.forEach { it.visibility = View.VISIBLE }
     hiddenViews.clear()
-    // Back to where React Native had them; its next commit takes over from here.
-    for ((node, bounds) in stretchedViews.asReversed()) {
-      node.measure(
-        View.MeasureSpec.makeMeasureSpec(bounds.width(), View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(bounds.height(), View.MeasureSpec.EXACTLY),
-      )
-      node.layout(bounds.left, bounds.top, bounds.right, bounds.bottom)
+    // Back to where React Native had them before the window shrank. The
+    // activity only resumes after this callback, so restore once now and once
+    // more after resume: a late React Native pass must not leave the expanded
+    // player pinned at its small top-left size.
+    val snapshot = stretchedViews.toList()
+    fun restore() {
+      for ((node, bounds) in snapshot.asReversed()) {
+        node.measure(
+          View.MeasureSpec.makeMeasureSpec(bounds.width(), View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(bounds.height(), View.MeasureSpec.EXACTLY),
+        )
+        node.layout(bounds.left, bounds.top, bounds.right, bounds.bottom)
+      }
     }
+    restore()
+    decor?.requestLayout()
+    decor?.post { restore() }
+    decor?.postDelayed({ restore() }, 350)
     stretchedViews.clear()
+    rememberedBounds = null
   }
 }

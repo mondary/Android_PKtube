@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.111] - 2026-12-10
+
+### Fixed
+
+- Picture-in-Picture : agrandir la fenêtre réduite restaure la vidéo en plein écran. Elle ne reste plus petite dans le coin supérieur gauche après le retour à l’écran normal.
+
 ## [2026.12.110] - 2026-12-10
 
 ### Fixed
