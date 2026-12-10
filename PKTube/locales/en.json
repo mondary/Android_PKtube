@@ -330,7 +330,15 @@
     "showScriptsButtonHint": "Shows one button per pinned user script. Leave off if you don't use user scripts.",
     "gesturesV9": {
       "label": "Fullscreen gestures",
-      "hint": "Swipe left for brightness, right for volume. Double-tap for ±10 s."
+      "hint": "Swipe on either side for brightness and volume. Double-tap for ±10 s."
+    },
+    "gestureZones": {
+      "side": "Brightness side",
+      "sideHint": "Volume takes the other side. Double-tap still rewinds on the left and forwards on the right.",
+      "width": "Zone width",
+      "widthHint": "Share of the screen each active zone covers; the middle stays gesture-free.",
+      "left": "Left",
+      "right": "Right"
     },
     "fullscreenToolbarV9": {
       "label": "Fullscreen speed/quality bar",

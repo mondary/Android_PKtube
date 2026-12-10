@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.103] - 2026-12-10
+
+### Added
+
+- Paramétrage des zones de gestes en plein écran : choix du côté de la luminosité (le volume prend l’autre côté) et largeur des zones actives (30, 40 ou 50 % de l’écran). Le centre reste sans geste.
+- Le double appui recule toujours à gauche et avance à droite, même lorsque la luminosité est placée à droite.
+
 ## [2026.12.102] - 2026-12-10
 
 ### Fixed

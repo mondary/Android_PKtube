@@ -1,0 +1,2 @@
+- Configure the fullscreen gesture zones: brightness on the left or right, and the width of each active zone (30, 40 or 50 %)
+- Double-tap still rewinds on the left and forwards on the right, even with brightness on the right

@@ -1,3 +1,11 @@
+import {
+  gestureKindAt,
+  gestureSeekSeconds,
+  gestureSideAt,
+  sanitizeGestureBrightnessSide,
+  sanitizeGestureZoneWidth,
+  type GestureSide,
+} from '../lib/gesture-zones'
 import { createLongPressSpeedController } from '../lib/long-press-speed'
 
 const HUD_ID = 'pk-gesture-hud'
@@ -19,7 +27,10 @@ const holdSpeed = createLongPressSpeedController((rate) => {
   heldVideo.playbackRate = rate
 })
 
-const enabled = () => (window.NouTube?.getSettings?.() as any)?.gesturesV9 === true
+const settings = () => (window.NouTube?.getSettings?.() as any) || {}
+const enabled = () => settings().gesturesV9 === true
+const brightnessSide = () => sanitizeGestureBrightnessSide(settings().gestureBrightnessSide)
+const zoneWidth = () => sanitizeGestureZoneWidth(settings().gestureZoneWidth)
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 const fs = () => document.fullscreenElement || (document as any).webkitFullscreenElement
 const player = () => document.getElementById('movie_player')
@@ -102,11 +113,11 @@ function makeHud() {
   return hud
 }
 
-function paint(kind: 'brightness' | 'volume', pct: number) {
+function paint(kind: 'brightness' | 'volume', pct: number, side: GestureSide) {
   const el = makeHud()
   if (!el) return
-  el.style.setProperty('left', kind === 'volume' ? 'auto' : '38px', 'important')
-  el.style.setProperty('right', kind === 'volume' ? '38px' : 'auto', 'important')
+  el.style.setProperty('left', side === 'left' ? '38px' : 'auto', 'important')
+  el.style.setProperty('right', side === 'right' ? '38px' : 'auto', 'important')
   ;(el.querySelector('.ng-icon') as HTMLElement).textContent = kind === 'volume' ? '♪' : '☀'
   ;(el.querySelector('.ng-percent') as HTMLElement).textContent = Math.round(clamp(pct, 0, 100)) + '%'
   ;(el.querySelector('.ng-fill') as HTMLElement).style.height = clamp(pct, 0, 100) + '%'
@@ -142,10 +153,12 @@ function zone(x: number, y: number, target: EventTarget | null) {
   const w = innerWidth
   const h = innerHeight
   if (x < 32 || x > w - 32 || y < h * 0.13 || y > h * 0.87) return null
-  const kind = x < w * 0.4 ? 'brightness' : x > w * 0.6 ? 'volume' : null
+  const side = gestureSideAt(x, w, zoneWidth())
+  if (!side) return null
+  const kind = gestureKindAt(side, brightnessSide())
   if (kind === 'brightness' && typeof a.setBrightness !== 'function') return null
   if (kind === 'volume' && typeof a.setVolumeIndex !== 'function') return null
-  return kind
+  return { kind, side }
 }
 
 function holdTarget(event: TouchEvent) {
@@ -233,8 +246,9 @@ function onTouchStart(e: TouchEvent) {
   gesture = null
   if (e.touches.length !== 1) return
   const t = e.touches[0]
-  const kind = zone(t.clientX, t.clientY, e.target)
-  if (!kind) return
+  const target = zone(t.clientX, t.clientY, e.target)
+  if (!target) return
+  const { kind, side } = target
   let max = 100
   let current: number
   try {
@@ -250,6 +264,7 @@ function onTouchStart(e: TouchEvent) {
   gesture = {
     id: t.identifier,
     kind,
+    side,
     x: t.clientX,
     y: t.clientY,
     initial: current,
@@ -275,7 +290,7 @@ function onTouchMove(e: TouchEvent) {
     }
     if (Math.abs(dy) < 7 || Math.abs(dy) < Math.abs(dx) * 1.2) return
     gesture.active = true
-    paint(gesture.kind, (gesture.initial / gesture.max) * 100)
+    paint(gesture.kind, (gesture.initial / gesture.max) * 100, gesture.side)
   }
   if (e.cancelable) e.preventDefault()
   const v = video() as HTMLVideoElement | null
@@ -296,7 +311,7 @@ function onTouchMove(e: TouchEvent) {
     } else {
       api().setVolumeIndex(token(), value)
     }
-    paint(gesture.kind, (value / gesture.max) * 100)
+    paint(gesture.kind, (value / gesture.max) * 100, gesture.side)
   } catch (err) {
     console.warn('[PKTube gestures]', err)
   }
@@ -320,19 +335,19 @@ function endGesture(e: TouchEvent, cancelled: boolean) {
     if (
       lastTap &&
       now - lastTap.time < 320 &&
-      lastTap.kind === gesture.kind &&
+      lastTap.side === gesture.side &&
       Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 55
     ) {
       if (e.cancelable) e.preventDefault()
       blockClick = { x: t.clientX, y: t.clientY, time: now + 400 }
-      const seconds = gesture.kind === 'brightness' ? -10 : 10
+      const seconds = gestureSeekSeconds(gesture.side)
       try {
         const v = video() as HTMLVideoElement | null
         if (v) v.currentTime = clamp(v.currentTime + seconds, 0, v.duration || Infinity)
       } catch {}
       lastTap = null
     } else {
-      lastTap = { x: t.clientX, y: t.clientY, kind: gesture.kind, time: now }
+      lastTap = { x: t.clientX, y: t.clientY, side: gesture.side, time: now }
     }
   }
   gesture = null
