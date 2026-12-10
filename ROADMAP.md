@@ -40,7 +40,7 @@ depuis la base 79 · `abandonné` = demande retirée et non retenue.
 | 16 | Retrait de la vitesse 0,5× | .101 | `fait` | Toutes les vitesses hors de 1x–2x sont retirées, 0,5× comprise. |
 | 17 | PiP Vidéocaster en quittant l'app (lecture/pause, croix) | .93–.95 | `à refaire` | Trois tentatives, résultat jugé nul. À reprendre à zéro, avec test sur appareil. |
 | 18 | Fermeture du PiP qui arrête le son | .102 | `fait` | La croix ou le glissement vers le bas arrête la lecture ; l’agrandissement la conserve. |
-| 19 | Buffer (portions chargées) sur la timeline | .94 | `à faire` | Demande explicite, isolée du PiP. |
+| 19 | Buffer (portions chargées) sur la timeline | .104 | `fait` | La barre du lecteur de page distingue le buffer de la position, sans combler les trous. |
 | 20 | Vérificateur de mises à jour sans API GitHub (403) | .96 | `à faire` | Vraie panne (quota par IP). Correctif technique indépendant de l'UI. |
 | 21 | Zéro « NouTube » visible | .97–.99 | `à faire` | Tentative ratée (crash). À refaire avec la vue native, le codegen et un test émulateur. |
 | 22 | Docs FR/EN synchronisées + roadmap | .85–.99 | `gardé` | Ce fichier et les README. |

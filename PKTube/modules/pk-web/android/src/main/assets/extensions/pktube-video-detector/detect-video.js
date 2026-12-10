@@ -125,6 +125,9 @@
             kind: 'state',
             current: video.currentTime || 0,
             duration: Number.isFinite(video.duration) ? video.duration : 0,
+            buffered: Array.from({ length: video.buffered.length }, (_, i) => [
+              video.buffered.start(i), video.buffered.end(i),
+            ]),
             paused: video.paused,
             rate: video.playbackRate,
             volume: video.muted ? 0 : video.volume,
@@ -138,7 +141,7 @@
         } catch { /* the port is closing */ }
       }
       const timer = setInterval(() => sendState(), 500)
-      const stateEvents = ['play', 'pause', 'seeked', 'durationchange', 'ended', 'ratechange', 'volumechange']
+      const stateEvents = ['play', 'pause', 'seeked', 'durationchange', 'progress', 'ended', 'ratechange', 'volumechange']
       const onStateChange = () => sendState(true)
       for (const name of stateEvents) {
         video.addEventListener(name, onStateChange)
