@@ -1,0 +1,2 @@
+- Stream buffer ahead is now a setting: keep 1 to 30 minutes ready (5 by default)
+- New optional disk cache for streams (512 MB to 2 GB, off by default): downloads survive the player, replays and rewinds come straight from disk, oldest data evicted automatically

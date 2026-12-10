@@ -41,12 +41,12 @@ class PKWebModule : Module() {
 
     Constant("castSupported") { PKCast.supported }
 
-    AsyncFunction("playVideo") Coroutine { sources: List<PKVideoSource>, initialIndex: Int, zoom: Int ->
+    AsyncFunction("playVideo") Coroutine { sources: List<PKVideoSource>, initialIndex: Int, zoom: Int, bufferMinutes: Int, cacheMb: Int ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
       withContext(Dispatchers.Main) {
         suspendCancellableCoroutine<Map<String, Any>> { continuation ->
           try {
-            PKVideoPlayer.show(activity, sources, initialIndex, zoom) { started, finalZoom ->
+            PKVideoPlayer.show(activity, sources, initialIndex, zoom, bufferMinutes, cacheMb) { started, finalZoom ->
               if (continuation.isActive) continuation.resume(mapOf(
                 "started" to started, "zoom" to finalZoom,
               ))

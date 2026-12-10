@@ -426,6 +426,17 @@
     "playerZoom": {
       "label": "Zoom du lecteur",
       "hint": "0 % montre toute l’image, 100 % la recadre pour remplir l’écran."
+    },
+    "streamBuffer": {
+      "label": "Avance gardée (buffer)",
+      "hint": "Minutes d’avance conservées dans le lecteur de flux. Plus grand = moins de gelures, mais plus de mémoire utilisée."
+    },
+    "streamCache": {
+      "label": "Cache disque des flux",
+      "hint": "Garde les données téléchargées sur le disque, purge des plus anciennes à la taille choisie : relecture et retour arrière instantanés.",
+      "off": "Désactivé",
+      "gb": "Go",
+      "mb": "Mo"
     }
   },
   "sync": {

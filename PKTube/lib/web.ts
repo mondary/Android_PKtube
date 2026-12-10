@@ -11,7 +11,13 @@ export const WEB_HOME = 'https://www.google.com/'
 export const VIDEO_RESIZE_MODES = ['fit', 'zoom', 'fill'] as const
 
 export async function playWebStream(sources: VideoSource[], initialIndex = 0) {
-  const result = await PKWebModule.playVideo(sources, initialIndex, settings$.playerZoom.peek())
+  const result = await PKWebModule.playVideo(
+    sources,
+    initialIndex,
+    settings$.playerZoom.peek(),
+    settings$.streamBufferMinutes.peek(),
+    settings$.streamCacheMb.peek(),
+  )
   if (typeof result.zoom === 'number' && Number.isFinite(result.zoom)) {
     settings$.playerZoom.set(Math.min(100, Math.max(0, Math.round(result.zoom))))
   }

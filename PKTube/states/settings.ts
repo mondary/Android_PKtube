@@ -6,6 +6,7 @@ import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
 import { sanitizeGestureZones, type GestureAction } from '@/lib/gesture-zones'
 import { normalizePlaybackRate } from '@/lib/playback-rate'
+import { sanitizeStreamBufferMinutes, sanitizeStreamCacheMb } from '@/lib/stream-cache'
 import { sanitizeWebServices, type OptionalWebService } from '@/lib/web-services'
 import {
   defaultToolbarButtonOrder,
@@ -54,6 +55,10 @@ export interface SettingsSnapshot {
   watchLaterTab: boolean
   watchLaterSwipe: boolean
   gesturesV9: boolean
+  // How many minutes of a detected stream stay buffered ahead in the native
+  // player, and how much of it is also kept on disk (0 = off).
+  streamBufferMinutes: number
+  streamCacheMb: number
   // The fullscreen player splits in three vertical zones: the sides gesture,
   // the middle stays free for the player's own taps. leftEnd/rightStart are
   // the zone bounds in percent of the screen width.
@@ -232,6 +237,8 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   data.gestureRightStart = zones.rightStart
   data.gestureLeftAction = zones.leftAction
   data.gestureRightAction = zones.rightAction
+  data.streamBufferMinutes = sanitizeStreamBufferMinutes(data.streamBufferMinutes)
+  data.streamCacheMb = sanitizeStreamCacheMb(data.streamCacheMb)
   if (typeof data.disableAutoplay !== 'boolean') {
     data.disableAutoplay = false
   }
@@ -447,6 +454,8 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   watchLaterTab: typeof value?.watchLaterTab === 'boolean' ? value.watchLaterTab : true,
   watchLaterSwipe: value?.pkOptionsV2 ? (typeof value.watchLaterSwipe === 'boolean' ? value.watchLaterSwipe : true) : true,
   gesturesV9: value?.pkOptionsV2 ? (typeof value.gesturesV9 === 'boolean' ? value.gesturesV9 : true) : true,
+  streamBufferMinutes: sanitizeStreamBufferMinutes(value?.streamBufferMinutes),
+  streamCacheMb: sanitizeStreamCacheMb(value?.streamCacheMb),
   gestureLeftEnd: gestureZones.leftEnd,
   gestureRightStart: gestureZones.rightStart,
   gestureLeftAction: gestureZones.leftAction,
@@ -583,6 +592,8 @@ export const settings$ = observable<Store>({
   gestureRightStart: 60,
   gestureLeftAction: 'brightness',
   gestureRightAction: 'volume',
+  streamBufferMinutes: 5,
+  streamCacheMb: 0,
   fullscreenToolbarV9: true,
   cadrageV2: true,
   pkOptionsV2: true,

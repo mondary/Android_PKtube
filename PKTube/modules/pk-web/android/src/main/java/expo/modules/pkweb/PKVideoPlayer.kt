@@ -40,6 +40,7 @@ import androidx.media3.common.ParserException
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.datasource.CacheDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -75,6 +76,8 @@ internal object PKVideoPlayer {
     sources: List<PKVideoSource>,
     initialIndex: Int,
     initialZoom: Int,
+    bufferMinutes: Int,
+    cacheMb: Int,
     onClosed: (Boolean, Int) -> Unit,
   ) {
     require(initialIndex in sources.indices)
@@ -83,17 +86,18 @@ internal object PKVideoPlayer {
     val french = Locale.getDefault().language == "fr"
     val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
     val trackSelector = DefaultTrackSelector(activity)
-    // Watching at 1.5× empties the forward buffer half again as fast: keep
-    // minutes of stream ready instead of the 50 s default, so a speed bump or
-    // a slow server does not stall the picture.
+    // Watching at 1.5× empties the forward buffer half again as fast: keep the
+    // configured minutes ready (was the 50 s default) so a speed bump or a slow
+    // server does not stall the picture.
+    val aheadMs = bufferMinutes.coerceIn(1, 30) * 60_000
     val loadControl = DefaultLoadControl.Builder()
       .setBufferDurationsMs(
-        /* minBufferMs = */ 120_000,
-        /* maxBufferMs = */ 300_000,
+        /* minBufferMs = */ aheadMs,
+        /* maxBufferMs = */ aheadMs,
         /* bufferForPlaybackMs = */ 2_500,
         /* bufferForPlaybackAfterRebufferMs = */ 5_000,
       )
-      .setBackBuffer(120_000, true)
+      .setBackBuffer((aheadMs / 2).coerceAtLeast(30_000), true)
       .setPrioritizeTimeOverSizeThresholds(true)
       .build()
     val player = ExoPlayer.Builder(activity)
@@ -236,7 +240,16 @@ internal object PKVideoPlayer {
         if (source.cookies.isNotBlank()) put("Cookie", source.cookies)
       }
       val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(headers)
-      val media = DefaultMediaSourceFactory(activity).setDataSourceFactory(http).createMediaSource(MediaItem.fromUri(source.url))
+      // With the disk cache on, downloads land in it and stay readable across
+      // players; a span being written by someone else is read from the network
+      // instead of waiting, so playback never stalls behind the prefetch.
+      val diskCache = StreamCache.get(activity, cacheMb)
+      val dataSource: androidx.media3.datasource.DataSource.Factory = if (diskCache != null) {
+        CacheDataSource.Factory().setCache(diskCache).setUpstreamDataSourceFactory(http)
+      } else {
+        http
+      }
+      val media = DefaultMediaSourceFactory(activity).setDataSourceFactory(dataSource).createMediaSource(MediaItem.fromUri(source.url))
       player.setMediaSource(media, positionMs)
       player.playWhenReady = playWhenReady
       handler.removeCallbacks(startTimeout)

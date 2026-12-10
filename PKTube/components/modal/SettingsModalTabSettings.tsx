@@ -42,6 +42,7 @@ import { userStyles$ } from '@/states/user-styles'
 import { useTwColor } from '@/lib/theme'
 import { PkBadge } from './PkBadge'
 import { GestureZonesEditor } from './GestureZonesEditor'
+import { streamBufferChoices, streamCacheChoices } from '@/lib/stream-cache'
 import { setFeedNotificationsEnabled } from '@/lib/feed-notifications'
 import { feederLoop } from '@/lib/feeder'
 import { ToolbarButtonOrderList } from './ToolbarButtonOrderList'
@@ -348,6 +349,13 @@ const clickbaitLabel = (value: (typeof clickbaitOptions)[number]) => {
   if (value === 'default') return t('settings.clickbaitThumbnail.optionDefault')
   return t('settings.clickbaitThumbnail.optionFrame', { n: Number(value.slice(2)) })
 }
+
+const cacheLabel = (mb: number) =>
+  mb === 0
+    ? t('settings.streamCache.off')
+    : mb >= 1024
+      ? `${mb / 1024} ${t('settings.streamCache.gb')}`
+      : `${mb} ${t('settings.streamCache.mb')}`
 
 type ProxyField = 'proxyHost' | 'proxyPort' | 'proxyUsername' | 'proxyPassword'
 
@@ -683,6 +691,28 @@ export const SettingsYouTubeContent = () => {
       ) : undefined,
   }))
 
+  const streamBufferItems = streamBufferChoices.map((minutes) => ({
+    label: `${minutes} min`,
+    handler: () => settings$.streamBufferMinutes.set(minutes),
+    meta:
+      settings.streamBufferMinutes === minutes ? (
+        <MaterialIcons name="check" size={18} color={isDark ? tw('blue-400') : tw('blue-700')} />
+      ) : undefined,
+  }))
+
+  const streamCacheItems = streamCacheChoices.map((mb) => ({
+    label: mb === 0
+      ? t('settings.streamCache.off')
+      : mb >= 1024
+        ? `${mb / 1024} ${t('settings.streamCache.gb')}`
+        : `${mb} ${t('settings.streamCache.mb')}`,
+    handler: () => settings$.streamCacheMb.set(mb),
+    meta:
+      settings.streamCacheMb === mb ? (
+        <MaterialIcons name="check" size={18} color={isDark ? tw('blue-400') : tw('blue-700')} />
+      ) : undefined,
+  }))
+
   const clickbaitMenuItems = clickbaitOptions.map((option) => ({
     label: clickbaitLabel(option),
     handler: () => settings$.clickbaitThumbnail.set(option),
@@ -784,6 +814,57 @@ export const SettingsYouTubeContent = () => {
                 items={zoomMenuItems}
               />
             </View>
+            {nIf(
+              isAndroid,
+              <>
+                <View className="flex-row items-center gap-3 border-b-2 border-zinc-100 px-4 py-4 dark:border-zinc-950">
+                  <View className={iconWrapCls}>
+                    <MaterialIcons name="speed" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+                  </View>
+                  <View className="flex-1">
+                    <NouText className="font-medium">{t('settings.streamBuffer.label')}</NouText>
+                    <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                      {t('settings.streamBuffer.hint')}
+                    </NouText>
+                  </View>
+                  <NouMenu
+                    trigger={
+                      isWeb ? (
+                        <NouButton size="1" variant="outline" onPress={() => {}}>
+                          {settings.streamBufferMinutes} min
+                        </NouButton>
+                      ) : (
+                        'ellipsis'
+                      )
+                    }
+                    items={streamBufferItems}
+                  />
+                </View>
+                <View className="flex-row items-center gap-3 px-4 py-4">
+                  <View className={iconWrapCls}>
+                    <MaterialIcons name="storage" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+                  </View>
+                  <View className="flex-1">
+                    <NouText className="font-medium">{t('settings.streamCache.label')}</NouText>
+                    <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                      {t('settings.streamCache.hint')}
+                    </NouText>
+                  </View>
+                  <NouMenu
+                    trigger={
+                      isWeb ? (
+                        <NouButton size="1" variant="outline" onPress={() => {}}>
+                          {cacheLabel(settings.streamCacheMb)}
+                        </NouButton>
+                      ) : (
+                        'ellipsis'
+                      )
+                    }
+                    items={streamCacheItems}
+                  />
+                </View>
+              </>,
+            )}
             {isAndroid ? (
               <>
                 {/* The mini player is the split watch view: /watch gets a

@@ -534,6 +534,17 @@
     "playerZoom": {
       "label": "Player zoom",
       "hint": "0% shows the whole picture, 100% crops it to fill the screen."
+    },
+    "streamBuffer": {
+      "label": "Buffer ahead",
+      "hint": "Minutes kept ready in the stream player. Larger means fewer freezes and more memory used."
+    },
+    "streamCache": {
+      "label": "Stream disk cache",
+      "hint": "Keeps downloaded data on disk, oldest evicted first at the chosen size: replays and rewinds are instant.",
+      "off": "Off",
+      "gb": "GB",
+      "mb": "MB"
     }
   },
   "native": {

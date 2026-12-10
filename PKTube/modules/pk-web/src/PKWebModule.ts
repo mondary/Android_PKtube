@@ -6,7 +6,13 @@ const unavailable = (name: string) => Promise.reject(new Error(`${name} is only 
 class PKWebModule {
   castSupported = false
 
-  playVideo(_sources: VideoSource[], _initialIndex: number, _zoom: number): Promise<VideoPlayerResult> {
+  playVideo(
+    _sources: VideoSource[],
+    _initialIndex: number,
+    _zoom: number,
+    _bufferMinutes?: number,
+    _cacheMb?: number,
+  ): Promise<VideoPlayerResult> {
     return unavailable('playVideo')
   }
   castVideo(_url: string, _title: string): Promise<CastResult> {
