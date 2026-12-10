@@ -4,4 +4,3 @@ YouTube und YouTube Music in einer einzigen App. Keine Werbung, Wiedergabe im Hi
 <ul><li>https://m.youtube.com und https://music.youtube.com in die Android-Webansicht einbinden</li><li>Code zum Blockieren von Werbung einfügen</li><li>Wiedergabesteuerung integrieren und Hintergrundwiedergabe unterstützen</li></ul>
 <h2>Desktop-Version</h2>
 Die Desktop-Version basiert auf demselben Code wie die mobile Version.
-Lade die Linux-/macOS-/Windows-Version von <a href="https://github.com/nonbili/NouTube-Desktop/releases">NouTube-Desktop</a> herunter.

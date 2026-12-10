@@ -4,4 +4,3 @@ YouTube и YouTube Music в одном мобильном приложении. 
 <ul><li>Оборачивает https://m.youtube.com и https://music.youtube.com в Android webview</li><li>Внедряет код для блокировки рекламы</li><li>Перехватывает элементы управления воспроизведением и поддерживает фоновое воспроизведение</li></ul>
 <h2>Версия для настольных ПК</h2>
 Версия для настольных ПК использует ту же кодовую базу, что и мобильная версия.
-Скачать версию для Linux/macOS/Windows можно с <a href="https://github.com/nonbili/NouTube-Desktop/releases">NouTube-Desktop</a>.
