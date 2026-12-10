@@ -1,5 +1,13 @@
 # Changelog PKTube
 
+## [2026.12.126] - 2026-12-10
+
+### Fixed
+
+- Le navigateur ne s’arrête plus sur une page blanche : un onglet `about:blank` affiche toujours la page des favoris, y compris après un retour depuis un site.
+- Dans le lecteur PK Vidéocaster, les boutons de retour/avance utilisent bien **−5 s** et **+15 s** (les valeurs sont maintenant fixées explicitement).
+- Le **long press = vitesse ×2** est de nouveau actif sur les vidéos des sites, sans réintroduire le blocage du défilement : les écouteurs non passifs ne sont posés qu’après 450 ms d’appui.
+
 ## [2026.12.125] - 2026-12-10
 
 ### Changed

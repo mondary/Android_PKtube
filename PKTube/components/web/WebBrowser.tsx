@@ -601,7 +601,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // When opened by a link, the initial blank tab exists for one render before
   // the request effect routes it to the destination. Do not flash the home
   // page during that hand-off.
-  const home = isBrowserHome(activeTab?.url, target, open)
+  // An about:blank tab is the favorites page, even when the last request
+  // still names a site: otherwise Back from the first page left a blank screen.
+  const home = (activeTab?.url === 'about:blank' && !activeTab?.state.loading) ||
+    isBrowserHome(activeTab?.url, target, open)
   const chromelessService = isChromelessService(activeTab?.service)
   // Share chip: every real page can be shared, chromeless services included.
   const shareUrl = !home && activeTab && activeTab.url !== 'about:blank' ? activeTab.url : ''

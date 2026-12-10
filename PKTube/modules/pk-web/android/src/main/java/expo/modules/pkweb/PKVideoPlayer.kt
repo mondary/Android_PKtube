@@ -172,6 +172,9 @@ object PKVideoPlayer {
     val player = ExoPlayer.Builder(activity)
       .setTrackSelector(trackSelector)
       .setLoadControl(loadControl)
+      // The controller's rewind/forward buttons: exactly -5 s and +15 s.
+      .setSeekBackIncrementMs(5_000L)
+      .setSeekForwardIncrementMs(15_000L)
       // Taking the audio focus is what a car expects: a navigation prompt or a
       // call lowers or pauses the stream, and losing the headset or the car's
       // Bluetooth stops it instead of playing on with no sound.

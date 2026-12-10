@@ -1,0 +1,3 @@
+- The browser never stops on a blank page: an about:blank tab always shows the favourites page, including after Back from a site
+- In PK Vidéocaster the rewind/forward buttons are explicitly -5 s and +15 s
+- Long press = 2× speed works again on site videos without bringing back the scroll stutter: non-passive listeners are added only after a 450 ms hold

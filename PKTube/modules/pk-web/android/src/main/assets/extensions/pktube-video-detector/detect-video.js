@@ -185,31 +185,51 @@
           if (!video.isConnected || video.paused || video.ended) return
           holdActive = true
           if (holdRate !== 2) video.playbackRate = 2
+          bindActiveHold()
         }, 450)
       }
+      let activeBound = false
+      const bindActiveHold = () => {
+        if (activeBound) return
+        activeBound = true
+        // Non-passive only once the finger has been held: this lets the hold
+        // swallow the page's scroll without slowing every normal swipe.
+        video.addEventListener('touchmove', onHoldMoveActive, { capture: true, passive: false })
+        video.addEventListener('touchend', onHoldEndActive, { capture: true, passive: false })
+        video.addEventListener('touchcancel', onHoldEndActive, { capture: true, passive: false })
+      }
+      const unbindActiveHold = () => {
+        if (!activeBound) return
+        activeBound = false
+        video.removeEventListener('touchmove', onHoldMoveActive, true)
+        video.removeEventListener('touchend', onHoldEndActive, true)
+        video.removeEventListener('touchcancel', onHoldEndActive, true)
+      }
+      const onHoldMoveActive = (event) => {
+        if (!holdActive) return
+        if (event.cancelable) event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+      const onHoldEndActive = (event) => {
+        if (!holdActive) return
+        if (event.cancelable) event.preventDefault()
+        event.stopImmediatePropagation()
+        suppressClickUntil = Date.now() + 350
+        restoreHoldRate()
+        unbindActiveHold()
+      }
       const onHoldMove = (event) => {
-        if (!holdTimer && !holdActive) return
-        if (!holdActive) {
-          if (event.touches.length !== 1) {
-            restoreHoldRate()
-            return
-          }
-          const touch = event.touches[0]
-          if (Math.hypot(touch.clientX - holdX, touch.clientY - holdY) > 12) restoreHoldRate()
+        if (!holdTimer) return
+        if (event.touches.length !== 1) {
+          restoreHoldRate()
           return
         }
-        if (holdActive) {
-          if (event.cancelable) event.preventDefault()
-          event.stopImmediatePropagation()
-        }
+        const touch = event.touches[0]
+        if (Math.hypot(touch.clientX - holdX, touch.clientY - holdY) > 12) restoreHoldRate()
       }
-      const onHoldEnd = (event) => {
-        if (!holdTimer && !holdActive) return
-        if (holdActive) {
-          if (event.cancelable) event.preventDefault()
-          event.stopImmediatePropagation()
-          suppressClickUntil = Date.now() + 350
-        }
+      const onHoldEnd = () => {
+        // The active (non-passive) listener does the real work during a hold.
+        if (holdActive) return
         restoreHoldRate()
       }
       const onHoldClick = (event) => {
@@ -218,28 +238,36 @@
         event.preventDefault()
         event.stopImmediatePropagation()
       }
-      // These are bound only once PKTube owns the player: a non-passive
-      // touchmove on every feed video would block the compositor's scrolling.
+      const onHoldContextMenu = (event) => {
+        if (!holdActive) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+      // The passive listeners are harmless for scrolling; the non-passive
+      // ones are added only after a 450 ms hold (see bindActiveHold).
       let holdBound = false
       const bindHold = () => {
         if (holdBound) return
         holdBound = true
         video.addEventListener('touchstart', onHoldStart, { capture: true, passive: true })
-        video.addEventListener('touchmove', onHoldMove, { capture: true, passive: false })
-        video.addEventListener('touchend', onHoldEnd, { capture: true, passive: false })
-        video.addEventListener('touchcancel', onHoldEnd, { capture: true, passive: false })
+        video.addEventListener('touchmove', onHoldMove, { capture: true, passive: true })
+        video.addEventListener('touchend', onHoldEnd, { capture: true, passive: true })
+        video.addEventListener('touchcancel', onHoldEnd, { capture: true, passive: true })
         video.addEventListener('click', onHoldClick, true)
+        video.addEventListener('contextmenu', onHoldContextMenu, true)
         video.addEventListener('pause', restoreHoldRate)
         video.addEventListener('ended', restoreHoldRate)
       }
       const unbindHold = () => {
         if (!holdBound) return
         holdBound = false
+        unbindActiveHold()
         video.removeEventListener('touchstart', onHoldStart, true)
         video.removeEventListener('touchmove', onHoldMove, true)
         video.removeEventListener('touchend', onHoldEnd, true)
         video.removeEventListener('touchcancel', onHoldEnd, true)
         video.removeEventListener('click', onHoldClick, true)
+        video.removeEventListener('contextmenu', onHoldContextMenu, true)
         video.removeEventListener('pause', restoreHoldRate)
         video.removeEventListener('ended', restoreHoldRate)
         restoreHoldRate()
@@ -276,7 +304,6 @@
       port.onMessage.addListener(({ action, value }) => {
         if (action === 'open' || action === 'attach') {
           wanted = true
-          bindHold()
           if (action === 'open') {
             if (!document.fullscreenElement) video.scrollIntoView({ block: 'center' })
             if (video.paused) video.play().catch(() => {})
@@ -285,7 +312,6 @@
         }
         if (action === 'release') {
           wanted = false
-          unbindHold()
           restoreFit()
         }
         if (action === 'handoff') {
@@ -322,6 +348,9 @@
       // One state as soon as the port exists: a video that started playing
       // before the scan attached it would otherwise never reach the app.
       sendState(true)
+      // The hold gesture belongs to the page's player, whether or not PKTube
+      // has attached its own controls.
+      bindHold()
     } catch { /* The next scan retries when the native delegate is ready. */ }
   }
   const scan = () => {
