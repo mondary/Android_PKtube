@@ -1,0 +1,2 @@
+- Settings are now flat, with at most two levels: no more About, Changelog, FAQ, Tools, Backup, Blocklist or Styles sub-pages; everything opens inside its category as collapsible sections
+- The update card (Stable/Dev channel and Check for updates) now sits on the first settings page, right under the version

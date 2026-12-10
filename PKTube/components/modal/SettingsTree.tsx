@@ -7,7 +7,6 @@ import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { openWebBrowser } from '@/lib/web'
 import { t } from 'i18next'
-import { capitalize } from 'es-toolkit'
 import MaterialIcons, { type MaterialIconsIconName } from '@react-native-vector-icons/material-icons'
 import { queryClient } from '@/lib/query/client'
 import { getReleaseFeedQuery } from '@/lib/query/changelog'
@@ -15,9 +14,7 @@ import { mainClient } from '@/lib/main-client'
 import { showToast } from '@/lib/toast'
 import { NouText } from '../NouText'
 import { NouLink } from '../link/NouLink'
-import { SettingsModalTabSync } from './SettingsModalTabSync'
 import {
-  SettingsActionRow,
   SettingsAppearanceContent,
   SettingsFabColorContent,
   SettingsPreferencesContent,
@@ -54,14 +51,6 @@ export type SettingsPage =
   | 'interface'
   | 'general'
   | 'system'
-  | 'blocklist'
-  | 'styles'
-  | 'tools'
-  | 'transfer'
-  | 'sync'
-  | 'about'
-  | 'changelog'
-  | 'faq'
 
 export const SettingsSection: React.FC<React.PropsWithChildren<{ label?: string; badge?: ReactNode }>> = ({ label, badge, children }) => {
   return (
@@ -146,8 +135,39 @@ export const SettingsExternalRow: React.FC<{
   )
 }
 
-function formatPlanLabel(plan?: string) {
-  return plan ? capitalize(plan) : 'Free'
+/** A disclosure, not a page: the content stays at the same settings level. */
+const SettingsCollapsible: React.FC<{
+  title: string
+  description: string
+  icon: MaterialIconsIconName
+  children: ReactNode
+  defaultOpen?: boolean
+}> = ({ title, description, icon, children, defaultOpen = false }) => {
+  const [open, setOpen] = useState(defaultOpen)
+  const tw = useTwColor()
+  const isDark = useColorScheme() !== 'light'
+  return (
+    <View>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        className={surfaceCls}
+      >
+        <View className="flex-row items-center gap-3 px-4 py-4">
+          <View className={iconWrapCls}>
+            <MaterialIcons name={icon} color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+          </View>
+          <View className="flex-1">
+            <NouText className="font-medium">{title}</NouText>
+            <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">{description}</NouText>
+          </View>
+          <MaterialIcons name={open ? 'expand-less' : 'expand-more'} color={isDark ? tw('zinc-400') : tw('zinc-600')} size={22} />
+        </View>
+      </Pressable>
+      {open ? <View className="mt-3">{children}</View> : null}
+    </View>
+  )
 }
 
 export interface SettingsTreeHandle {
@@ -177,7 +197,7 @@ export const SettingsTree = forwardRef<
   }
 >(({ version, onExit, renderSync, showShellTools = true }, ref) => {
   const tw = useTwColor()
-  const { user, plan } = useValue(auth$)
+  const { user } = useValue(auth$)
   const colorScheme = useColorScheme()
   const isDark = colorScheme !== 'light'
   const [pageStack, setPageStack] = useState<SettingsPage[]>(['home'])
@@ -238,14 +258,6 @@ export const SettingsTree = forwardRef<
     interface: { title: t('settings.categoryInterface') },
     general: { title: t('settings.categoryGeneral') },
     system: { title: t('settings.categorySystem') },
-    blocklist: { title: t('settings.blocklist.label') },
-    styles: { title: t('settings.userStyles.label') },
-    tools: { title: t('settings.tools') },
-    transfer: { title: t('settings.transfer') },
-    sync: { title: t('sync.label') },
-    about: { title: t('about.label') },
-    changelog: { title: t('changelog.label') },
-    faq: { title: t('about.faq') },
   } satisfies Record<SettingsPage, { title: string }>
 
   const renderPage = () => {
@@ -253,6 +265,38 @@ export const SettingsTree = forwardRef<
       case 'home':
         return (
           <View className="gap-6">
+            <View className={surfaceCls}>
+              <View className="flex-row items-center gap-3 px-5 py-5">
+                <View className={iconWrapCls}>
+                  <MaterialIcons name="system-update" color={isDark ? tw('zinc-300') : tw('slate-600')} size={20} />
+                </View>
+                <View className="flex-1">
+                  <NouText className="text-[11px] uppercase tracking-[0.18em] text-zinc-600 dark:text-zinc-500">
+                    PKTube
+                  </NouText>
+                  <NouText className="mt-1 text-lg font-semibold tracking-tight">v{version}</NouText>
+                </View>
+                {nIf(
+                  updateSupported,
+                  <Segmented
+                    options={[t('update.channel.stable'), t('update.channel.dev')]}
+                    selectedIndex={updateChannel === 'dev' ? 1 : 0}
+                    size={1}
+                    onChange={(index) => settings$.updateChannel.set(index === 1 ? 'dev' : 'stable')}
+                  />,
+                )}
+              </View>
+              {nIf(
+                updateSupported,
+                <Pressable
+                  onPress={() => ui$.updateModalOpen.set(true)}
+                  className="mx-5 mb-5 flex-row items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 active:bg-indigo-700"
+                >
+                  <MaterialIcons name="system-update" color="white" size={18} />
+                  <NouText className="font-semibold text-white">{t('update.check')}</NouText>
+                </Pressable>,
+              )}
+            </View>
             <View className={surfaceCls}>
               <SettingsNavRow
                 title={t('settings.groupYouTube')}
@@ -282,35 +326,30 @@ export const SettingsTree = forwardRef<
                 title={t('settings.categorySystem')}
                 description={t('settings.categorySystemHint')}
                 icon="folder"
-                meta={`v${version}`}
                 onPress={() => pushPage('system')}
                 isLast
               />
             </View>
-            <NouText className="text-center text-xs text-zinc-500 dark:text-zinc-600">PKTube v{version}</NouText>
           </View>
         )
 
       case 'youtube':
         return (
           <View className="gap-6">
-            <SettingsSection label={t('settings.customization')}>
-              <View className={surfaceCls}>
-                <SettingsNavRow
-                  title={t('settings.blocklist.label')}
-                  description={t('settings.blocklist.hint')}
-                  icon="block"
-                  onPress={() => pushPage('blocklist')}
-                />
-                <SettingsNavRow
-                  title={t('settings.userStyles.label')}
-                  description={t('settings.userStyles.hint')}
-                  icon="brush"
-                  onPress={() => pushPage('styles')}
-                  isLast
-                />
-              </View>
-            </SettingsSection>
+            <SettingsCollapsible
+              title={t('settings.blocklist.label')}
+              description={t('settings.blocklist.hint')}
+              icon="block"
+            >
+              <SettingsBlocklistContent />
+            </SettingsCollapsible>
+            <SettingsCollapsible
+              title={t('settings.userStyles.label')}
+              description={t('settings.userStyles.hint')}
+              icon="brush"
+            >
+              <SettingsUserStylesContent />
+            </SettingsCollapsible>
             <SettingsYouTubeContent />
           </View>
         )
@@ -350,18 +389,13 @@ export const SettingsTree = forwardRef<
             )}
             {nIf(
               !!renderSync,
-              <SettingsSection label={t('sync.label')}>
-                <View className={surfaceCls}>
-                  <SettingsNavRow
-                    title={t('sync.label')}
-                    description={user?.email || t('settings.syncHintShort')}
-                    icon="sync"
-                    meta={formatPlanLabel(plan)}
-                    onPress={() => pushPage('sync')}
-                    isLast
-                  />
-                </View>
-              </SettingsSection>,
+              <SettingsCollapsible
+                title={t('sync.label')}
+                description={user?.email || t('settings.syncHintShort')}
+                icon="sync"
+              >
+                {renderSync ? renderSync() : null}
+              </SettingsCollapsible>,
             )}
           </View>
         )
@@ -369,161 +403,84 @@ export const SettingsTree = forwardRef<
       case 'system':
         return (
           <View className="gap-6">
-            <SettingsSection label={t('settings.data')}>
-              <View className={surfaceCls}>
-                <SettingsNavRow
-                  title={t('settings.transfer')}
-                  description={t('settings.transferHint')}
-                  icon="import-export"
-                  onPress={() => pushPage('transfer')}
-                  isLast={!showShellTools && isWeb}
-                />
-                {nIf(
-                  !isWeb,
+            {nIf(
+              !isWeb,
+              <SettingsSection label={t('settings.data')}>
+                <View className={surfaceCls}>
                   <SettingsNavRow
                     title={t('menus.localHistory')}
                     description={t('settings.historyHint')}
                     icon="history"
                     onPress={() => ui$.historyModalOpen.set(true)}
-                    isLast={!showShellTools}
-                  />,
-                )}
-                {nIf(
-                  showShellTools,
-                  <SettingsNavRow
-                    title={t('settings.tools')}
-                    description={t('settings.toolsHint')}
-                    icon="build"
-                    onPress={() => pushPage('tools')}
                     isLast
-                  />,
-                )}
-              </View>
-            </SettingsSection>
+                  />
+                </View>
+              </SettingsSection>,
+            )}
+            <SettingsCollapsible
+              title={t('settings.transfer')}
+              description={t('settings.transferHint')}
+              icon="import-export"
+            >
+              <SettingsTransferContent
+                importingList={importingList}
+                setImportingList={setImportingList}
+                importingTakeout={importingTakeout}
+                setImportingTakeout={setImportingTakeout}
+              />
+            </SettingsCollapsible>
+            {nIf(
+              showShellTools,
+              <SettingsCollapsible
+                title={t('settings.tools')}
+                description={t('settings.toolsHint')}
+                icon="build"
+              >
+                <SettingsToolsContent />
+              </SettingsCollapsible>,
+            )}
             <SettingsSection label={t('about.label')}>
               <View className={surfaceCls}>
-                <SettingsNavRow
-                  title={t('about.label')}
-                  description={t('about.hint')}
-                  icon="info-outline"
-                  meta={`v${version}`}
-                  onPress={() => pushPage('about')}
-                  isLast
+                <View className="flex-row items-center gap-3 border-b-2 border-zinc-100 px-4 py-4 dark:border-zinc-950">
+                  <View className={iconWrapCls}>
+                    <MaterialIcons name="info-outline" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+                  </View>
+                  <View className="flex-1">
+                    <NouText className="font-medium">PKTube</NouText>
+                    <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">v{version}</NouText>
+                  </View>
+                </View>
+                <SettingsExternalRow
+                  title="GitHub"
+                  detail="github.com/mondary/Android_PKtube"
+                  href={repo}
+                  icon="code"
                 />
-              </View>
-            </SettingsSection>
-          </View>
-        )
-
-      case 'blocklist':
-        return <SettingsBlocklistContent />
-
-      case 'styles':
-        return <SettingsUserStylesContent />
-
-      case 'tools':
-        return <SettingsToolsContent />
-
-      case 'transfer':
-        return (
-          <SettingsTransferContent
-            importingList={importingList}
-            setImportingList={setImportingList}
-            importingTakeout={importingTakeout}
-            setImportingTakeout={setImportingTakeout}
-          />
-        )
-
-      case 'sync':
-        return renderSync ? renderSync() : <SettingsModalTabSync />
-
-      case 'changelog':
-        return <SettingsChangelogContent />
-
-      case 'faq':
-        return <FaqContent />
-
-      case 'about':
-        return (
-          <View className="gap-6">
-            <View className="rounded-[28px] bg-white dark:bg-zinc-900 px-5 py-5">
-              <NouText className="text-[11px] uppercase tracking-[0.18em] text-zinc-600 dark:text-zinc-500">
-                PKTube
-              </NouText>
-              <NouText className="mt-2 text-xl font-semibold tracking-tight">v{version}</NouText>
-            </View>
-
-            <SettingsSection label={t('about.updates')}>
-              <View className={surfaceCls}>
-                {nIf(
-                  updateSupported,
-                  <>
-                    <View className="flex-row items-center gap-3 border-b-2 border-zinc-100 px-4 py-4 dark:border-zinc-950">
-                      <View className={iconWrapCls}>
-                        <MaterialIcons name="science" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
-                      </View>
-                      <View className="flex-1">
-                        <NouText className="font-medium">{t('update.channel.label')}</NouText>
-                        <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
-                          {t('update.channel.hint')}
-                        </NouText>
-                      </View>
-                      <Segmented
-                        options={[t('update.channel.stable'), t('update.channel.dev')]}
-                        selectedIndex={updateChannel === 'dev' ? 1 : 0}
-                        size={1}
-                        onChange={(index) => settings$.updateChannel.set(index === 1 ? 'dev' : 'stable')}
-                      />
-                    </View>
-                    <SettingsActionRow
-                      label={t('update.check')}
-                      description={`v${version} · ${t('update.checkHint')}`}
-                      icon="system-update"
-                      onPress={() => ui$.updateModalOpen.set(true)}
-                    />
-                  </>,
-                )}
-                <SettingsNavRow
-                  title={t('changelog.label')}
-                  description={t('changelog.hint')}
-                  icon="notes"
-                  onPress={() => pushPage('changelog')}
-                  isLast
-                />
-              </View>
-            </SettingsSection>
-
-            <SettingsSection label={t('about.help')}>
-              <View className={surfaceCls}>
-                <SettingsNavRow
-                  title={t('about.faq')}
-                  description={t('about.faqHint')}
-                  icon="help-outline"
-                  onPress={() => pushPage('faq')}
-                  isLast
-                />
-              </View>
-            </SettingsSection>
-
-            <SettingsSection label={t('about.code')}>
-              <View className={surfaceCls}>
-                <SettingsExternalRow title="GitHub" detail="github.com/mondary/Android_PKtube" href={repo} icon="code" isLast />
-              </View>
-            </SettingsSection>
-
-            <SettingsSection label={t('about.donate')}>
-              <View className={surfaceCls}>
-                {donateLinks.map((item, index) => (
+                {donateLinks.map((item) => (
                   <SettingsExternalRow
                     key={item.url}
                     title={item.label}
                     detail={item.detail}
                     href={item.url}
-                    isLast={index === donateLinks.length - 1}
+                    isLast
                   />
                 ))}
               </View>
             </SettingsSection>
+            <SettingsCollapsible
+              title={t('changelog.label')}
+              description={t('changelog.hint')}
+              icon="notes"
+            >
+              <SettingsChangelogContent />
+            </SettingsCollapsible>
+            <SettingsCollapsible
+              title={t('about.faq')}
+              description={t('about.faqHint')}
+              icon="help-outline"
+            >
+              <FaqContent />
+            </SettingsCollapsible>
           </View>
         )
 

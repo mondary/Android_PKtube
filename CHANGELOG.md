@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.127] - 2026-12-11
+
+### Changed
+
+- **Réglages à plat, deux niveaux maximum** : plus de sous-pages À propos, Changelog, FAQ, Outils, Sauvegarde, Blocklist ou Styles. Tout s’ouvre directement dans la catégorie, en sections dépliables.
+- La **mise à jour** (canal Stable/Dev et « Vérifier les mises à jour ») est maintenant sur la **première page** des réglages, juste sous la version.
+
 ## [2026.12.126] - 2026-12-10
 
 ### Fixed
