@@ -1,0 +1,1 @@
+- New slider sensitivity setting under Settings > PK options > Gesture zones: ÷2, 1×, 2× or 3×, with 2× by default so one swipe crosses the whole volume or brightness range

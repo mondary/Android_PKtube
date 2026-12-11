@@ -8,6 +8,12 @@ export const gestureZoneWidths = [30, 40, 50]
 // Each side zone and the inert middle keep at least this much of the screen.
 export const GESTURE_ZONE_MIN = 10
 export const GESTURE_SIDE_MAX = 80
+// At 1x, crossing the whole volume/brightness range takes a quarter of the
+// player height. The user's multiplier scales that distance, so a short swipe
+// can move the HUD slider faster without losing the fine control at low speed.
+export const GESTURE_TRAVEL_PER_RANGE = 0.25
+export const gestureSensitivityChoices = [0.5, 1, 2, 3] as const
+export const GESTURE_SENSITIVITY_DEFAULT = 2
 
 export type GestureZones = {
   /** Where the left zone ends, as a percent of the screen width. */
@@ -59,6 +65,23 @@ export function sanitizeGestureZones(raw: Record<string, unknown>): GestureZones
     hasActions ? raw.gestureRightAction : legacyLeftIsBrightness ? 'volume' : 'brightness',
   )
   return { ...pair, ...actions }
+}
+
+/** A stored multiplier snaps to one of the choices, so old or hand-edited
+ * values can never make a gesture unusable. */
+export function sanitizeGestureSensitivity(value: unknown): number {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return GESTURE_SENSITIVITY_DEFAULT
+  return gestureSensitivityChoices.reduce((best, choice) =>
+    Math.abs(choice - number) < Math.abs(best - number) ? choice : best,
+  )
+}
+
+/** A vertical drag in pixels, as a fraction of the full HUD range (1 = the
+ * whole range). Multiply by the range's step count to get the new value. */
+export function gestureValueDelta(pixels: number, viewportHeight: number, sensitivity: number): number {
+  if (!Number.isFinite(pixels) || !Number.isFinite(viewportHeight) || viewportHeight <= 0) return 0
+  return (pixels / (viewportHeight * GESTURE_TRAVEL_PER_RANGE)) * sanitizeGestureSensitivity(sensitivity)
 }
 
 const hasPair = (raw: Record<string, unknown>) =>

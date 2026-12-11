@@ -4,7 +4,12 @@ import { ObservablePersistMMKV } from '@legendapp/state/persist-plugins/mmkv'
 import { isAndroid, isWeb } from '@/lib/utils'
 import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
-import { sanitizeGestureZones, type GestureAction } from '@/lib/gesture-zones'
+import {
+  GESTURE_SENSITIVITY_DEFAULT,
+  sanitizeGestureSensitivity,
+  sanitizeGestureZones,
+  type GestureAction,
+} from '@/lib/gesture-zones'
 import { normalizePlaybackRate } from '@/lib/playback-rate'
 import { sanitizeStreamBufferMinutes, sanitizeStreamCacheMb, sanitizeStreamPrefetchMinutes } from '@/lib/stream-cache'
 import { sanitizeUpdateChannel, type UpdateChannel } from '@/lib/update-channel'
@@ -74,6 +79,8 @@ export interface SettingsSnapshot {
   gestureRightStart: number
   gestureLeftAction: GestureAction
   gestureRightAction: GestureAction
+  /** Multiplier applied to the vertical drag of the volume/brightness HUD. */
+  gestureSensitivity: number
   fullscreenToolbarV9: boolean
   cadrageV2: boolean
   // One-time migration flag: 2026.12.7 turns every PK option on once, then the
@@ -252,6 +259,7 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   data.gestureRightStart = zones.rightStart
   data.gestureLeftAction = zones.leftAction
   data.gestureRightAction = zones.rightAction
+  data.gestureSensitivity = sanitizeGestureSensitivity(data.gestureSensitivity)
   data.streamBufferMinutes = sanitizeStreamBufferMinutes(data.streamBufferMinutes)
   data.streamCacheMb = sanitizeStreamCacheMb(data.streamCacheMb)
   data.streamPrefetchMinutes = sanitizeStreamPrefetchMinutes(data.streamPrefetchMinutes)
@@ -485,6 +493,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   gestureRightStart: gestureZones.rightStart,
   gestureLeftAction: gestureZones.leftAction,
   gestureRightAction: gestureZones.rightAction,
+  gestureSensitivity: sanitizeGestureSensitivity(value?.gestureSensitivity),
   fullscreenToolbarV9: value?.pkOptionsV2
     ? typeof value.fullscreenToolbarV9 === 'boolean'
       ? value.fullscreenToolbarV9
@@ -620,6 +629,7 @@ export const settings$ = observable<Store>({
   gestureRightStart: 60,
   gestureLeftAction: 'brightness',
   gestureRightAction: 'volume',
+  gestureSensitivity: GESTURE_SENSITIVITY_DEFAULT,
   streamBufferMinutes: 5,
   streamCacheMb: 0,
   streamPrefetchMinutes: 10,

@@ -2,6 +2,8 @@ import {
   gestureKindAt,
   gestureSeekSeconds,
   gestureSideAt,
+  gestureValueDelta,
+  sanitizeGestureSensitivity,
   sanitizeGestureZones,
   type GestureSide,
 } from '../lib/gesture-zones'
@@ -275,6 +277,9 @@ function onTouchStart(e: TouchEvent) {
     last: current,
     max,
     active: false,
+    // Read once per gesture: changing the setting mid-drag must not make the
+    // value jump under the finger.
+    sensitivity: sanitizeGestureSensitivity(settings().gestureSensitivity),
     rate: (video() as HTMLVideoElement | null)?.playbackRate || 1,
   }
   e.stopImmediatePropagation()
@@ -304,7 +309,7 @@ function onTouchMove(e: TouchEvent) {
     } catch {}
     if (v) v.playbackRate = gesture.rate
   }
-  const delta = (gesture.y - t.clientY) / (innerHeight * 0.25)
+  const delta = gestureValueDelta(gesture.y - t.clientY, innerHeight, gesture.sensitivity)
   const value = Math.round(clamp(gesture.initial + delta * gesture.max, 0, gesture.max))
   if (value === gesture.last) return
   gesture.last = value

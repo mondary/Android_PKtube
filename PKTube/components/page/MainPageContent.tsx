@@ -173,6 +173,7 @@ const getContentSettingsSnapshot = () => {
     gestureRightStart,
     gestureLeftAction,
     gestureRightAction,
+    gestureSensitivity,
     fullscreenToolbarV9,
     cadrageV2,
     pkMark,
@@ -197,6 +198,7 @@ const getContentSettingsSnapshot = () => {
     gestureRightStart,
     gestureLeftAction,
     gestureRightAction,
+    gestureSensitivity,
     fullscreenToolbarV9,
     cadrageV2,
     pkMark,
@@ -434,6 +436,7 @@ const DesktopTabView: React.FC<{
   useObserveEffect(settings$.gestureRightStart, () => syncSettingsToWebview())
   useObserveEffect(settings$.gestureLeftAction, () => syncSettingsToWebview())
   useObserveEffect(settings$.gestureRightAction, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureSensitivity, () => syncSettingsToWebview())
   useObserveEffect(userStyles$, () => syncUserStylesToWebview())
   useObserveEffect(blocklist$, () => syncBlocklistToWebview())
   useEffect(() => {
@@ -1197,6 +1200,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   useObserveEffect(settings$.gestureRightStart, () => syncSettingsToWebview())
   useObserveEffect(settings$.gestureLeftAction, () => syncSettingsToWebview())
   useObserveEffect(settings$.gestureRightAction, () => syncSettingsToWebview())
+  useObserveEffect(settings$.gestureSensitivity, () => syncSettingsToWebview())
   useObserveEffect(settings$.translateComments, () => syncSettingsToWebview())
   useObserveEffect(settings$.translationTargetLanguage, () => syncSettingsToWebview())
   useObserveEffect(settings$.useSystemCaptionStyle, () => syncSettingsToWebview())

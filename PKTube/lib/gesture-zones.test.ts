@@ -3,8 +3,10 @@ import {
   gestureKindAt,
   gestureSeekSeconds,
   gestureSideAt,
+  gestureValueDelta,
   sanitizeGestureActions,
   sanitizeGestureAction,
+  sanitizeGestureSensitivity,
   sanitizeGestureZonePair,
   sanitizeGestureZones,
 } from './gesture-zones'
@@ -65,5 +67,25 @@ describe('gesture zones', () => {
     expect(gestureKindAt('right', 'none', 'volume')).toBe('volume')
     expect(gestureSeekSeconds('left')).toBe(-10)
     expect(gestureSeekSeconds('right')).toBe(10)
+  })
+
+  it('snaps the slider sensitivity to a usable multiplier', () => {
+    expect(sanitizeGestureSensitivity(2)).toBe(2)
+    expect(sanitizeGestureSensitivity('3')).toBe(3)
+    expect(sanitizeGestureSensitivity(1.7)).toBe(2)
+    expect(sanitizeGestureSensitivity(0.42)).toBe(0.5)
+    expect(sanitizeGestureSensitivity(4)).toBe(3)
+    expect(sanitizeGestureSensitivity(undefined)).toBe(2)
+    expect(sanitizeGestureSensitivity('nope')).toBe(2)
+  })
+
+  it('turns a vertical drag into a share of the range', () => {
+    // A quarter of the player height crosses the whole range at 1x.
+    expect(gestureValueDelta(250, 1000, 1)).toBe(1)
+    expect(gestureValueDelta(-250, 1000, 1)).toBe(-1)
+    // Double sensitivity needs half the drag, half sensitivity twice the drag.
+    expect(gestureValueDelta(125, 1000, 2)).toBe(1)
+    expect(gestureValueDelta(500, 1000, 0.5)).toBe(1)
+    expect(gestureValueDelta(10, 0, 2)).toBe(0)
   })
 })

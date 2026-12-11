@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.139] - 2026-12-11
+
+### Added
+
+- **Sensibilité des curseurs de volume et de luminosité** dans Réglages → Options PK → Zones de gestes : ÷2, 1×, 2× ou 3×, avec 2× par défaut pour parcourir toute la plage d’un seul geste.
+
+### Changed
+
+- Les gestes de volume et de luminosité demandent deux fois moins de glissement qu’avant par défaut ; le réglage permet de retrouver l’ancienne vitesse (1×) ou une précision accrue (÷2).
+
 ## [2026.12.138] - 2026-12-11
 
 ### Added

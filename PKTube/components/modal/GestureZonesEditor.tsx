@@ -3,8 +3,15 @@ import { PanResponder, Pressable, View, useColorScheme, type GestureResponderHan
 import { clsx } from '@/lib/utils'
 import { useValue } from '@legendapp/state/react'
 import { settings$ } from '@/states/settings'
-import { GESTURE_SIDE_MAX, GESTURE_ZONE_MIN, type GestureAction } from '@/lib/gesture-zones'
+import {
+  GESTURE_SENSITIVITY_DEFAULT,
+  GESTURE_SIDE_MAX,
+  GESTURE_ZONE_MIN,
+  gestureSensitivityChoices,
+  type GestureAction,
+} from '@/lib/gesture-zones'
 import { NouText } from '../NouText'
+import { Segmented } from '../picker/Segmented'
 import MaterialIcons, { type MaterialIconsIconName } from '@react-native-vector-icons/material-icons'
 import { t } from 'i18next'
 
@@ -184,6 +191,7 @@ export const GestureZonesEditor: React.FC = () => {
     settings$.gestureRightStart.set(60)
     settings$.gestureLeftAction.set('brightness')
     settings$.gestureRightAction.set('volume')
+    settings$.gestureSensitivity.set(GESTURE_SENSITIVITY_DEFAULT)
   }
 
   const leftWidth = (settings.gestureLeftEnd / 100) * width
@@ -322,6 +330,30 @@ export const GestureZonesEditor: React.FC = () => {
         >
           <NouText className="text-xs font-medium">{t('settings.gestureZones.reset')}</NouText>
         </Pressable>
+      </View>
+      <View className="mt-4">
+        <View className="flex-row items-start gap-3">
+          <View className="h-10 w-10 items-center justify-center rounded-2xl bg-zinc-100 dark:bg-zinc-950">
+            <MaterialIcons name="speed" size={18} color={isDark ? '#d4d4d8' : '#475569'} />
+          </View>
+          <View className="flex-1">
+            <NouText className="font-medium">{t('settings.gestureZones.sensitivity')}</NouText>
+            <NouText className="mt-1 text-xs leading-4 text-zinc-600 dark:text-zinc-400">
+              {t('settings.gestureZones.sensitivityHint')}
+            </NouText>
+          </View>
+        </View>
+        <View className="mt-2 items-end">
+          <Segmented
+            options={['÷2', '1×', '2×', '3×']}
+            selectedIndex={Math.max(
+              0,
+              gestureSensitivityChoices.findIndex((choice) => choice === settings.gestureSensitivity),
+            )}
+            size={1}
+            onChange={(index) => settings$.gestureSensitivity.set(gestureSensitivityChoices[index])}
+          />
+        </View>
       </View>
     </View>
   )
