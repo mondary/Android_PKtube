@@ -1,5 +1,14 @@
 # Changelog PKTube
 
+## [2026.12.129] - 2026-12-11
+
+### Added
+
+- **Actualisation dans Android Auto** : une action « Actualiser » et une ligne de secours rechargent Watch Later, les playlists, l’historique et le contenu d’une playlist sans débrancher le téléphone.
+- Les listes YouTube déjà chargées sont **conservées hors ligne** : dans un tunnel, Watch Later et les playlists affichent le dernier contenu connu au lieu de « aucun élément ».
+- Android Auto réagit au retour du réseau et redemande les listes au téléphone.
+- Les playlists du compte sont recherchées sur plusieurs pages YouTube, avec « Mes playlists » en deuxième position après Watch Later.
+
 ## [2026.12.128] - 2026-12-11
 
 ### Changed

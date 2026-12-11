@@ -14,6 +14,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Binder
 import android.os.Build
@@ -58,6 +60,8 @@ private const val YOUTUBE_HISTORY_ID = "youtube-history"
 private const val PKTUBE_LIBRARY_ID = "pktube"
 private const val VIDEO_PREFIX = "video:"
 private const val PLAYLIST_PREFIX = "playlist:"
+private const val REFRESH_PREFIX = "refresh:"
+private const val REFRESH_ACTION = "refresh-catalog"
 private val GOOGLE_MEDIA_CLIENTS = setOf(
   "com.google.android.projection.gearhead",
   "com.google.android.googlequicksearchbox",
@@ -123,6 +127,8 @@ class NouService : MediaBrowserServiceCompat() {
   private val catalog by lazy { NouCarCatalog(this) }
   private val carItems = android.util.LruCache<String, NouCarPlayable>(400)
   private var carSearch: Job? = null
+  private var customBrowseActionsSupported = false
+  private var networkCallback: ConnectivityManager.NetworkCallback? = null
   @Volatile private var carPlayback: NouCarPlayback? = null
   private var carItem: NouCarItem? = null
   private var carQueue: List<NouCarItem>? = null
@@ -168,6 +174,23 @@ class NouService : MediaBrowserServiceCompat() {
         notifyChildrenChanged("library")
       }
     }
+    // Coming out of a tunnel: invalidate the account lists so the car asks
+    // again instead of keeping the empty folders it loaded while offline.
+    runCatching {
+      val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+      val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+          mainHandler.post {
+            notifyChildrenChanged(ROOT_ID)
+            notifyChildrenChanged(WATCH_LATER_ID)
+            notifyChildrenChanged(PLAYLISTS_ID)
+            notifyChildrenChanged(YOUTUBE_HISTORY_ID)
+          }
+        }
+      }
+      manager.registerDefaultNetworkCallback(callback)
+      networkCallback = callback
+    }.onFailure { Log.w(CAR_TAG, "network callback unavailable", it) }
   }
 
   // Android Auto binds with the media-browser action; the app's own WebView
@@ -195,17 +218,37 @@ class NouService : MediaBrowserServiceCompat() {
       Log.w(CAR_TAG, "media browser client denied: $clientPackageName (uid $clientUid)")
       return null
     }
+    val actionLimit = rootHints?.getInt(
+      MediaConstants.BROWSER_ROOT_HINTS_KEY_CUSTOM_BROWSER_ACTION_LIMIT,
+      0,
+    ) ?: 0
+    customBrowseActionsSupported = actionLimit > 0
     return BrowserRoot(ROOT_ID, Bundle().apply {
       putBoolean(MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_SEARCH_SUPPORTED, true)
+      if (customBrowseActionsSupported) {
+        putParcelableArrayList(
+          MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ROOT_LIST,
+          arrayListOf(refreshAction()),
+        )
+      }
     })
+  }
+
+  private fun refreshAction(): Bundle = Bundle().apply {
+    putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ID, REFRESH_ACTION)
+    putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_LABEL, getString(R.string.car_refresh))
+    putString(
+      MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ICON_URI,
+      Uri.parse("android.resource://$packageName/drawable/car_refresh").toString(),
+    )
   }
 
   override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) {
     when {
       parentId == ROOT_ID -> result.sendResult(mutableListOf(
-        folder(WATCH_LATER_ID, getString(R.string.car_watch_later), getString(R.string.car_account_hint)),
-        folder(PLAYLISTS_ID, getString(R.string.car_playlists), getString(R.string.car_account_hint)),
-        folder(YOUTUBE_HISTORY_ID, getString(R.string.car_youtube_history), getString(R.string.car_account_hint)),
+        folder(WATCH_LATER_ID, getString(R.string.car_watch_later), getString(R.string.car_account_hint), actions = true),
+        folder(PLAYLISTS_ID, getString(R.string.car_playlists), getString(R.string.car_account_hint), actions = true),
+        folder(YOUTUBE_HISTORY_ID, getString(R.string.car_youtube_history), getString(R.string.car_account_hint), actions = true),
         folder(PKTUBE_LIBRARY_ID, "PKTube"),
       ))
       parentId == PKTUBE_LIBRARY_ID -> result.sendResult(mutableListOf(
@@ -213,19 +256,57 @@ class NouService : MediaBrowserServiceCompat() {
         folder("library", getString(R.string.car_library)),
       ))
       parentId == "history" || parentId == "library" -> result.sendResult(localItems(parentId))
-      parentId == WATCH_LATER_ID -> loadItems(result) {
-        catalog.playlist("WL")?.let { playlistItems("WL", it) }
-      }
-      parentId == PLAYLISTS_ID -> loadItems(result) {
-        catalog.playlists()?.map { folder(PLAYLIST_PREFIX + it.id, it.title, artwork = it.artwork) }
-      }
-      parentId == YOUTUBE_HISTORY_ID -> loadItems(result) { catalog.history()?.map(::playable) }
-      parentId.startsWith(PLAYLIST_PREFIX) -> loadItems(result) {
-        val playlistId = parentId.removePrefix(PLAYLIST_PREFIX)
-        catalog.playlist(playlistId)?.let { playlistItems(playlistId, it) }
+      parentId == WATCH_LATER_ID ||
+        parentId == PLAYLISTS_ID ||
+        parentId == YOUTUBE_HISTORY_ID ||
+        parentId.startsWith(PLAYLIST_PREFIX) -> loadDynamic(result, parentId)
+      parentId.startsWith(REFRESH_PREFIX) -> {
+        val target = parentId.removePrefix(REFRESH_PREFIX)
+        loadItems(result) { dynamicItems(target) }
       }
       else -> result.sendResult(mutableListOf())
     }
+  }
+
+  private suspend fun dynamicItems(parentId: String): List<MediaBrowserCompat.MediaItem>? = when {
+    parentId == WATCH_LATER_ID -> catalog.playlist("WL")?.let { playlistItems("WL", it) }
+    parentId == PLAYLISTS_ID -> catalog.playlists()?.map {
+      folder(PLAYLIST_PREFIX + it.id, it.title, artwork = it.artwork, actions = true)
+    }
+    parentId == YOUTUBE_HISTORY_ID -> catalog.history()?.map(::playable)
+    parentId.startsWith(PLAYLIST_PREFIX) -> {
+      val playlistId = parentId.removePrefix(PLAYLIST_PREFIX)
+      catalog.playlist(playlistId)?.let { playlistItems(playlistId, it) }
+    }
+    else -> null
+  }
+
+  override fun onCustomAction(action: String, extras: Bundle, result: Result<Bundle>) {
+    if (action != REFRESH_ACTION) {
+      result.sendResult(Bundle())
+      return
+    }
+    val mediaId = extras.getString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_MEDIA_ITEM_ID)
+    val target = if (mediaId == null || mediaId == ROOT_ID) {
+      ROOT_ID
+    } else {
+      when {
+        mediaId == WATCH_LATER_ID ||
+          mediaId == PLAYLISTS_ID ||
+          mediaId == YOUTUBE_HISTORY_ID ||
+          mediaId.startsWith(PLAYLIST_PREFIX) -> mediaId
+        else -> ROOT_ID
+      }
+    }
+    // The browser may not call onLoadChildren off notifyChildrenChanged alone
+    // (the same limitation the car has always had), so ask it to reopen the
+    // node as part of the action result.
+    notifyChildrenChanged(target)
+    result.sendResult(Bundle().apply {
+      putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_BROWSE_NODE, target)
+      putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_REFRESH_ITEM, target)
+      putString(MediaConstants.EXTRAS_KEY_CUSTOM_BROWSER_ACTION_RESULT_MESSAGE, getString(R.string.car_refreshed))
+    })
   }
 
   override fun onSearch(query: String, extras: Bundle?, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) {
@@ -236,8 +317,18 @@ class NouService : MediaBrowserServiceCompat() {
     result.sendResult(carItems.get(itemId)?.let(::playable))
   }
 
+  private fun loadDynamic(
+    result: Result<MutableList<MediaBrowserCompat.MediaItem>>,
+    target: String?,
+  ) {
+    loadItems(result, target) {
+      target?.let { dynamicItems(it) }
+    }
+  }
+
   private fun loadItems(
     result: Result<MutableList<MediaBrowserCompat.MediaItem>>,
+    refreshTarget: String? = null,
     load: suspend () -> List<MediaBrowserCompat.MediaItem>?,
   ) {
     result.detach()
@@ -250,20 +341,44 @@ class NouService : MediaBrowserServiceCompat() {
         nouController.log("Android Auto catalog unavailable: ${error.javaClass.simpleName}")
         null
       }
-      result.sendResult(items?.toMutableList())
+      val children = mutableListOf<MediaBrowserCompat.MediaItem>()
+      items?.let(children::addAll)
+      // An explicit row is the guaranteed way out of a list the car cached
+      // while offline; the custom browse action above is only available on
+      // head units that support it.
+      if (refreshTarget != null) {
+        children += folder(
+          REFRESH_PREFIX + refreshTarget,
+          getString(R.string.car_refresh),
+          getString(R.string.car_refresh_hint),
+        )
+      }
+      result.sendResult(children)
     }
   }
 
-  private fun folder(id: String, title: String, subtitle: String = "", artwork: String = ""): MediaBrowserCompat.MediaItem =
-    MediaBrowserCompat.MediaItem(
-      MediaDescriptionCompat.Builder()
-        .setMediaId(id)
-        .setTitle(title)
-        .setSubtitle(subtitle)
-        .setIconUri(carArtworkUri(artwork))
-        .build(),
-      MediaBrowserCompat.MediaItem.FLAG_BROWSABLE,
-    )
+  private fun folder(
+    id: String,
+    title: String,
+    subtitle: String = "",
+    artwork: String = "",
+    actions: Boolean = false,
+  ): MediaBrowserCompat.MediaItem {
+    val description = MediaDescriptionCompat.Builder()
+      .setMediaId(id)
+      .setTitle(title)
+      .setSubtitle(subtitle)
+      .setIconUri(carArtworkUri(artwork))
+    if (actions && customBrowseActionsSupported) {
+      description.setExtras(Bundle().apply {
+        putStringArrayList(
+          MediaConstants.DESCRIPTION_EXTRAS_KEY_CUSTOM_BROWSER_ACTION_ID_LIST,
+          arrayListOf(REFRESH_ACTION),
+        )
+      })
+    }
+    return MediaBrowserCompat.MediaItem(description.build(), MediaBrowserCompat.MediaItem.FLAG_BROWSABLE)
+  }
 
   private fun playlistItems(playlistId: String, items: List<NouCarItem>): List<MediaBrowserCompat.MediaItem> =
     items.mapIndexed { index, item ->
@@ -1015,6 +1130,13 @@ class NouService : MediaBrowserServiceCompat() {
 
   override fun onDestroy() {
     NouMediaLibrary.listener = null
+    networkCallback?.let { callback ->
+      runCatching {
+        (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager)
+          .unregisterNetworkCallback(callback)
+      }
+    }
+    networkCallback = null
     closeCarPlayback()
     carScope.cancel()
     scope.cancel()

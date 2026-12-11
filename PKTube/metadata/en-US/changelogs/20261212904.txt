@@ -1,0 +1,4 @@
+- Android Auto can refresh Watch Later, account playlists, YouTube history and playlist contents without unplugging the phone
+- YouTube lists already loaded are kept offline: in a tunnel, Watch Later and playlists show the last known content instead of "no items"
+- Android Auto asks for the lists again when the network comes back
+- Account playlists are looked up on several YouTube library pages, with "My playlists" right after Watch Later

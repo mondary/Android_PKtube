@@ -1,10 +1,13 @@
 <resources>
     <string name="car_watch_later">À regarder plus tard</string>
-    <string name="car_playlists">Playlists YouTube</string>
+    <string name="car_playlists">Mes playlists</string>
     <string name="car_youtube_history">Historique YouTube</string>
     <string name="car_history">Historique PKTube</string>
     <string name="car_library">Bibliothèque PKTube</string>
     <string name="car_account_hint">Utilise votre compte YouTube connecté dans PKTube</string>
+    <string name="car_refresh">Actualiser</string>
+    <string name="car_refresh_hint">Recharger cette liste</string>
+    <string name="car_refreshed">Liste actualisée</string>
     <string name="car_no_results">Aucune vidéo YouTube trouvée.</string>
     <string name="car_playback_failed">PKTube n’a pas pu lire cette vidéo.</string>
     <string name="car_browse_failed">PKTube n’a pas pu charger YouTube.</string>
