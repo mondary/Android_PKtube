@@ -8,12 +8,12 @@ import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
-import { snapToEdge } from '@/lib/service-navigation'
+import { FAB_MARGIN, FAB_SIZE, fabDockPosition, positionForDock, resolveFabDock } from '@/lib/service-navigation'
 import { DEFAULT_WEB_FAB_COLOR } from '@/lib/web-fab-color'
 import { NouText } from '../NouText'
 
-const SIZE = 44
-const MARGIN = 14
+const SIZE = FAB_SIZE
+const MARGIN = FAB_MARGIN
 // Seven 44 px petals fit a quarter-circle at this radius without overlapping.
 const REACH = 180
 
@@ -41,12 +41,11 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
   const [drag, setDrag] = useState({ x: 0, y: 0 })
-  // Coordinates are relative to the area the button lives in, which already
-  // sits below the status bar and above the navigation bar.
+  const viewport = { width, height, top: insets.top, bottom: insets.bottom }
+  const dock = resolveFabDock(saved)
+  const { left, top } = fabDockPosition(dock, viewport, SIZE, MARGIN)
   const roomX = Math.max(1, width - SIZE - MARGIN * 2)
   const roomY = Math.max(1, height - insets.top - insets.bottom - SIZE - MARGIN * 2)
-  const left = MARGIN + saved.x * roomX
-  const top = MARGIN + saved.y * roomY
   const frame = useRef({ left, top, expanded: false })
   useEffect(() => {
     frame.current = { left, top, expanded }
@@ -55,12 +54,11 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value))
   const drop = (dx: number, dy: number) => {
     const { left: startLeft, top: startTop } = frame.current
-    // Released near an edge, the button sticks back onto it: otherwise a drag
-    // that ends a few pixels short leaves it floating away from the side.
-    settings$.webFabPosition.set({
-      x: snapToEdge(clamp((startLeft + dx - MARGIN) / roomX, 1), roomX),
-      y: snapToEdge(clamp((startTop + dy - MARGIN) / roomY, 1), roomY),
-    })
+    // The button is never left between two edges: the release point picks the
+    // nearest side, and the other axis keeps its position along that side.
+    const x = clamp((startLeft + dx - MARGIN) / roomX, 1)
+    const y = clamp((startTop + dy - insets.top - MARGIN) / roomY, 1)
+    settings$.webFabPosition.set(positionForDock(resolveFabDock({ x, y })))
     setDrag({ x: 0, y: 0 })
   }
 
@@ -114,7 +112,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
     const centreY = fabTop + SIZE / 2 + dirY * REACH * Math.sin(angle)
     return {
       left: Math.min(width - SIZE - MARGIN, Math.max(MARGIN, centreX - SIZE / 2)),
-      top: Math.min(height - insets.top - insets.bottom - SIZE - MARGIN, Math.max(MARGIN, centreY - SIZE / 2)),
+      top: Math.min(height - insets.bottom - SIZE - MARGIN, Math.max(insets.top + MARGIN, centreY - SIZE / 2)),
     }
   }
 

@@ -1,5 +1,13 @@
 # Changelog PKTube
 
+## [2026.12.131] - 2026-12-11
+
+### Changed
+
+- **Boutons flottants ancrés** : le bouton de services reste collé à un bord de l’écran au lieu de flotter au milieu.
+- Les boutons **Partager** et **lecteur du site** ne sont plus libres : ils s’empilent le long du même bord que le bouton de services et le suivent quand on le déplace.
+- Un bouton posé sur le bord gauche ou droit empile les autres verticalement ; sur le bord supérieur ou inférieur, il les aligne horizontalement.
+
 ## [2026.12.130] - 2026-12-11
 
 ### Added

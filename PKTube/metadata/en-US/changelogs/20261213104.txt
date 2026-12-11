@@ -1,0 +1,3 @@
+- Anchored floating buttons: the service button always sticks to a screen edge instead of floating in the middle
+- The Share and site player buttons are no longer free-floating: they stack along the same edge as the service button and follow it when moved
+- On the left or right edge the other buttons stack vertically; on the top or bottom edge they line up horizontally

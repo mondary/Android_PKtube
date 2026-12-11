@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { normalizeServiceNavigationMode, normalizeStickerEdge, snapToEdge } from './service-navigation'
+import {
+  fabDockPosition,
+  fabStackPosition,
+  normalizeServiceNavigationMode,
+  normalizeStickerEdge,
+  positionForDock,
+  resolveFabDock,
+  snapToEdge,
+} from './service-navigation'
 
 describe('service navigation settings', () => {
   it('keeps supported modes and falls back to the existing floating button', () => {
@@ -19,5 +27,36 @@ describe('service navigation settings', () => {
     expect(snapToEdge(0.5, 400)).toBe(0.5)
     expect(snapToEdge(-1, 400)).toBe(0)
     expect(snapToEdge(2, 400)).toBe(1)
+  })
+
+  it('resolves a free position to the nearest edge and keeps its offset', () => {
+    expect(resolveFabDock({ x: 0, y: 0.4 })).toEqual({ edge: 'left', offset: 0.4 })
+    expect(resolveFabDock({ x: 1, y: 0.7 })).toEqual({ edge: 'right', offset: 0.7 })
+    expect(resolveFabDock({ x: 0.3, y: 0 })).toEqual({ edge: 'top', offset: 0.3 })
+    expect(resolveFabDock({ x: 0.8, y: 1 })).toEqual({ edge: 'bottom', offset: 0.8 })
+    expect(resolveFabDock({ x: 1, y: 1 })).toEqual({ edge: 'right', offset: 1 })
+  })
+
+  it('stores a dock exactly on its edge', () => {
+    expect(positionForDock({ edge: 'left', offset: 0.25 })).toEqual({ x: 0, y: 0.25 })
+    expect(positionForDock({ edge: 'right', offset: 0.75 })).toEqual({ x: 1, y: 0.75 })
+    expect(positionForDock({ edge: 'top', offset: 0.25 })).toEqual({ x: 0.25, y: 0 })
+    expect(positionForDock({ edge: 'bottom', offset: 0.75 })).toEqual({ x: 0.75, y: 1 })
+  })
+
+  it('stacks other controls along the FAB edge', () => {
+    const viewport = { width: 400, height: 800, top: 24, bottom: 24 }
+    const right = fabDockPosition({ edge: 'right', offset: 1 }, viewport, 44)
+    const share = fabStackPosition({ edge: 'right', offset: 1 }, 0, 40, viewport, 44)
+    const player = fabStackPosition({ edge: 'right', offset: 1 }, 1, 44, viewport, 44)
+    expect(share.left).toBe(400 - 40 - 14)
+    expect(player.left).toBe(400 - 44 - 14)
+    expect(share.top).toBeLessThan(right.top)
+    expect(player.top).toBeLessThan(share.top)
+
+    const bottom = fabDockPosition({ edge: 'bottom', offset: 0 }, viewport, 44)
+    const beside = fabStackPosition({ edge: 'bottom', offset: 0 }, 0, 40, viewport, 44)
+    expect(beside.top).toBe(800 - 24 - 40 - 14)
+    expect(beside.left).toBeGreaterThan(bottom.left + 44)
   })
 })

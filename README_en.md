@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.130** · Android · arm64
+Version **2026.12.131** · Android · arm64
 
 PKTube is an Android app for YouTube and YouTube Music.
 

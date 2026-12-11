@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, Share, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
@@ -28,6 +27,7 @@ import { bufferedRanges } from '@/lib/web-buffer'
 import { claimPlayback } from '@/lib/playback-coordinator'
 import { preferStream, streamGroup, streamLabel, streamQuality } from '@/lib/web-streams'
 import { saveSitePreview } from '@/lib/web-site-previews'
+import { FAB_SIZE, fabStackPosition, resolveFabDock } from '@/lib/service-navigation'
 
 const EMPTY: PKWebState = {
   url: '',
@@ -280,8 +280,7 @@ export const WebBrowser = () => {
 
 const MEDIA_CHIP_SIZE = 44
 const MEDIA_CHIP_MARGIN = 14
-const MEDIA_CHIP_POSITION_KEY = 'pktube.mediaChip.position'
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
+const AUDIBLE_STACK_INDEX = 1
 
 /**
  * One discreet, draggable chip for the single media player. A tap unfolds the
@@ -291,71 +290,30 @@ function AudibleBubble() {
   const sources = useValue(ui$.audibleSources)
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
+  const fabPosition = useValue(settings$.webFabPosition)
   const [expanded, setExpanded] = useState(false)
-  const [saved, setSaved] = useState<{ x: number; y: number } | null>(null)
-  const [drag, setDrag] = useState({ x: 0, y: 0 })
-  const roomX = Math.max(1, width - MEDIA_CHIP_SIZE - MEDIA_CHIP_MARGIN * 2)
-  const roomY = Math.max(1, height - insets.top - insets.bottom - MEDIA_CHIP_SIZE - MEDIA_CHIP_MARGIN * 2)
-  const position = saved ?? { x: 0, y: 1 }
-  const left = MEDIA_CHIP_MARGIN + position.x * roomX
-  const top = insets.top + MEDIA_CHIP_MARGIN + position.y * roomY
-  const frame = useRef({ left, top })
-  useEffect(() => {
-    frame.current = { left, top }
-  })
-  useEffect(() => {
-    let active = true
-    void AsyncStorage.getItem(MEDIA_CHIP_POSITION_KEY).then((raw) => {
-      if (!active || !raw) return
-      try {
-        const parsed = JSON.parse(raw) as { x: number; y: number }
-        if (Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) setSaved({ x: clamp01(parsed.x), y: clamp01(parsed.y) })
-      } catch { /* A damaged position falls back to the default corner. */ }
-    }).catch(() => undefined)
-    return () => { active = false }
-  }, [])
+  const dock = resolveFabDock(fabPosition)
+  const { left, top } = fabStackPosition(
+    dock,
+    AUDIBLE_STACK_INDEX,
+    MEDIA_CHIP_SIZE,
+    { width, height, top: insets.top, bottom: insets.bottom },
+    FAB_SIZE,
+    MEDIA_CHIP_MARGIN,
+  )
   useEffect(() => {
     if (!sources.length) setExpanded(false)
   }, [sources.length])
-  const drop = (dx: number, dy: number) => {
-    const next = {
-      x: clamp01((frame.current.left + dx - MEDIA_CHIP_MARGIN) / roomX),
-      y: clamp01((frame.current.top + dy - insets.top - MEDIA_CHIP_MARGIN) / roomY),
-    }
-    setSaved(next)
-    setDrag({ x: 0, y: 0 })
-    void AsyncStorage.setItem(MEDIA_CHIP_POSITION_KEY, JSON.stringify(next)).catch(() => undefined)
-  }
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_event, gesture) => {
-        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6) setDrag({ x: gesture.dx, y: gesture.dy })
-      },
-      onPanResponderRelease: (_event, gesture) => {
-        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) < 6) {
-          setDrag({ x: 0, y: 0 })
-          setExpanded((value) => !value)
-          return
-        }
-        drop(gesture.dx, gesture.dy)
-      },
-      onPanResponderTerminate: (_event, gesture) => drop(gesture.dx, gesture.dy),
-    }),
-  ).current
   if (!sources.length) return null
   const source = sources[0]
   const ratio = source.duration > 0 ? Math.min(1, Math.max(0, source.current / source.duration)) : 0
-  const chipTop = top + drag.y
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 30 }]}>
       {expanded && (
         <View
           pointerEvents="auto"
           className="rounded-2xl bg-[#27272aF2] p-1.5"
-          style={{ position: 'absolute', left: 12, right: 12, top: Math.max(insets.top + 8, chipTop - 62), elevation: 6 }}
+          style={{ position: 'absolute', left: 12, right: 12, top: Math.max(insets.top + 8, top - 62), elevation: 6 }}
         >
           <View className="flex-row items-center gap-1.5">
             <Pressable
@@ -403,14 +361,14 @@ function AudibleBubble() {
           ) : null}
         </View>
       )}
-      <View
-        {...pan.panHandlers}
-        style={{ position: 'absolute', left: left + drag.x, top: chipTop, width: MEDIA_CHIP_SIZE, height: MEDIA_CHIP_SIZE }}
+      <Pressable
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={source.label || t('web.sitePlayer')}
+        onPress={() => setExpanded((value) => !value)}
+        style={{ position: 'absolute', left, top, width: MEDIA_CHIP_SIZE, height: MEDIA_CHIP_SIZE }}
       >
         <View
-          accessible
-          accessibilityRole="button"
-          accessibilityLabel={source.label || t('web.sitePlayer')}
           style={{
             width: MEDIA_CHIP_SIZE,
             height: MEDIA_CHIP_SIZE,
@@ -438,85 +396,43 @@ function AudibleBubble() {
             </View>
           ) : null}
         </View>
-      </View>
+      </Pressable>
     </View>
   )
 }
 
 const SHARE_CHIP_SIZE = 40
 const SHARE_CHIP_MARGIN = 14
-const SHARE_CHIP_POSITION_KEY = 'pktube.shareChip.position'
+const SHARE_CHIP_STACK_INDEX = 0
 
 /**
  * Green floating button: shares the page being viewed through Android's share
- * sheet. Draggable like the media chip; the spot is remembered.
+ * sheet. It is docked with the service FAB and moves with it.
  */
 function ShareChip({ url, title }: { url: string; title?: string }) {
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
-  const [saved, setSaved] = useState<{ x: number; y: number } | null>(null)
-  const [drag, setDrag] = useState({ x: 0, y: 0 })
+  const fabPosition = useValue(settings$.webFabPosition)
   const size = SHARE_CHIP_SIZE
-  const roomX = Math.max(1, width - size - SHARE_CHIP_MARGIN * 2)
-  const roomY = Math.max(1, height - insets.top - insets.bottom - size - SHARE_CHIP_MARGIN * 2)
-  const position = saved ?? { x: 1, y: 0.45 }
-  const left = SHARE_CHIP_MARGIN + position.x * roomX
-  const top = insets.top + SHARE_CHIP_MARGIN + position.y * roomY
-  const frame = useRef({ left, top })
-  useEffect(() => {
-    frame.current = { left, top }
-  })
-  useEffect(() => {
-    let active = true
-    void AsyncStorage.getItem(SHARE_CHIP_POSITION_KEY).then((raw) => {
-      if (!active || !raw) return
-      try {
-        const parsed = JSON.parse(raw) as { x: number; y: number }
-        if (Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) setSaved({ x: clamp01(parsed.x), y: clamp01(parsed.y) })
-      } catch { /* A damaged position falls back to the default edge. */ }
-    }).catch(() => undefined)
-    return () => { active = false }
-  }, [])
-  const drop = (dx: number, dy: number) => {
-    const next = {
-      x: clamp01((frame.current.left + dx - SHARE_CHIP_MARGIN) / roomX),
-      y: clamp01((frame.current.top + dy - insets.top - SHARE_CHIP_MARGIN) / roomY),
-    }
-    setSaved(next)
-    setDrag({ x: 0, y: 0 })
-    void AsyncStorage.setItem(SHARE_CHIP_POSITION_KEY, JSON.stringify(next)).catch(() => undefined)
-  }
+  const dock = resolveFabDock(fabPosition)
+  const { left, top } = fabStackPosition(
+    dock,
+    SHARE_CHIP_STACK_INDEX,
+    size,
+    { width, height, top: insets.top, bottom: insets.bottom },
+    FAB_SIZE,
+    SHARE_CHIP_MARGIN,
+  )
   const share = () => {
     void Share.share({ title, message: url }).catch(() => undefined)
   }
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_event, gesture) => {
-        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6) setDrag({ x: gesture.dx, y: gesture.dy })
-      },
-      onPanResponderRelease: (_event, gesture) => {
-        if (Math.abs(gesture.dx) + Math.abs(gesture.dy) < 6) {
-          setDrag({ x: 0, y: 0 })
-          share()
-          return
-        }
-        drop(gesture.dx, gesture.dy)
-      },
-      onPanResponderTerminate: (_event, gesture) => drop(gesture.dx, gesture.dy),
-    }),
-  ).current
   return (
-    <View
-      {...pan.panHandlers}
-      style={{ position: 'absolute', left: left + drag.x, top: top + drag.y, width: size, height: size }}
-    >
-      <View
+    <View style={{ position: 'absolute', left, top, width: size, height: size }}>
+      <Pressable
         accessible
         accessibilityRole="button"
         accessibilityLabel={t('web.sharePage')}
+        onPress={share}
         style={{
           width: size,
           height: size,
@@ -528,7 +444,7 @@ function ShareChip({ url, title }: { url: string; title?: string }) {
         }}
       >
         <MaterialIcons name="share" size={20} color="white" />
-      </View>
+      </Pressable>
     </View>
   )
 }
