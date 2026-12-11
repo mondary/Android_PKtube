@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.132] - 2026-12-11
+
+### Fixed
+
+- Le bouton de services ancré en bas n’est plus à moitié masqué par la barre de navigation : il reste entièrement visible et déplaçable.
+- Les bulles **Partager** et **lecteur du site** utilisent la même zone utile que le bouton de services, donc leur alignement ne décale plus vers le bas.
+
 ## [2026.12.131] - 2026-12-11
 
 ### Changed

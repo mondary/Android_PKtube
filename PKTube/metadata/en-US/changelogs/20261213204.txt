@@ -1,0 +1,2 @@
+- The bottom-docked service button is no longer half hidden behind the navigation bar: it stays fully visible and draggable
+- The Share and site player bubbles now use the same usable area as the service button, so their alignment no longer shifts downwards

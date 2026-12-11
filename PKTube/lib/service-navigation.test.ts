@@ -59,4 +59,11 @@ describe('service navigation settings', () => {
     expect(beside.top).toBe(800 - 24 - 40 - 14)
     expect(beside.left).toBeGreaterThan(bottom.left + 44)
   })
+
+  it('keeps a bottom dock above the status and navigation spacers', () => {
+    const viewport = { width: 400, height: 800, top: 0, bottom: 48 }
+    const bottom = fabDockPosition({ edge: 'bottom', offset: 0.5 }, viewport, 44)
+    expect(bottom.top).toBe(800 - 48 - 44 - 14)
+    expect(bottom.top + 44).toBeLessThanOrEqual(800 - 48)
+  })
 })

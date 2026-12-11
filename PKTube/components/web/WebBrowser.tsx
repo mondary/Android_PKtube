@@ -297,7 +297,7 @@ function AudibleBubble() {
     dock,
     AUDIBLE_STACK_INDEX,
     MEDIA_CHIP_SIZE,
-    { width, height, top: insets.top, bottom: insets.bottom },
+    { width, height, top: 0, bottom: insets.top + insets.bottom },
     FAB_SIZE,
     MEDIA_CHIP_MARGIN,
   )
@@ -419,7 +419,7 @@ function ShareChip({ url, title }: { url: string; title?: string }) {
     dock,
     SHARE_CHIP_STACK_INDEX,
     size,
-    { width, height, top: insets.top, bottom: insets.bottom },
+    { width, height, top: 0, bottom: insets.top + insets.bottom },
     FAB_SIZE,
     SHARE_CHIP_MARGIN,
   )

@@ -41,7 +41,9 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
   const [drag, setDrag] = useState({ x: 0, y: 0 })
-  const viewport = { width, height, top: insets.top, bottom: insets.bottom }
+  // The selector's parent already sits inside the status bar; only the bottom
+  // inset is added to the movement room, as it was before docking.
+  const viewport = { width, height, top: 0, bottom: insets.top + insets.bottom }
   const dock = resolveFabDock(saved)
   const { left, top } = fabDockPosition(dock, viewport, SIZE, MARGIN)
   const roomX = Math.max(1, width - SIZE - MARGIN * 2)
@@ -57,7 +59,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
     // The button is never left between two edges: the release point picks the
     // nearest side, and the other axis keeps its position along that side.
     const x = clamp((startLeft + dx - MARGIN) / roomX, 1)
-    const y = clamp((startTop + dy - insets.top - MARGIN) / roomY, 1)
+    const y = clamp((startTop + dy - MARGIN) / roomY, 1)
     settings$.webFabPosition.set(positionForDock(resolveFabDock({ x, y })))
     setDrag({ x: 0, y: 0 })
   }
@@ -102,17 +104,18 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
 
   const fabLeft = left + drag.x
   const fabTop = top + drag.y
+  const contentHeight = Math.max(1, height - insets.top - insets.bottom)
   // The fan opens towards the middle of the screen, whichever corner the
   // button was dropped in.
   const dirX = fabLeft + SIZE / 2 < width / 2 ? 1 : -1
-  const dirY = fabTop + SIZE / 2 < height / 2 ? 1 : -1
+  const dirY = fabTop + SIZE / 2 < contentHeight / 2 ? 1 : -1
   const point = (index: number) => {
     const angle = (index * Math.PI) / (2 * Math.max(1, visibleServices.length - 1))
     const centreX = fabLeft + SIZE / 2 + dirX * REACH * Math.cos(angle)
     const centreY = fabTop + SIZE / 2 + dirY * REACH * Math.sin(angle)
     return {
       left: Math.min(width - SIZE - MARGIN, Math.max(MARGIN, centreX - SIZE / 2)),
-      top: Math.min(height - insets.bottom - SIZE - MARGIN, Math.max(insets.top + MARGIN, centreY - SIZE / 2)),
+      top: Math.min(height - insets.top - insets.bottom - SIZE - MARGIN, Math.max(MARGIN, centreY - SIZE / 2)),
     }
   }
 
