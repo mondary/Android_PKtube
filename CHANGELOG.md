@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.138] - 2026-12-11
+
+### Added
+
+- **Choix du symbole PK** dans Réglages → Interface → Marque : petit badge PK ou verre de whisky 🥃, appliqué aux menus YouTube, au lecteur et aux toasts.
+
 ## [2026.12.137] - 2026-12-11
 
 ### Changed

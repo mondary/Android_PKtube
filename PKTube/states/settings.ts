@@ -37,6 +37,8 @@ export const STREAM_SITES: FavoriteSite[] = [
 
 export const defaultFavoriteSites: FavoriteSite[] = STREAM_SITES
 
+export type PkMark = 'badge' | 'whiskey'
+
 export interface SettingsSnapshot {
   language: SupportedI18nLanguage | null
   home: 'yt' | 'yt-music'
@@ -158,6 +160,7 @@ export interface SettingsSnapshot {
   // Darkens web content that does not provide its own dark theme, through the
   // WebView algorithmic darkening. Only effective while the app theme is dark.
   forceWebDarkMode: boolean
+  pkMark: PkMark
   dynamicColor: boolean
   proxyEnabled: boolean
   proxyType: 'http' | 'socks'
@@ -444,6 +447,9 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   if (typeof data.forceWebDarkMode !== 'boolean') {
     data.forceWebDarkMode = true
   }
+  if (data.pkMark !== 'whiskey' && data.pkMark !== 'badge') {
+    data.pkMark = 'badge'
+  }
   return data
 }
 
@@ -578,6 +584,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   defaultZoom: typeof value?.defaultZoom === 'number' ? value.defaultZoom : 100,
   theme: value?.theme === 'dark' || value?.theme === 'light' ? value.theme : null,
   forceWebDarkMode: typeof value?.forceWebDarkMode === 'boolean' ? value.forceWebDarkMode : true,
+  pkMark: value?.pkMark === 'whiskey' ? 'whiskey' : 'badge',
   dynamicColor: typeof value?.dynamicColor === 'boolean' ? value.dynamicColor : true,
   proxyEnabled: Boolean(value?.proxyEnabled),
   proxyType: value?.proxyType === 'socks' ? 'socks' : 'http',
@@ -685,6 +692,7 @@ export const settings$ = observable<Store>({
   defaultZoom: 100,
   theme: isWeb ? 'dark' : null,
   forceWebDarkMode: true,
+  pkMark: 'badge',
   dynamicColor: true,
   proxyEnabled: false,
   proxyType: 'http',

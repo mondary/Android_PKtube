@@ -175,6 +175,7 @@ const getContentSettingsSnapshot = () => {
     gestureRightAction,
     fullscreenToolbarV9,
     cadrageV2,
+    pkMark,
   } = settings$.get()
   return {
     sponsorBlock,
@@ -198,6 +199,7 @@ const getContentSettingsSnapshot = () => {
     gestureRightAction,
     fullscreenToolbarV9,
     cadrageV2,
+    pkMark,
     captionStyle: useSystemCaptionStyle ? getSystemCaptionStyle() : null,
   }
 }

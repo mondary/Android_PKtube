@@ -7,7 +7,7 @@ import { playbackRates } from '../lib/playback-rate'
 import { applyCaptionFontScale } from './captions'
 import { applyAutoplayPolicy } from './autoplay'
 import { bindPlayerMedia, isPreviewPlayback, readPlayerProgress } from './player-progress'
-import { installPkMarkStyle, PK_MARK_HTML } from './pk-mark'
+import { installPkMarkStyle, pkMarkHtml } from './pk-mark'
 
 export let player: any
 let curVideoId = ''
@@ -611,7 +611,7 @@ async function renderPlayOriginalAudioBtn() {
   const container = document.createElement('div')
   container.id = '_nou_audio_btn'
   container.innerHTML = nouPolicy.createHTML(/* HTML */ `
-    Play original audio${PK_MARK_HTML}
+    Play original audio${pkMarkHtml()}
   `)
   container.onclick = (e) => {
     e.stopPropagation()

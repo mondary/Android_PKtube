@@ -1,6 +1,6 @@
 import { retry } from 'es-toolkit'
 import { iconAddQueue, iconDownload } from './icons'
-import { appendPkMark, installPkMarkStyle, PK_MARK_HTML } from './pk-mark'
+import { appendPkMark, installPkMarkStyle, pkMarkHtml } from './pk-mark'
 import { emit, nouPolicy } from './utils'
 
 // Items on a playlist page link into the playlist, e.g.
@@ -24,7 +24,7 @@ const makeMenuItem = ({ icon, label }: { icon: string; label: string }) =>
           <div style="width: 24px; height: 24px; display: block; fill: currentcolor;">${icon}</div>
         </span>
       </c3-icon>
-      <span class="yt-core-attributed-string" role="text" style="flex: 1; font-size: 14px;">${label}${PK_MARK_HTML}</span>
+      <span class="yt-core-attributed-string" role="text" style="flex: 1; font-size: 14px;">${label}${pkMarkHtml()}</span>
     </button>
   `)
 
@@ -40,7 +40,7 @@ const makePaperItem = ({ icon, label }: { icon: string; label: string }) =>
           <div style="width: 24px; height: 24px; display: block; fill: currentcolor;">${icon}</div>
         </span>
       </yt-icon>
-      <yt-formatted-string class="style-scope ytd-menu-service-item-renderer" style="flex: 1; font-size: 14px;">${label}${PK_MARK_HTML}</yt-formatted-string>
+      <yt-formatted-string class="style-scope ytd-menu-service-item-renderer" style="flex: 1; font-size: 14px;">${label}${pkMarkHtml()}</yt-formatted-string>
     </tp-yt-paper-item>
   `)
 

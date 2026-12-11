@@ -591,6 +591,13 @@
       "label": "Site appearance",
       "enabled": "Force dark mode",
       "hint": "Darkens sites that stay light, such as YouTube, YouTube Music, X, Instagram and Facebook. Active while PKTube is in dark theme."
+    },
+    "pkMark": {
+      "section": "Brand",
+      "label": "PK symbol",
+      "hint": "PK badge or whiskey glass in YouTube menus and the player.",
+      "badge": "Badge",
+      "whiskey": "Whiskey"
     }
   },
   "native": {

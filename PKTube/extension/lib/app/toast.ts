@@ -5,6 +5,7 @@
  */
 import { createElement } from 'react'
 import { PK_MARK_DATA_URI } from '@/lib/pk-mark'
+import { settings$ } from '@/states/settings'
 
 export function showToast(msg: string) {
   if (typeof document === 'undefined') {
@@ -13,6 +14,9 @@ export function showToast(msg: string) {
   }
 
   void import('react-hot-toast').then(({ toast }) => {
-    toast(msg, { icon: createElement('img', { src: PK_MARK_DATA_URI, width: 20, height: 20, alt: '' }) })
+    const icon = settings$.pkMark.get() === 'whiskey'
+      ? createElement('span', { style: { fontSize: 20 } }, '🥃')
+      : createElement('img', { src: PK_MARK_DATA_URI, width: 20, height: 20, alt: '' })
+    toast(msg, { icon })
   })
 }

@@ -477,6 +477,13 @@
       "label": "Apparence des sites",
       "enabled": "Forcer le mode sombre",
       "hint": "Assombrit les sites qui restent clairs, comme YouTube, YouTube Music, X, Instagram et Facebook. Actif tant que PKTube est en thème sombre."
+    },
+    "pkMark": {
+      "section": "Marque",
+      "label": "Symbole PK",
+      "hint": "Badge PK ou verre de whisky dans les menus YouTube et le lecteur.",
+      "badge": "Badge",
+      "whiskey": "Whisky"
     }
   },
   "sync": {

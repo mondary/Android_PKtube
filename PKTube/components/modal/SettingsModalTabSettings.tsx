@@ -1418,6 +1418,30 @@ export const SettingsAppearanceContent = () => {
           </SettingsSection>
         </View>,
       )}
+
+      <View className="mt-8">
+        <SettingsSection label={t('settings.pkMark.section')}>
+          <View className={surfaceCls}>
+            <View className="flex-row items-center gap-3 px-4 py-4">
+              <View className={iconWrapCls}>
+                <MaterialIcons name="verified" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+              </View>
+              <View className="flex-1">
+                <NouText className="font-medium">{t('settings.pkMark.label')}</NouText>
+                <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                  {t('settings.pkMark.hint')}
+                </NouText>
+              </View>
+              <Segmented
+                options={[t('settings.pkMark.badge'), t('settings.pkMark.whiskey')]}
+                selectedIndex={settings.pkMark === 'whiskey' ? 1 : 0}
+                size={1}
+                onChange={(index) => settings$.pkMark.set(index === 1 ? 'whiskey' : 'badge')}
+              />
+            </View>
+          </View>
+        </SettingsSection>
+      </View>
     </View>
   )
 }
