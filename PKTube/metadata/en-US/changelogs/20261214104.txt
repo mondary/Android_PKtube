@@ -1,0 +1,1 @@
+- Starting a second stream while the mini player is open now replaces the current playback, without leaving the app thinking the player is closed

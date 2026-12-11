@@ -23,6 +23,9 @@ const playerEvents = () => PKWebModule as unknown as PlayerEvents
 // True from the moment the Android player opens until it closes, corner
 // player included. The page underneath keeps running the whole time.
 let nativeStreamOpen = false
+// A stream chosen while another one closes must not let the older call mark
+// the player as closed once the new one is open.
+let streamSession = 0
 
 export const isNativeStreamOpen = () => nativeStreamOpen
 
@@ -89,6 +92,7 @@ export async function playWebStream(
   watchMiniPosition()
   const mini = settings$.miniPlayerPosition.peek()
   const memory = page ? rememberWebStream(page, sources) : undefined
+  const session = ++streamSession
   nativeStreamOpen = true
   try {
     const result = await PKWebModule.playVideo(
@@ -108,7 +112,7 @@ export async function playWebStream(
     return result
   } finally {
     memory?.stop()
-    nativeStreamOpen = false
+    if (streamSession === session) nativeStreamOpen = false
   }
 }
 

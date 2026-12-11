@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.141] - 2026-12-11
+
+### Fixed
+
+- Lancer un second flux pendant que le mini-lecteur est ouvert remplace bien la lecture en cours, sans laisser l’application croire que le lecteur est fermé.
+
 ## [2026.12.140] - 2026-12-11
 
 ### Added
