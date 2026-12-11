@@ -544,14 +544,14 @@
     "preferencesPKTubeHint": "PKTube preferences",
     "preferencesAllHint": "PK options, YouTube preferences and appearance in one place.",
     "categoryYouTubeHint": "Feed, playback, captions, comments and customization.",
-    "categoryPlayer": "Player & gestures",
+    "categoryPlayer": "PK Vidéocaster",
     "categoryPlayerHint": "Watch Later, gestures, fullscreen, framing and buttons.",
     "categoryInterface": "Interface",
     "categoryInterfaceHint": "Theme, language, toolbar, navigation and notifications.",
-    "categoryGeneral": "General & network",
-    "categoryGeneralHint": "Startup, refresh, history, ads, proxy and services.",
+    "categoryGeneral": "General",
+    "categoryGeneralHint": "Startup, refresh, history and orientation.",
     "categorySystem": "System",
-    "categorySystemHint": "Backup, history, tools, updates and about.",
+    "categorySystemHint": "Backup, history, tools and help.",
     "customization": "Customization",
     "data": "Data",
     "keepHistoryHint": "Keep your watch history on this device.",
@@ -583,7 +583,10 @@
       "label": "Stream pre-download",
       "hint": "After this much watch time, the rest of the video downloads in the background into the disk cache. Requires the disk cache; progressive videos only.",
       "off": "Off"
-    }
+    },
+    "categoryNetwork": "Network",
+    "categoryNetworkHint": "Proxy and web services.",
+    "maintenance": "Maintenance"
   },
   "native": {
     "format_bestQuality": "Best quality",

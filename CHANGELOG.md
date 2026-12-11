@@ -1,5 +1,16 @@
 # Changelog PKTube
 
+## [2026.12.128] - 2026-12-11
+
+### Changed
+
+- **Réglages réorganisés sans accordéons dans Système** : la FAQ, le changelog, les outils et la sauvegarde sont de vraies pages, accessibles par une ligne claire.
+- « Général & réseau » est séparé en **Général** (démarrage, actualisation, historique, orientation) et **Réseau** (proxy, services X/Instagram/Facebook).
+- « Lecteur & gestes » devient **PK Vidéocaster**, le nom du navigateur intégré.
+- SponsorBlock et le blocage des publicités rejoignent **YouTube**.
+- **Système** regroupe désormais Données, Maintenance, Aide et À propos, avec la version visible sur la page d’accueil.
+- La FAQ n’utilise plus d’accordéon : toutes les réponses sont visibles d’un coup.
+
 ## [2026.12.127] - 2026-12-11
 
 ### Changed

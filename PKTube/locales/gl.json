@@ -434,7 +434,14 @@
     "disableAutoplay": "Desactivar a reprodución automática",
     "disableAutoplayHint": "Mantén desactivada a opción de reprodución automática de YouTube para evitar que se reproduzan os seguintes vídeos recomendados. As colas e as listas de reprodución seguirán reproducíndose.",
     "forceLandscape": "Forzar a orientación horizontal",
-    "forceLandscapeDescription": "Mantén a aplicación en orientación horizontal nos teléfonos, mesmo cando a rotación automática estea desactivada. É posible que Android ignore isto nas tabletas e nos dispositivos pregables despregados."
+    "forceLandscapeDescription": "Mantén a aplicación en orientación horizontal nos teléfonos, mesmo cando a rotación automática estea desactivada. É posible que Android ignore isto nas tabletas e nos dispositivos pregables despregados.",
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "Xeral",
+    "categoryGeneralHint": "Inicio, actualización, historial e orientación.",
+    "categorySystemHint": "Copia de seguridade, historial, ferramentas e axuda.",
+    "categoryNetwork": "Rede",
+    "categoryNetworkHint": "Proxy e servizos web.",
+    "maintenance": "Mantemento"
   },
   "native": {
     "format_bestQuality": "Mellor calidade",

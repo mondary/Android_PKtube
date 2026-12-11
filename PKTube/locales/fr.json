@@ -383,14 +383,14 @@
     "preferencesPKTubeHint": "Préférences PKTube",
     "preferencesAllHint": "Options PK, préférences YouTube et apparence réunies.",
     "categoryYouTubeHint": "Fil, lecture, sous-titres, commentaires et personnalisation.",
-    "categoryPlayer": "Lecteur & gestes",
+    "categoryPlayer": "PK Vidéocaster",
     "categoryPlayerHint": "Watch Later, gestes, plein écran, cadrage et boutons.",
     "categoryInterface": "Interface",
     "categoryInterfaceHint": "Thème, langue, barre d'outils, navigation et notifications.",
-    "categoryGeneral": "Général & réseau",
-    "categoryGeneralHint": "Démarrage, actualisation, historique, publicités, proxy et services.",
+    "categoryGeneral": "Général",
+    "categoryGeneralHint": "Démarrage, actualisation, historique et orientation.",
     "categorySystem": "Système",
-    "categorySystemHint": "Sauvegarde, historique, outils, mises à jour et à propos.",
+    "categorySystemHint": "Sauvegarde, historique, outils et aide.",
     "customization": "Personnalisation",
     "data": "Données",
     "keepHistoryHint": "Conserver l'historique de lecture sur cet appareil.",
@@ -469,7 +469,10 @@
       "label": "Pré-téléchargement des flux",
       "hint": "Après ce temps de visionnage, le reste de la vidéo se télécharge en arrière-plan dans le cache disque. Nécessite le cache disque ; vidéos progressives seulement.",
       "off": "Désactivé"
-    }
+    },
+    "categoryNetwork": "Réseau",
+    "categoryNetworkHint": "Proxy et services web.",
+    "maintenance": "Maintenance"
   },
   "sync": {
     "label": "Synchronisation",

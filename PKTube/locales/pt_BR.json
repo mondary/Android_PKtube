@@ -359,7 +359,14 @@
     "forceLandscape": "Forçar orientação para o modo paisagem",
     "forceLandscapeDescription": "Mantenha o aplicativo na orientação para o modo paisagem em celulares, mesmo quando a rotação automática estiver desativada. O Android pode ignorar essa configuração em tablets e dispositivos dobráveis quando estiverem abertos.",
     "feedPosts": "Postagens da comunidade no feed",
-    "feedPostsDescription": "Verifique também a aba “Postagens” de cada canal salvo. Atualizar os feeds consome mais dados."
+    "feedPostsDescription": "Verifique também a aba “Postagens” de cada canal salvo. Atualizar os feeds consome mais dados.",
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "Geral",
+    "categoryGeneralHint": "Início, atualização, histórico e orientação.",
+    "categorySystemHint": "Backup, histórico, ferramentas e ajuda.",
+    "categoryNetwork": "Rede",
+    "categoryNetworkHint": "Proxy e serviços web.",
+    "maintenance": "Manutenção"
   },
   "sync": {
     "label": "Sincronizar",

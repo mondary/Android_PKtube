@@ -449,7 +449,14 @@
     "forceLandscape": "Wymuś tryb poziomy",
     "forceLandscapeDescription": "Utrzymuj aplikację w orientacji poziomej na telefonach, nawet gdy automatyczne obracanie jest wyłączone. System Android może zignorować to ustawienie na tabletach i rozłożonych urządzeniach składanych.",
     "feedPosts": "Posty społeczności na kanale",
-    "feedPostsDescription": "Sprawdzaj także zakładkę Posty każdego zapisanego kanału. Odświeżanie kanałów zużywa więcej danych."
+    "feedPostsDescription": "Sprawdzaj także zakładkę Posty każdego zapisanego kanału. Odświeżanie kanałów zużywa więcej danych.",
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "Ogólne",
+    "categoryGeneralHint": "Uruchamianie, odświeżanie, historia i orientacja.",
+    "categorySystemHint": "Kopia zapasowa, historia, narzędzia i pomoc.",
+    "categoryNetwork": "Sieć",
+    "categoryNetworkHint": "Proxy i usługi internetowe.",
+    "maintenance": "Konserwacja"
   },
   "native": {
     "format_bestQuality": "Najlepsza jakość",

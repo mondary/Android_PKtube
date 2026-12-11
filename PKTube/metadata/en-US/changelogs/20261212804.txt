@@ -1,0 +1,6 @@
+- Settings reorganized without accordions in System: FAQ, changelog, tools and backup are real pages reached from a clear row
+- "General & network" is split into General (startup, refresh, history, orientation) and Network (proxy, X/Instagram/Facebook services)
+- "Player & gestures" is now PK Vidéocaster, the name of the built-in browser
+- SponsorBlock and ad blocking move to YouTube
+- System now holds Data, Maintenance, Help and About, with the version on the first settings page
+- The FAQ no longer uses accordions: every answer is visible at once

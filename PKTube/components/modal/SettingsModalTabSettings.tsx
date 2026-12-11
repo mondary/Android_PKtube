@@ -379,12 +379,10 @@ const ProxyTextInput = ({ field, ...props }: TextInputProps & { field: ProxyFiel
   )
 }
 
-// NouTube's own behavior. Anything that changes the YouTube page itself belongs on the YouTube
+// The app's own behavior. Anything that changes the YouTube page itself belongs on the YouTube
 // side of the settings index instead (see SettingsYouTubeContent).
-export const SettingsPreferencesContent = () => {
-  const tw = useTwColor()
+export const SettingsGeneralContent = () => {
   const settings = useValue(settings$)
-  const supportsProxy = !isIos || Number.parseInt(String(Platform.Version), 10) >= 17
 
   return (
     <View className="pb-4">
@@ -436,53 +434,40 @@ export const SettingsPreferencesContent = () => {
           )}
         </View>
       </SettingsSection>
+    </View>
+  )
+}
 
+// Services, proxy and everything that changes how PKTube reaches the network.
+export const SettingsNetworkContent = () => {
+  const tw = useTwColor()
+  const settings = useValue(settings$)
+  const supportsProxy = !isIos || Number.parseInt(String(Platform.Version), 10) >= 17
+
+  return (
+    <View className="pb-4">
       {isAndroid && (
-        <View className="mt-8">
-          <SettingsSection label={t('web.services')}>
-            <View className={surfaceCls}>
-              {optionalWebServices.map((service, index) => (
-                <SettingsToggleRow
-                  key={service.id}
-                  label={service.name}
-                  icon="public"
-                  value={settings.webServices.includes(service.id)}
-                  onPress={() => settings$.webServices.set(
-                    settings.webServices.includes(service.id)
-                      ? settings.webServices.filter((id) => id !== service.id)
-                      : [...settings.webServices, service.id],
-                  )}
-                  isLast={index === optionalWebServices.length - 1}
-                />
-              ))}
-            </View>
-          </SettingsSection>
-        </View>
-      )}
-
-      <View className="mt-8">
-        <SettingsSection label={t('settings.protectionSection', 'Ad and sponsor blocking')}>
+        <SettingsSection label={t('web.services')}>
           <View className={surfaceCls}>
-            <SettingsToggleRow
-              label="SponsorBlock"
-              description={t('settings.sponsorBlockHint', 'Skip sponsored segments inside videos.')}
-              icon="block"
-              value={settings.sponsorBlock}
-              onPress={() => settings$.sponsorBlock.set(!settings.sponsorBlock)}
-            />
-            <SettingsToggleRow
-              label={t('settings.blockAds.label')}
-              description={t('settings.blockAds.hint')}
-              icon="ad-units"
-              value={settings.blockAds}
-              onPress={() => settings$.blockAds.set(!settings.blockAds)}
-              isLast
-            />
+            {optionalWebServices.map((service, index) => (
+              <SettingsToggleRow
+                key={service.id}
+                label={service.name}
+                icon="public"
+                value={settings.webServices.includes(service.id)}
+                onPress={() => settings$.webServices.set(
+                  settings.webServices.includes(service.id)
+                    ? settings.webServices.filter((id) => id !== service.id)
+                    : [...settings.webServices, service.id],
+                )}
+                isLast={index === optionalWebServices.length - 1}
+              />
+            ))}
           </View>
         </SettingsSection>
-      </View>
+      )}
 
-      <View className="mt-8">
+      <View className={isAndroid ? 'mt-8' : undefined}>
         <SettingsSection label={t('settings.proxy.label')}>
           <View className={surfaceCls}>
             <SettingsToggleRow
@@ -564,7 +549,6 @@ export const SettingsPreferencesContent = () => {
           </View>
         </SettingsSection>
       </View>
-
     </View>
   )
 }
@@ -816,6 +800,28 @@ export const SettingsYouTubeContent = () => {
                 items={clickbaitMenuItems}
               />
             </View>
+          </View>
+        </SettingsSection>
+      </View>
+
+      <View className="mt-8">
+        <SettingsSection label={t('settings.protectionSection', 'Ad and sponsor blocking')}>
+          <View className={surfaceCls}>
+            <SettingsToggleRow
+              label="SponsorBlock"
+              description={t('settings.sponsorBlockHint', 'Skip sponsored segments inside videos.')}
+              icon="block"
+              value={settings.sponsorBlock}
+              onPress={() => settings$.sponsorBlock.set(!settings.sponsorBlock)}
+            />
+            <SettingsToggleRow
+              label={t('settings.blockAds.label')}
+              description={t('settings.blockAds.hint')}
+              icon="ad-units"
+              value={settings.blockAds}
+              onPress={() => settings$.blockAds.set(!settings.blockAds)}
+              isLast
+            />
           </View>
         </SettingsSection>
       </View>

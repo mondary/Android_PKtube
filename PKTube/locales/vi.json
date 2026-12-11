@@ -159,7 +159,14 @@
       "defaultLabel": "Cỡ chữ",
       "defaultHint": "Tùy chỉnh cỡ chữ của YouTube."
     },
-    "appearance": "Giao diện"
+    "appearance": "Giao diện",
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "Chung",
+    "categoryGeneralHint": "Khởi động, làm mới, lịch sử và hướng màn hình.",
+    "categorySystemHint": "Sao lưu, lịch sử, công cụ và trợ giúp.",
+    "categoryNetwork": "Mạng",
+    "categoryNetworkHint": "Proxy và dịch vụ web.",
+    "maintenance": "Bảo trì"
   },
   "native": {
     "format_bestQualityDesc": "Lên đến {{height}}p cho đoạn phim + âm thanh",

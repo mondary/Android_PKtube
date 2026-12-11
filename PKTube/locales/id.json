@@ -325,7 +325,14 @@
     "dynamicColor": {
       "label": "Warna dinamis",
       "hint": "Gunakan palet warna sistem Anda."
-    }
+    },
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "Umum",
+    "categoryGeneralHint": "Mulai, penyegaran, riwayat, dan orientasi.",
+    "categorySystemHint": "Cadangan, riwayat, alat, dan bantuan.",
+    "categoryNetwork": "Jaringan",
+    "categoryNetworkHint": "Proxy dan layanan web.",
+    "maintenance": "Pemeliharaan"
   },
   "sync": {
     "label": "Sinkronisasi",

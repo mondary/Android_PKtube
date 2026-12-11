@@ -217,7 +217,14 @@
     "exportLabel": "Exportar favoritos para uma lista",
     "injectCookie": "Injetar cookie se não for possível fazer login do Webview",
     "injectCookieTitle": "Injetar cookie de autenticação no Webview",
-    "injectCookieHint": "Copiar valores do cabeçalho e cookies do navegador no seu computador. Esta é uma solução alternativa quando você não consegue fazer login com o seu e-mail/palavra-passe."
+    "injectCookieHint": "Copiar valores do cabeçalho e cookies do navegador no seu computador. Esta é uma solução alternativa quando você não consegue fazer login com o seu e-mail/palavra-passe.",
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "Geral",
+    "categoryGeneralHint": "Início, atualização, histórico e orientação.",
+    "categorySystemHint": "Cópia de segurança, histórico, ferramentas e ajuda.",
+    "categoryNetwork": "Rede",
+    "categoryNetworkHint": "Proxy e serviços web.",
+    "maintenance": "Manutenção"
   },
   "native": {
     "format_bestQuality": "Melhor qualidade",

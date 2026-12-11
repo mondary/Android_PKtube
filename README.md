@@ -2,13 +2,13 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.127** · Android · arm64
+Version **2026.12.128** · Android · arm64
 
 PKTube est une application Android pour YouTube et YouTube Music.
 
 ## Installation
 
-Téléchargez l’APK `arm64` de la [dernière version de PKTube](https://github.com/mondary/Android_PKtube/releases/latest), puis ouvrez-le sur votre téléphone Android 8 ou plus récent. Pour les mises à jour suivantes, ouvrez **À propos → Vérifier la mise à jour** dans PKTube. Le canal **Stable** ne reçoit que les versions validées ; le canal **Dev** reçoit les builds de test en pré-version.
+Téléchargez l’APK `arm64` de la [dernière version de PKTube](https://github.com/mondary/Android_PKtube/releases/latest), puis ouvrez-le sur votre téléphone Android 8 ou plus récent. Pour les mises à jour suivantes, ouvrez **Réglages → Vérifier la mise à jour**, en haut de l’écran. Le canal **Stable** ne reçoit que les versions validées ; le canal **Dev** reçoit les builds de test en pré-version.
 
 Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 

@@ -391,7 +391,14 @@
       "label": "Блокувати рекламу",
       "hint": "Вимкніть щоб дозволити YouTube показ реклами, для підтримки авторів."
     },
-    "feedPosts": "Пости спільноти в стрічці"
+    "feedPosts": "Пости спільноти в стрічці",
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "Загальні",
+    "categoryGeneralHint": "Запуск, оновлення, історія та орієнтація.",
+    "categorySystemHint": "Резервна копія, історія, інструменти та довідка.",
+    "categoryNetwork": "Мережа",
+    "categoryNetworkHint": "Проксі та веб-сервіси.",
+    "maintenance": "Обслуговування"
   },
   "native": {
     "download_complete": "Завантаження завершено",

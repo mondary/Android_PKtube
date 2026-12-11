@@ -1,8 +1,5 @@
-import { useState } from 'react'
-import { Pressable, View } from 'react-native'
-import MaterialIcons from '@react-native-vector-icons/material-icons'
+import { View } from 'react-native'
 import i18next from 'i18next'
-import { clsx } from '@/lib/utils'
 import { NouText } from '../NouText'
 import { NouLink } from '../link/NouLink'
 
@@ -14,22 +11,22 @@ const FAQ = [
   {
     q: { fr: 'Comment mettre à jour PKTube ?', en: 'How do I update PKTube?' },
     a: {
-      fr: 'Réglages → « Vérifier la mise à jour », juste sous « À propos ». La version se télécharge depuis GitHub Releases et Android demande une confirmation avant d’installer. Aucune réinstallation n’est nécessaire.',
-      en: 'Settings → “Check for updates”, right under “About”. The new version downloads from GitHub Releases and Android asks for confirmation before installing. No reinstall needed.',
+      fr: 'Réglages → bouton « Vérifier la mise à jour », tout en haut de l’écran. La version se télécharge depuis GitHub Releases et Android demande une confirmation avant d’installer. Aucune réinstallation n’est nécessaire.',
+      en: 'Settings → “Check for updates” button, at the top of the screen. The new version downloads from GitHub Releases and Android asks for confirmation before installing. No reinstall needed.',
     },
   },
   {
     q: { fr: 'Où sont passées les extensions ?', en: 'Where are the extensions?' },
     a: {
-      fr: 'Réglages → Outils → Extensions : y activer, désactiver et en ajouter. uBlock Origin et SponsorBlock s’installent au premier usage du navigateur intégré.',
-      en: 'Settings → Tools → Extensions: enable, disable and add them there. uBlock Origin and SponsorBlock install on first use of the built-in browser.',
+      fr: 'Réglages → Système → Outils → Extensions : y activer, désactiver et en ajouter. uBlock Origin et SponsorBlock s’installent au premier usage du navigateur intégré.',
+      en: 'Settings → System → Tools → Extensions: enable, disable and add them there. uBlock Origin and SponsorBlock install on first use of the built-in browser.',
     },
   },
   {
     q: { fr: 'À quoi sert le bouton flottant ?', en: 'What is the floating button for?' },
     a: {
-      fr: 'Il ouvre les services en éventail (YouTube, Music, PK Vidéocaster, vos réseaux) et les Paramètres. Il se déplace par glisser et garde sa position. X, Instagram et Facebook se masquent dans Réglages → Préférences → Services.',
-      en: 'It fans out the services (YouTube, Music, PK Vidéocaster, your networks) and Settings. Drag it anywhere, it keeps its spot. X, Instagram and Facebook can be hidden in Settings → Preferences → Services.',
+      fr: 'Il ouvre les services en éventail (YouTube, Music, PK Vidéocaster, vos réseaux) et les Paramètres. Il se déplace par glisser et garde sa position. X, Instagram et Facebook se masquent dans Réglages → Réseau → Services.',
+      en: 'It fans out the services (YouTube, Music, PK Vidéocaster, your networks) and Settings. Drag it anywhere, it keeps its spot. X, Instagram and Facebook can be hidden in Settings → Network → Services.',
     },
   },
   {
@@ -84,8 +81,8 @@ const FAQ = [
   {
     q: { fr: 'Où est l’historique local ?', en: 'Where is the local history?' },
     a: {
-      fr: 'Réglages → section YouTube → Historique local : les vidéos regardées sur cet appareil.',
-      en: 'Settings → YouTube section → Local history: videos watched on this device.',
+      fr: 'Réglages → Système → Historique local : les vidéos regardées sur cet appareil.',
+      en: 'Settings → System → Local history: videos watched on this device.',
     },
   },
   {
@@ -97,29 +94,18 @@ const FAQ = [
   },
 ]
 
-/** The in-app PKTube FAQ, replacing the upstream NouTube one. */
+/** The in-app PKTube FAQ, replacing the upstream NouTube one.
+ * Every answer stays visible: this is a page to scan, not a stack of accordions. */
 export const FaqContent = () => {
   const language = (i18next.language || 'fr').startsWith('en') ? 'en' : 'fr'
-  const [open, setOpen] = useState<number | null>(0)
   return (
-    <View className="gap-4">
-      {FAQ.map((item, index) => (
+    <View className="gap-3">
+      {FAQ.map((item) => (
         <View key={item.q.fr} className={surface}>
-          <Pressable
-            onPress={() => setOpen(open === index ? null : index)}
-            className="flex-row items-center gap-3 px-4 py-4 active:bg-zinc-200/80 dark:active:bg-zinc-800/80"
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open === index }}
-            accessibilityLabel={item.q[language]}
-          >
-            <NouText className="flex-1 font-medium leading-5">{item.q[language]}</NouText>
-            <MaterialIcons name={open === index ? 'expand-less' : 'expand-more'} size={20} color="#71717a" />
-          </Pressable>
-          {open === index ? (
-            <View className={clsx('border-t-2 border-zinc-100 dark:border-zinc-950 px-4 pb-4 pt-3')}>
-              <NouText className="text-sm leading-5 text-zinc-600 dark:text-zinc-400">{item.a[language]}</NouText>
-            </View>
-          ) : null}
+          <View className="px-4 py-4">
+            <NouText className="font-medium leading-5">{item.q[language]}</NouText>
+            <NouText className="mt-2 text-sm leading-5 text-zinc-600 dark:text-zinc-400">{item.a[language]}</NouText>
+          </View>
         </View>
       ))}
       <View className={surface}>

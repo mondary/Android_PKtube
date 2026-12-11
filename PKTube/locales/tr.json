@@ -427,7 +427,14 @@
     },
     "googleLoginCookieHint": "Google ile oturum açma işlemi, web görünümünde genellikle çalışmaz. Oturum açtığınız bir tarayıcıdan çerezleri enjekte etmeniz gerekebilir.",
     "cookieFaq": "Çerezler nasıl enjekte edilir",
-    "injectCookieAction": "Çerez enjekte et"
+    "injectCookieAction": "Çerez enjekte et",
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "Genel",
+    "categoryGeneralHint": "Başlangıç, yenileme, geçmiş ve ekran yönü.",
+    "categorySystemHint": "Yedekleme, geçmiş, araçlar ve yardım.",
+    "categoryNetwork": "Ağ",
+    "categoryNetworkHint": "Proxy ve web hizmetleri.",
+    "maintenance": "Bakım"
   },
   "native": {
     "format_bestQuality": "En iyi kalite",

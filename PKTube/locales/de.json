@@ -211,7 +211,14 @@
     "preferencesComments": "Kommentare",
     "sidebar": "Seitenleiste",
     "preferencesYouTubeHint": "YouTube-Voreinstellungen",
-    "preferencesPKTubeHint": "PKTube-Voreinstellungen"
+    "preferencesPKTubeHint": "PKTube-Voreinstellungen",
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "Allgemein",
+    "categoryGeneralHint": "Start, Aktualisierung, Verlauf und Ausrichtung.",
+    "categorySystemHint": "Sicherung, Verlauf, Werkzeuge und Hilfe.",
+    "categoryNetwork": "Netzwerk",
+    "categoryNetworkHint": "Proxy und Webdienste.",
+    "maintenance": "Wartung"
   },
   "sync": {
     "label": "Synchronisieren",

@@ -331,7 +331,14 @@
     "dynamicColor": {
       "label": "动态配色",
       "hint": "使用您的系统调色板。"
-    }
+    },
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "常规",
+    "categoryGeneralHint": "启动、刷新、历史和屏幕方向。",
+    "categorySystemHint": "备份、历史、工具和帮助。",
+    "categoryNetwork": "网络",
+    "categoryNetworkHint": "代理和网络服务。",
+    "maintenance": "维护"
   },
   "sync": {
     "label": "同步",

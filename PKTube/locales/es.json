@@ -412,7 +412,14 @@
     "dynamicColor": {
       "label": "Color dinámico",
       "hint": "Usar la paleta de colores del sistema."
-    }
+    },
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "General",
+    "categoryGeneralHint": "Inicio, actualización, historial y orientación.",
+    "categorySystemHint": "Copia de seguridad, historial, herramientas y ayuda.",
+    "categoryNetwork": "Red",
+    "categoryNetworkHint": "Proxy y servicios web.",
+    "maintenance": "Mantenimiento"
   },
   "native": {
     "format_bestQuality": "Mejor calidad",

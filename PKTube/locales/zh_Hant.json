@@ -126,5 +126,14 @@
     "emptyBodyWaiting": "您儲存的頻道已準備就緒。 將應用程式保持開啟狀態一段時間或稍後重新打開，最近上傳的內容將顯示在此。",
     "removeTitle": "刪除 {{title}}？",
     "removeMessage": "這將從資料庫中刪除該頻道並清除其訂閱源影片。"
+  },
+  "settings": {
+    "categoryPlayer": "PK Vidéocaster",
+    "categoryGeneral": "一般",
+    "categoryGeneralHint": "啟動、重新整理、歷史和螢幕方向。",
+    "categorySystemHint": "備份、歷史、工具和說明。",
+    "categoryNetwork": "網路",
+    "categoryNetworkHint": "代理和網路服務。",
+    "maintenance": "維護"
   }
 }
