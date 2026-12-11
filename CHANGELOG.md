@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.135] - 2026-12-11
+
+### Changed
+
+- L’éventail du bouton de services s’adapte à son bord : **quart de cercle dans un coin**, **demi-cercle au milieu d’un côté**, avec une transition progressive entre les deux.
+
 ## [2026.12.134] - 2026-12-11
 
 ### Changed

@@ -8,7 +8,7 @@ import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
-import { FAB_MARGIN, FAB_SIZE, fabDockPosition, positionForDock, resolveFabDock } from '@/lib/service-navigation'
+import { FAB_MARGIN, FAB_SIZE, fabDockPosition, fabFanArc, positionForDock, resolveFabDock } from '@/lib/service-navigation'
 import { DEFAULT_WEB_FAB_COLOR } from '@/lib/web-fab-color'
 import { NouText } from '../NouText'
 
@@ -104,15 +104,14 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
 
   const fabLeft = left + drag.x
   const fabTop = top + drag.y
-  const contentHeight = Math.max(1, height - insets.top - insets.bottom)
-  // The fan opens towards the middle of the screen, whichever corner the
-  // button was dropped in.
-  const dirX = fabLeft + SIZE / 2 < width / 2 ? 1 : -1
-  const dirY = fabTop + SIZE / 2 < contentHeight / 2 ? 1 : -1
+  // A corner keeps the quarter-circle that hugs both edges; the middle of an
+  // edge opens into a half-circle around the button, always towards the screen.
+  const { center: centreAngle, span } = fabFanArc(dock)
   const point = (index: number) => {
-    const angle = (index * Math.PI) / (2 * Math.max(1, visibleServices.length - 1))
-    const centreX = fabLeft + SIZE / 2 + dirX * REACH * Math.cos(angle)
-    const centreY = fabTop + SIZE / 2 + dirY * REACH * Math.sin(angle)
+    const count = Math.max(1, visibleServices.length - 1)
+    const angle = centreAngle - span / 2 + (index * span) / count
+    const centreX = fabLeft + SIZE / 2 + REACH * Math.cos(angle)
+    const centreY = fabTop + SIZE / 2 + REACH * Math.sin(angle)
     return {
       left: Math.min(width - SIZE - MARGIN, Math.max(MARGIN, centreX - SIZE / 2)),
       top: Math.min(height - insets.top - insets.bottom - SIZE - MARGIN, Math.max(MARGIN, centreY - SIZE / 2)),

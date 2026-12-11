@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
   fabDockPosition,
+  fabFanArc,
   fabStackPosition,
   normalizeServiceNavigationMode,
   normalizeStickerEdge,
@@ -58,6 +59,20 @@ describe('service navigation settings', () => {
     const beside = fabStackPosition({ edge: 'bottom', offset: 0 }, 0, 40, viewport, 44)
     expect(beside.top).toBe(800 - 24 - 40 - 14)
     expect(beside.left).toBeGreaterThan(bottom.left + 44)
+  })
+
+  it('opens a quarter fan in a corner and a half fan in the middle of an edge', () => {
+    const quarter = fabFanArc({ edge: 'right', offset: 0 })
+    expect(quarter.span).toBeCloseTo(Math.PI / 2)
+    expect(quarter.center).toBeCloseTo((3 * Math.PI) / 4)
+
+    const half = fabFanArc({ edge: 'right', offset: 0.5 })
+    expect(half.span).toBeCloseTo(Math.PI)
+    expect(half.center).toBeCloseTo(Math.PI)
+
+    const bottom = fabFanArc({ edge: 'bottom', offset: 0.5 })
+    expect(bottom.span).toBeCloseTo(Math.PI)
+    expect(bottom.center).toBeCloseTo((3 * Math.PI) / 2)
   })
 
   it('keeps a bottom dock above the status and navigation spacers', () => {

@@ -60,6 +60,24 @@ export function positionForDock(dock: FabDock): { x: number; y: number } {
   return { x: offset, y: 1 }
 }
 
+
+/**
+ * Angular arc of the expanded service fan: a quarter circle in a corner, a
+ * half circle in the middle of an edge, interpolated in between. Angles are in
+ * radians with 0 pointing right and positive values pointing down.
+ */
+export function fabFanArc(dock: FabDock): { center: number; span: number } {
+  const middle = 1 - Math.abs(dock.offset - 0.5) * 2
+  const span = Math.PI / 2 + (Math.PI / 2) * middle
+  const turn = Math.PI - span
+  let center: number
+  if (dock.edge === 'left') center = (0.5 - dock.offset) * turn
+  else if (dock.edge === 'right') center = Math.PI + (dock.offset - 0.5) * turn
+  else if (dock.edge === 'top') center = Math.PI / 2 + (dock.offset - 0.5) * turn
+  else center = (3 * Math.PI) / 2 + (0.5 - dock.offset) * turn
+  return { center, span }
+}
+
 /** Top-left corner of the FAB when it is flush with its dock edge. */
 export function fabDockPosition(dock: FabDock, viewport: DockViewport, size: number, margin = 14) {
   const roomX = Math.max(0, viewport.width - size - margin * 2)

@@ -1,0 +1,1 @@
+- The service button fan now follows its edge: a quarter circle in a corner, a half circle in the middle of a side, with a gradual transition between the two
