@@ -2,6 +2,7 @@ import { registerWebModule, NativeModule } from 'expo'
 
 class NouTubeViewModule extends NativeModule {
   setSettings() {}
+  setWebDarkMode() {}
 
   extractTakeoutCsvFiles() {
     throw new Error('extractTakeoutCsvFiles is only available on Android')

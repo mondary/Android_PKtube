@@ -472,7 +472,12 @@
     },
     "categoryNetwork": "Réseau",
     "categoryNetworkHint": "Proxy et services web.",
-    "maintenance": "Maintenance"
+    "maintenance": "Maintenance",
+    "webDarkMode": {
+      "label": "Apparence des sites",
+      "enabled": "Forcer le mode sombre",
+      "hint": "Assombrit les sites qui restent clairs, comme YouTube, YouTube Music, X, Instagram et Facebook. Actif tant que PKTube est en thème sombre."
+    }
   },
   "sync": {
     "label": "Synchronisation",

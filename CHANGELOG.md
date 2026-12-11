@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.130] - 2026-12-11
+
+### Added
+
+- **Réglage « Forcer le mode sombre »** dans Réglages → Interface → Apparence des sites : assombrit automatiquement les services qui restent clairs, comme YouTube, YouTube Music, X, Instagram et Facebook. Le réglage agit tant que PKTube est en thème sombre.
+
 ## [2026.12.129] - 2026-12-11
 
 ### Added

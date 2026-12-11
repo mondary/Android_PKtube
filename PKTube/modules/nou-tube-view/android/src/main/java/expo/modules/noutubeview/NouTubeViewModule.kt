@@ -214,6 +214,10 @@ class NouTubeViewModule : Module() {
       isSystemDesktopMode(appContext.currentActivity ?: appContext.reactContext)
     }
 
+    Function("setWebDarkMode") { enabled: Boolean ->
+      NouWebView.forceDark = enabled
+    }
+
     Function("setTheme") { theme: String? ->
       var mode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
       if (theme == "dark") {

@@ -60,6 +60,7 @@ declare class NouTubeViewModule extends NativeModule {
     edgeColor?: number | null
   }
   isSystemDesktopMode(): boolean
+  setWebDarkMode?(enabled: boolean): void
   translateText(text: string, targetLanguage: string): Promise<{ text: string; sourceLanguage?: string }>
   getTranslationSupportedLanguages(): string[]
   /* Opens the Discord login and resolves once it is closed. */

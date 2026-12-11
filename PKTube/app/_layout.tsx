@@ -39,6 +39,11 @@ function RootLayoutContent() {
     Appearance.setColorScheme?.(value ?? 'unspecified')
   })
 
+  const forceWebDarkMode = useValue(settings$.forceWebDarkMode)
+  useEffect(() => {
+    ;(NouTubeViewModule as { setWebDarkMode?: (enabled: boolean) => void }).setWebDarkMode?.(forceWebDarkMode)
+  }, [forceWebDarkMode])
+
   const dynamicColor = useValue(settings$.dynamicColor)
   useEffect(() => {
     const update = () => {

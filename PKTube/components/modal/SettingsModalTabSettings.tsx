@@ -1400,6 +1400,24 @@ export const SettingsAppearanceContent = () => {
           </View>
         </SettingsSection>
       </View>
+
+      {nIf(
+        isAndroid,
+        <View className="mt-8">
+          <SettingsSection label={t('settings.webDarkMode.label')}>
+            <View className={surfaceCls}>
+              <SettingsToggleRow
+                label={t('settings.webDarkMode.enabled')}
+                description={t('settings.webDarkMode.hint')}
+                icon="dark-mode"
+                value={settings.forceWebDarkMode}
+                onPress={() => settings$.forceWebDarkMode.set(!settings.forceWebDarkMode)}
+                isLast
+              />
+            </View>
+          </SettingsSection>
+        </View>,
+      )}
     </View>
   )
 }

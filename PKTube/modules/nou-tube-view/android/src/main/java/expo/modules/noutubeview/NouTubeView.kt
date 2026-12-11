@@ -195,6 +195,22 @@ private class FullscreenContainer(context: Context) : FrameLayout(context) {
 class NouWebView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0) :
   WebView(context, attrs, defStyleAttr) {
 
+  companion object {
+    // Read by every WebView before the first page paints, and pushed again by
+    // the JS side when the user flips the setting.
+    @Volatile var forceDark: Boolean = true
+      set(value) {
+        field = value
+        val snapshot = synchronized(instances) { instances.toList() }
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+          snapshot.forEach { it.applyWebDarkMode(value) }
+        }
+      }
+    private val instances = java.util.Collections.synchronizedSet(
+      java.util.Collections.newSetFromMap(java.util.WeakHashMap<NouWebView, Boolean>()),
+    )
+  }
+
   override fun onWindowVisibilityChanged(visibility: Int) {
     super.onWindowVisibilityChanged(VISIBLE)
   }
@@ -231,6 +247,23 @@ class NouWebView @JvmOverloads constructor(context: Context, attrs: AttributeSet
     // https://stackoverflow.com/a/64564676
     setFocusable(true)
     setFocusableInTouchMode(true)
+
+    instances.add(this)
+    applyWebDarkMode(forceDark)
+  }
+
+  fun applyWebDarkMode(enabled: Boolean) {
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+      WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, enabled)
+    }
+    // Kept for WebViews older than the algorithmic API; it is a no-op on
+    // targetSdk 33+, where algorithmic darkening is the supported path.
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+      WebSettingsCompat.setForceDark(
+        settings,
+        if (enabled) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF,
+      )
+    }
   }
 
   // The WebView's own client hints, before setUserAgent rewrote them.

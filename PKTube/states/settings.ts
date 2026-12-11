@@ -155,6 +155,9 @@ export interface SettingsSnapshot {
   desktopModeYT: boolean
   defaultZoom: number
   theme: null | 'dark' | 'light'
+  // Darkens web content that does not provide its own dark theme, through the
+  // WebView algorithmic darkening. Only effective while the app theme is dark.
+  forceWebDarkMode: boolean
   dynamicColor: boolean
   proxyEnabled: boolean
   proxyType: 'http' | 'socks'
@@ -438,6 +441,9 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   if (typeof data.defaultZoom !== 'number') {
     data.defaultZoom = 100
   }
+  if (typeof data.forceWebDarkMode !== 'boolean') {
+    data.forceWebDarkMode = true
+  }
   return data
 }
 
@@ -571,6 +577,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   desktopModeYT: Boolean(value?.desktopModeYT),
   defaultZoom: typeof value?.defaultZoom === 'number' ? value.defaultZoom : 100,
   theme: value?.theme === 'dark' || value?.theme === 'light' ? value.theme : null,
+  forceWebDarkMode: typeof value?.forceWebDarkMode === 'boolean' ? value.forceWebDarkMode : true,
   dynamicColor: typeof value?.dynamicColor === 'boolean' ? value.dynamicColor : true,
   proxyEnabled: Boolean(value?.proxyEnabled),
   proxyType: value?.proxyType === 'socks' ? 'socks' : 'http',
@@ -677,6 +684,7 @@ export const settings$ = observable<Store>({
   desktopModeYT: false,
   defaultZoom: 100,
   theme: isWeb ? 'dark' : null,
+  forceWebDarkMode: true,
   dynamicColor: true,
   proxyEnabled: false,
   proxyType: 'http',

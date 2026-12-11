@@ -69,6 +69,9 @@ public final class NouTubeViewModule: Module {
     // chrome on its own.
     Function("setTheme") { (_: String?) in }
 
+    // Algorithmic darkening is applied by the Android WebView only.
+    Function("setWebDarkMode") { (_: Bool) in }
+
     // iOS apps do not exit themselves.
     Function("exit") {}
 

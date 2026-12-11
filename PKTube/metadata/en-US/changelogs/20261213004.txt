@@ -1,0 +1,2 @@
+- New "Force dark mode" setting under Settings > Interface > Site appearance: automatically darkens services that stay light, such as YouTube, YouTube Music, X, Instagram and Facebook
+- The setting is active while PKTube is in dark theme
