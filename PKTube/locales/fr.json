@@ -134,7 +134,7 @@
         "none": "Aucun"
       },
       "sensitivity": "Sensibilité des curseurs",
-      "sensitivityHint": "Règle la vitesse des gestes de volume et de luminosité. ÷2 est plus précis, 3× parcourt la plage en un geste court."
+      "sensitivityHint": "Règle la vitesse des gestes de volume et de luminosité, dans YouTube comme dans le lecteur de flux. ÷2 est plus précis, 3× parcourt la plage en un geste court."
     },
     "floatingButtonColor": {
       "label": "Couleur du bouton flottant",

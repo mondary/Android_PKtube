@@ -168,12 +168,16 @@ object PKVideoPlayer {
     miniX: Float,
     miniY: Float,
     gestureHud: String,
+    gestureSensitivity: Double,
     listener: Listener,
   ) {
     require(initialIndex in sources.indices)
     require(sources.all { it.url.startsWith("https://") || it.url.startsWith("http://") })
     var failed = false
     val french = Locale.getDefault().language == "fr"
+    // Same scale as the YouTube gestures: 1x keeps this player's historical
+    // travel, below 1 is finer, above 1 crosses the range faster.
+    val gestureScale = gestureSensitivity.coerceIn(0.25, 4.0).toFloat()
     // The player is a view in the activity's own window, not a Dialog: Android
     // can only pin the activity, and a Dialog would leave the sound playing
     // with no window to show it when the user goes home.
@@ -1116,7 +1120,7 @@ object PKVideoPlayer {
           false
         }
         MotionEvent.ACTION_MOVE -> {
-          val delta = (startY - event.y) / view.height.coerceAtLeast(1)
+          val delta = (startY - event.y) / view.height.coerceAtLeast(1) * gestureScale
           if (!moved && abs(delta) > 0.03f) moved = true
           if (moved) {
             if (startX < view.width / 2f) {

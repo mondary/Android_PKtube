@@ -14,7 +14,13 @@ declare class PKWebModule {
     bufferMinutes?: number,
     cacheMb?: number,
     prefetchMinutes?: number,
-    options?: { startPositionMs?: number; miniX?: number; miniY?: number; gestureHud?: 'center' | 'sides' },
+    options?: {
+      startPositionMs?: number
+      miniX?: number
+      miniY?: number
+      gestureHud?: 'center' | 'sides'
+      gestureSensitivity?: number
+    },
   ): Promise<VideoPlayerResult>
   /** Closes the Android player, corner player included. */
   closeVideo(): Promise<void>

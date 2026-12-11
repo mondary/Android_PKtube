@@ -1,0 +1,1 @@
+- Volume and brightness sensitivity now also applies to the stream player gestures, with the same ÷4 to ×4 choices

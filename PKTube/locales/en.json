@@ -351,7 +351,7 @@
         "none": "None"
       },
       "sensitivity": "Slider sensitivity",
-      "sensitivityHint": "Sets how fast volume and brightness gestures move. ÷2 is more precise, 3× crosses the range with a short swipe."
+      "sensitivityHint": "Sets how fast volume and brightness gestures move, in YouTube and in the stream player. ÷2 is more precise, 3× crosses the range with a short swipe."
     },
     "floatingButtonColor": {
       "label": "Floating button colour",

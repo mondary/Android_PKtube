@@ -33,6 +33,8 @@ class PKPlayOptions : Record {
   @Field var miniY: Double = 1.0
   /** "center" for the square readout, "sides" for the YouTube-like gauges. */
   @Field var gestureHud: String = "center"
+  /** 0.25 to 4: how much a drag moves the volume or brightness. */
+  @Field var gestureSensitivity: Double = 1.0
 }
 
 class PKWebModule : Module() {
@@ -64,7 +66,7 @@ class PKWebModule : Module() {
             PKVideoPlayer.show(
               activity, sources, initialIndex, zoom, bufferMinutes, cacheMb, prefetchMinutes,
               options.startPositionMs.toLong(), options.miniX.toFloat(), options.miniY.toFloat(),
-              options.gestureHud,
+              options.gestureHud, options.gestureSensitivity,
               expo.modules.pkweb.PKVideoPlayer.Listener(
                 closed = { started, finalZoom, index, positionMs, durationMs ->
                   if (continuation.isActive) continuation.resume(mapOf(
