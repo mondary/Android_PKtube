@@ -8,7 +8,7 @@ export function showToast(msg: string) {
   // Appearance follows settings$.theme, falling back to the system scheme.
   const colors = getToastColors(Appearance.getColorScheme() !== 'light')
   toast(text, {
-    icon: '🦦',
+    icon: 'PK',
     style: { background: colors.background, color: colors.text },
   })
 }

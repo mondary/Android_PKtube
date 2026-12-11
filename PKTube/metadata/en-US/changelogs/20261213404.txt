@@ -1,0 +1,2 @@
+- Otter emojis are replaced by PK in YouTube menus, notifications and toasts
+- The PiP button now uses the same real picture-in-picture icon everywhere: fullscreen player bar, player panel, PK Vidéocaster player and YouTube menu

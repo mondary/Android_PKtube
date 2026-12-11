@@ -23,7 +23,7 @@ const makeMenuItem = ({ icon, label }: { icon: string; label: string }) =>
           <div style="width: 24px; height: 24px; display: block; fill: currentcolor;">${icon}</div>
         </span>
       </c3-icon>
-      <span class="yt-core-attributed-string" role="text" style="flex: 1; font-size: 14px;">${label} 🦦</span>
+      <span class="yt-core-attributed-string" role="text" style="flex: 1; font-size: 14px;">${label} PK</span>
     </button>
   `)
 
@@ -39,7 +39,7 @@ const makePaperItem = ({ icon, label }: { icon: string; label: string }) =>
           <div style="width: 24px; height: 24px; display: block; fill: currentcolor;">${icon}</div>
         </span>
       </yt-icon>
-      <yt-formatted-string class="style-scope ytd-menu-service-item-renderer" style="flex: 1; font-size: 14px;">${label} 🦦</yt-formatted-string>
+      <yt-formatted-string class="style-scope ytd-menu-service-item-renderer" style="flex: 1; font-size: 14px;">${label} PK</yt-formatted-string>
     </tp-yt-paper-item>
   `)
 
@@ -72,7 +72,7 @@ const updateClonedItem = (menuItem: HTMLElement, { icon, label }: { icon: string
     '.ytListItemViewModelTitle, .yt-list-item-view-model__title, .ytAttributedStringHost, .yt-core-attributed-string[role="text"], yt-formatted-string',
   )
   if (text) {
-    text.textContent = `${label} 🦦`
+    text.textContent = `${label} PK`
     text.removeAttribute('is-empty')
   }
 
@@ -203,7 +203,7 @@ export function handleMenu() {
         if (menu.tagName.toLowerCase() == 'tp-yt-paper-listbox') {
           const label = downloadMenuItem.querySelector('yt-formatted-string')
           if (label?.hasAttribute('is-empty')) {
-            label.textContent = downloadItemData.label + ' 🦦'
+            label.textContent = downloadItemData.label + ' PK'
             label.removeAttribute('is-empty')
           }
           const icon = downloadMenuItem.querySelector('yt-icon')

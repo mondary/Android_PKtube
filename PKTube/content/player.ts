@@ -609,7 +609,7 @@ async function renderPlayOriginalAudioBtn() {
   const container = document.createElement('div')
   container.id = '_nou_audio_btn'
   container.innerHTML = nouPolicy.createHTML(/* HTML */ `
-    Play original audio 🦦
+    Play original audio PK
   `)
   container.onclick = (e) => {
     e.stopPropagation()

@@ -1738,7 +1738,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
              {!locked && <>
                {count > 0 && <MaterialButton name="video-library" color="white" accessibilityLabel={t('web.streamsCount', { count })}
                  onPress={() => { bump(); setPanel('none'); setStreamsOpen(true) }} />}
-               <MaterialButton name="picture-in-picture-alt" color="white" disabled={!miniReady} accessibilityLabel={t('web.minimize')}
+               <MaterialButton name="picture-in-picture" color="white" disabled={!miniReady} accessibilityLabel={t('web.minimize')}
                  onPress={() => { setPanel('none'); leaveWebBrowser() }} />
                <MaterialButton name="unfold-less" color="white" accessibilityLabel={t('web.controlsHide')}
                  onPress={() => { bump(); setCollapsed(true) }} />

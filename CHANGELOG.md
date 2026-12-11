@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.134] - 2026-12-11
+
+### Changed
+
+- Les émojis loutre 🦦 sont remplacés par **PK** dans les menus YouTube, les notifications et les toasts.
+- Le bouton **PiP** utilise désormais le même vrai icône **picture-in-picture** partout : barre du lecteur plein écran, panneau du lecteur, lecteur PK Vidéocaster et menu YouTube.
+
 ## [2026.12.133] - 2026-12-11
 
 ### Added

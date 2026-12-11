@@ -1,4 +1,5 @@
 import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
+import { PIP_ICON_SVG } from './pip-icon'
 import { emit } from './utils'
 
 const ID = 'pk-toolbar-v9'
@@ -132,7 +133,8 @@ function create() {
     pipSep.className = 'sep'
     const pip = document.createElement('button')
     pip.type = 'button'
-    pip.textContent = 'PiP'
+    pip.className = 'icon'
+    pip.innerHTML = PIP_ICON_SVG
     pip.title = 'Picture-in-Picture'
     pip.setAttribute('aria-label', 'Picture-in-Picture')
     pip.addEventListener('click', (e) => {
@@ -205,6 +207,8 @@ const styleText = `
     touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}
   #${ID} button.active{background:#f5f5f5!important;color:#161616!important}
   #${ID} button:disabled{opacity:.3!important}
+  #${ID} button.icon{display:flex!important;align-items:center!important;justify-content:center!important;padding:0 10px!important}
+  #${ID} button.icon svg{width:18px!important;height:18px!important;display:block!important}
   #${ID} .cadrage{gap:6px!important}
   #${ID} .cadrage input{width:110px!important;height:24px!important;margin:0!important;
     padding:0!important;accent-color:white!important;touch-action:pan-x!important}

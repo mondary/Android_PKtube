@@ -10,6 +10,6 @@ export function showToast(msg: string) {
   }
 
   void import('react-hot-toast').then(({ toast }) => {
-    toast(msg, { icon: '🦦' })
+    toast(msg, { icon: 'PK' })
   })
 }

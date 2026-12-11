@@ -735,7 +735,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
             ...(!isWeb && (pageType?.type === 'watch' || pageType?.type === 'shorts')
               ? [{
                   label: t('menus.pip'),
-                  icon: <MaterialIcons name="picture-in-picture-alt" size={18} color={headerControlColor} />,
+                  icon: <MaterialIcons name="picture-in-picture" size={18} color={headerControlColor} />,
                   systemImage: 'pip',
                   handler: () => void togglePictureInPicture(getNoutube()),
                 }]
@@ -744,7 +744,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
               ? [
                   {
                     label: t('menus.pip'),
-                    icon: <MaterialIcons name="picture-in-picture-alt" size={18} color={headerControlColor} />,
+                    icon: <MaterialIcons name="picture-in-picture" size={18} color={headerControlColor} />,
                     systemImage: 'pip',
                     handler: () => {
                       getNoutube()?.executeJavaScript?.(
