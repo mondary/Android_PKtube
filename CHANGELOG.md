@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.136] - 2026-12-11
+
+### Fixed
+
+- La barre du lecteur plein écran réapparaît : l’icône PiP insérée par le nouveau bouton passait à travers la politique Trusted Types de YouTube et faisait échouer toute la barre.
+
 ## [2026.12.135] - 2026-12-11
 
 ### Changed

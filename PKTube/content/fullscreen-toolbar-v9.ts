@@ -1,6 +1,6 @@
 import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
 import { PIP_ICON_SVG } from './pip-icon'
-import { emit } from './utils'
+import { emit, nouPolicy } from './utils'
 
 const ID = 'pk-toolbar-v9'
 const SETTINGS_EVENT = 'noutube:settings'
@@ -134,7 +134,7 @@ function create() {
     const pip = document.createElement('button')
     pip.type = 'button'
     pip.className = 'icon'
-    pip.innerHTML = PIP_ICON_SVG
+    pip.innerHTML = nouPolicy.createHTML(PIP_ICON_SVG)
     pip.title = 'Picture-in-Picture'
     pip.setAttribute('aria-label', 'Picture-in-Picture')
     pip.addEventListener('click', (e) => {
