@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -25,12 +26,16 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.TextureView
-import android.view.ViewGroup
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -74,6 +79,18 @@ object PKVideoPlayer {
   private const val PLAYER_MEDIA_TAG = "pk-player-media"
   private const val PLAYER_MEDIA_ID = 424244
   private val RATES = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
+  // The corner player keeps the size and the room of the app's other mini players.
+  private const val MINI_MARGIN_DP = 12f
+  private const val MINI_WIDTH_RATIO = 0.58f
+  private const val MINI_MAX_WIDTH_DP = 260f
+  private const val MINI_RADIUS_DP = 8f
+
+  /** What the player tells the app while it plays, and where it stopped. */
+  class Listener(
+    val closed: (started: Boolean, zoom: Int, index: Int, positionMs: Long, durationMs: Long) -> Unit,
+    val progress: (index: Int, positionMs: Long, durationMs: Long) -> Unit = { _, _, _ -> },
+    val miniPosition: (x: Float, y: Float) -> Unit = { _, _ -> },
+  )
 
   // The overlay lives in the activity's own window, which is what Android pins:
   // a Dialog would keep playing sound with no window left to show.
@@ -83,11 +100,18 @@ object PKVideoPlayer {
     val mode: (Boolean) -> Unit,
     val close: () -> Unit,
     val pause: () -> Unit,
+    val minimized: () -> Boolean,
   )
 
   @Volatile private var activeSession: ActiveSession? = null
+  // One hint for the corner player is enough for the life of the process.
+  private var miniHintShown = false
 
   fun isActive(): Boolean = activeSession != null
+
+  /** True while the player covers the screen: it then owns the back key. Shrunk
+   * into the corner, Back goes back to the page underneath. */
+  fun handlesBack(): Boolean = activeSession?.let { !it.minimized() } ?: false
 
   /** Closes the player from the activity's back key, before React Native sees it. */
   fun closeActive() {
@@ -140,7 +164,10 @@ object PKVideoPlayer {
     bufferMinutes: Int,
     cacheMb: Int,
     prefetchMinutes: Int,
-    onClosed: (Boolean, Int) -> Unit,
+    startPositionMs: Long,
+    miniX: Float,
+    miniY: Float,
+    listener: Listener,
   ) {
     require(initialIndex in sources.indices)
     require(sources.all { it.url.startsWith("https://") || it.url.startsWith("http://") })
@@ -154,6 +181,8 @@ object PKVideoPlayer {
     val originalBrightness = window.attributes.screenBrightness
     var closePlayer: () -> Unit = {}
     var enterPip: () -> Unit = {}
+    // Shrinks the player into a corner of the app, or brings it back full screen.
+    var shrink: (Boolean) -> Unit = { _ -> }
     val trackSelector = DefaultTrackSelector(activity)
     // Watching at 1.5× empties the forward buffer half again as fast: keep the
     // configured minutes ready (was the 50 s default) so a speed bump or a slow
@@ -273,6 +302,17 @@ object PKVideoPlayer {
 
     val density = activity.resources.displayMetrics.density
     fun Int.dp() = (this * density).roundToInt()
+    // Where the corner player was last dropped, as fractions of the room it can move in.
+    var miniX = miniX.coerceIn(0f, 1f)
+    var miniY = miniY.coerceIn(0f, 1f)
+    var minimized = false
+    // True while the system picture in picture shows the stream: the corner
+    // layout is set aside for the duration.
+    var miniSuspended = false
+    var miniDragged = false
+    // The picture's shape, taken when the player shrinks so the box does not
+    // change size under the finger afterwards.
+    var miniRatio = 16f / 9f
 
     // 0% keeps the whole picture (letterboxed), 100% crops it to cover the
     // screen: the same continuous framing as the YouTube player's own bar.
@@ -455,10 +495,31 @@ object PKVideoPlayer {
     }
     handler.postDelayed(prefetchCheck, 5_000)
 
+    // The app keeps where the stream is, so the film can be resumed even when
+    // the player is never closed properly.
+    var reportedAt = -1L
+    fun durationMs(): Long = player.duration.takeIf { it > 0 } ?: 0L
+    fun positionMs(): Long = max(0L, player.currentPosition)
+    val progressTick = object : Runnable {
+      override fun run() {
+        if (closed) return
+        if (currentStarted) {
+          val position = positionMs()
+          if (reportedAt < 0 || abs(position - reportedAt) >= 5_000) {
+            reportedAt = position
+            listener.progress(currentIndex, position, durationMs())
+          }
+        }
+        handler.postDelayed(this, 5_000)
+      }
+    }
+    handler.postDelayed(progressTick, 5_000)
+
     fun loadStream(index: Int, positionMs: Long = C.TIME_UNSET, playWhenReady: Boolean = true) {
       val source = sources[index]
       currentIndex = index
       currentStarted = false
+      reportedAt = -1L
       if (prefetchKey != source.url) cancelPrefetch()
       // A fresh stream starts with prefetching available again.
       prefetchCancelled.set(false)
@@ -693,46 +754,60 @@ object PKVideoPlayer {
       scroller.post { scroller.scrollTo(scrolled, 0) }
     }
 
-    fun round(text: String, description: String) = Button(activity).apply {
-      this.text = text
-      isAllCaps = false
-      setTextColor(Color.WHITE)
-      textSize = 16f
+    fun iconButton(icon: Int, description: String, size: Int = 40): ImageButton = ImageButton(activity).apply {
+      setImageResource(icon)
       contentDescription = description
-      minWidth = 0
+      imageTintList = ColorStateList.valueOf(Color.WHITE)
+      scaleType = ImageView.ScaleType.CENTER_INSIDE
       minimumWidth = 0
-      setPadding(0, 0, 0, 0)
+      minimumHeight = 0
+      val pad = ((size - 20) / 2).dp()
+      setPadding(pad, pad, pad, pad)
       background = GradientDrawable().apply {
-        cornerRadius = 20 * density
+        cornerRadius = size / 2f * density
         setColor(0xBF0F0F11.toInt())
         setStroke(1.dp(), 0x26FFFFFF)
       }
     }
     val lockTitle = if (french) "Verrouiller les commandes" else "Lock controls"
     val unlockTitle = if (french) "Déverrouiller les commandes" else "Unlock controls"
-    val close = round("✕", if (french) "Fermer le lecteur" else "Close player").apply {
+    val closeTitle = if (french) "Fermer le lecteur" else "Close player"
+    val miniTitle = if (french) "Réduire en mini-lecteur dans l’application" else "Shrink to the in-app mini player"
+    val pipTitle = if (french) "Image dans l’image système, au-dessus des autres applications" else "System picture in picture, over the other apps"
+    val expandTitle = if (french) "Agrandir le lecteur" else "Expand the player"
+    val playTitle = if (french) "Lire" else "Play"
+    val pauseTitle = if (french) "Mettre en pause" else "Pause"
+    val close = iconButton(R.drawable.pk_ic_close, closeTitle).apply {
       setOnClickListener { closePlayer() }
     }
-    val pip = round("⧉", if (french) "Picture-in-picture" else "Picture in picture").apply {
+    // Two different picture-in-pictures: the corner player stays inside the
+    // app and lets the page be browsed, the system one follows the user to the
+    // home screen and over the other apps.
+    val mini = iconButton(R.drawable.pk_ic_pip_mini, miniTitle).apply {
+      setOnClickListener { shrink(true) }
+    }
+    val pip = iconButton(R.drawable.pk_ic_pip_system, pipTitle).apply {
       setOnClickListener { enterPip() }
     }
-    val lock = round("🔓", lockTitle)
+    val lock = iconButton(R.drawable.pk_ic_lock_open, lockTitle)
     val topBar = LinearLayout(activity).apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
       setPadding(8.dp(), 6.dp(), 8.dp(), 0)
       addView(close, LinearLayout.LayoutParams(40.dp(), 40.dp()))
       addView(scroller, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(6.dp(), 0, 6.dp(), 0) })
+      addView(mini, LinearLayout.LayoutParams(40.dp(), 40.dp()).apply { setMargins(0, 0, 6.dp(), 0) })
       addView(pip, LinearLayout.LayoutParams(40.dp(), 40.dp()).apply { setMargins(0, 0, 6.dp(), 0) })
       addView(lock, LinearLayout.LayoutParams(40.dp(), 40.dp()))
     }
     lock.setOnClickListener {
       locked = !locked
-      lock.text = if (locked) "🔒" else "🔓"
+      lock.setImageResource(if (locked) R.drawable.pk_ic_lock else R.drawable.pk_ic_lock_open)
       lock.contentDescription = if (locked) unlockTitle else lockTitle
-      view.useController = !locked
+      view.useController = !locked && !minimized
       // Locked, only the lock stays under the same finger.
       close.visibility = if (locked) View.GONE else View.VISIBLE
+      mini.visibility = if (locked) View.GONE else View.VISIBLE
       pip.visibility = if (locked) View.GONE else View.VISIBLE
       scroller.visibility = if (locked) View.GONE else View.VISIBLE
       topBar.animate().cancel()
@@ -742,18 +817,171 @@ object PKVideoPlayer {
     root.addView(topBar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
     // The pill comes and goes with the player's own controls.
     view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
-      if (!locked) {
+      if (!locked && !minimized) {
         topBar.animate().cancel()
         if (visibility == View.VISIBLE) {
           topBar.visibility = View.VISIBLE
           topBar.alpha = 1f
         } else {
           topBar.animate().alpha(0f).setDuration(180).withEndAction {
-            if (!locked && !view.isControllerFullyVisible) topBar.visibility = View.GONE
+            if (!locked && !minimized && !view.isControllerFullyVisible) topBar.visibility = View.GONE
           }.start()
         }
       }
     })
+
+    // ── The corner player ───────────────────────────────────────────────────
+    // The same picture keeps playing in a small box over the page, so the
+    // site can be browsed without stopping the film.
+    fun miniMargin(): Float = MINI_MARGIN_DP * density
+    fun miniRoomX(boxWidth: Int): Float = (content.width - boxWidth).toFloat() - 2 * miniMargin()
+    fun miniRoomY(boxHeight: Int): Float = (content.height - boxHeight).toFloat() - 2 * miniMargin()
+    fun miniBox(): Pair<Int, Int> {
+      val roomWidth = content.width.takeIf { it > 0 } ?: activity.resources.displayMetrics.widthPixels
+      val roomHeight = content.height.takeIf { it > 0 } ?: activity.resources.displayMetrics.heightPixels
+      var width = min(roomWidth * MINI_WIDTH_RATIO, MINI_MAX_WIDTH_DP * density)
+      var height = width / miniRatio
+      val maxHeight = roomHeight * 0.5f
+      if (height > maxHeight) {
+        height = maxHeight
+        width = height * miniRatio
+      }
+      return width.roundToInt() to height.roundToInt()
+    }
+    fun placeMini() {
+      val (width, height) = miniBox()
+      root.translationX = miniMargin() + miniRoomX(width).coerceAtLeast(0f) * miniX
+      root.translationY = miniMargin() + miniRoomY(height).coerceAtLeast(0f) * miniY
+    }
+    fun persistMiniPosition() {
+      val (width, height) = miniBox()
+      val roomX = miniRoomX(width)
+      val roomY = miniRoomY(height)
+      miniX = if (roomX > 0) ((root.translationX - miniMargin()) / roomX).coerceIn(0f, 1f) else 1f
+      miniY = if (roomY > 0) ((root.translationY - miniMargin()) / roomY).coerceIn(0f, 1f) else 1f
+      listener.miniPosition(miniX, miniY)
+    }
+    fun applyLayout() {
+      val params = root.layoutParams as? FrameLayout.LayoutParams ?: return
+      if (minimized && !miniSuspended) {
+        val (width, height) = miniBox()
+        params.width = width
+        params.height = height
+        params.gravity = Gravity.TOP or Gravity.START
+        root.layoutParams = params
+        root.elevation = 8 * density
+        root.clipToOutline = true
+        placeMini()
+      } else {
+        params.width = ViewGroup.LayoutParams.MATCH_PARENT
+        params.height = ViewGroup.LayoutParams.MATCH_PARENT
+        params.gravity = Gravity.CENTER
+        root.layoutParams = params
+        root.elevation = 0f
+        root.clipToOutline = false
+        root.translationX = 0f
+        root.translationY = 0f
+      }
+    }
+    root.outlineProvider = object : ViewOutlineProvider() {
+      override fun getOutline(view: View, outline: Outline) {
+        outline.setRoundRect(0, 0, view.width, view.height, MINI_RADIUS_DP * density)
+      }
+    }
+    // A rotation or a resize puts the corner player back inside the window.
+    root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+      if (minimized && !miniSuspended && !miniDragged) placeMini()
+    }
+
+    val miniPlay = iconButton(R.drawable.pk_ic_pause, pauseTitle, 34)
+    val miniExpand = iconButton(R.drawable.pk_ic_expand, expandTitle, 34)
+    val miniClose = iconButton(R.drawable.pk_ic_close, closeTitle, 34)
+    val miniBar = LinearLayout(activity).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(5.dp(), 5.dp(), 5.dp(), 5.dp())
+      visibility = View.GONE
+      addView(miniPlay, LinearLayout.LayoutParams(34.dp(), 34.dp()))
+      addView(View(activity), LinearLayout.LayoutParams(0, 0, 1f))
+      addView(miniExpand, LinearLayout.LayoutParams(34.dp(), 34.dp()).apply { setMargins(5.dp(), 0, 5.dp(), 0) })
+      addView(miniClose, LinearLayout.LayoutParams(34.dp(), 34.dp()))
+    }
+    // Above the picture, so a drag never reaches the player's own gestures.
+    val miniTouch = View(activity).apply {
+      visibility = View.GONE
+      isClickable = true
+    }
+    root.addView(miniTouch, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+    root.addView(miniBar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+    val hideMiniBarJob = Runnable { miniBar.visibility = View.GONE }
+    fun showMiniBar() {
+      // The icon says what a press will do: pause a playing stream, play a paused one.
+      val playing = player.isPlaying
+      miniPlay.setImageResource(if (playing) R.drawable.pk_ic_pause else R.drawable.pk_ic_play)
+      miniPlay.contentDescription = if (playing) pauseTitle else playTitle
+      miniBar.visibility = View.VISIBLE
+      miniBar.removeCallbacks(hideMiniBarJob)
+      miniBar.postDelayed(hideMiniBarJob, 3_500)
+    }
+    fun hideMiniBar() {
+      miniBar.removeCallbacks(hideMiniBarJob)
+      miniBar.visibility = View.GONE
+    }
+    miniPlay.setOnClickListener {
+      val resumes = !player.isPlaying
+      if (resumes) player.play() else player.pause()
+      miniPlay.setImageResource(if (resumes) R.drawable.pk_ic_pause else R.drawable.pk_ic_play)
+      miniPlay.contentDescription = if (resumes) pauseTitle else playTitle
+      showMiniBar()
+    }
+    miniExpand.setOnClickListener { shrink(false) }
+    miniClose.setOnClickListener { closePlayer() }
+    val touchSlop = ViewConfiguration.get(activity).scaledTouchSlop
+    var pressX = 0f
+    var pressY = 0f
+    var originX = 0f
+    var originY = 0f
+    miniTouch.setOnTouchListener { _, event ->
+      when (event.actionMasked) {
+        MotionEvent.ACTION_DOWN -> {
+          pressX = event.rawX
+          pressY = event.rawY
+          originX = root.translationX
+          originY = root.translationY
+          miniDragged = false
+          true
+        }
+        MotionEvent.ACTION_MOVE -> {
+          val dx = event.rawX - pressX
+          val dy = event.rawY - pressY
+          if (!miniDragged && Math.hypot(dx.toDouble(), dy.toDouble()).toFloat() > touchSlop) {
+            miniDragged = true
+            hideMiniBar()
+          }
+          if (miniDragged) {
+            val (width, height) = miniBox()
+            root.translationX = (originX + dx).coerceIn(miniMargin(), miniMargin() + miniRoomX(width).coerceAtLeast(0f))
+            root.translationY = (originY + dy).coerceIn(miniMargin(), miniMargin() + miniRoomY(height).coerceAtLeast(0f))
+          }
+          true
+        }
+        MotionEvent.ACTION_UP -> {
+          if (miniDragged) {
+            miniDragged = false
+            persistMiniPosition()
+          } else if (minimized) {
+            // A tap unfolds the three buttons; a second tap folds them back.
+            if (miniBar.visibility == View.VISIBLE) hideMiniBar() else showMiniBar()
+          }
+          true
+        }
+        MotionEvent.ACTION_CANCEL -> {
+          miniDragged = false
+          true
+        }
+        else -> false
+      }
+    }
     rebuild()
 
     // Left half: brightness. Right half: volume. A tap shows or hides the playback controls.
@@ -929,6 +1157,14 @@ object PKVideoPlayer {
         hud.visibility = View.GONE
         seekHud.visibility = View.GONE
         view.useController = false
+        hideMiniBar()
+        miniTouch.visibility = View.GONE
+      } else if (minimized) {
+        // Back from the system window: the stream returns to its corner.
+        miniSuspended = false
+        applyLayout()
+        showSystemBars()
+        miniTouch.visibility = View.VISIBLE
       } else {
         view.useController = !locked
         if (!locked) {
@@ -936,7 +1172,7 @@ object PKVideoPlayer {
           topBar.alpha = 1f
         }
         // The expanded window gets its system bars back: hide them again.
-        window.decorView.postDelayed({ if (!closed) hideSystemBars() }, 100)
+        window.decorView.postDelayed({ if (!closed && !minimized) hideSystemBars() }, 100)
       }
     }
 
@@ -951,10 +1187,30 @@ object PKVideoPlayer {
         val params = android.app.PictureInPictureParams.Builder()
           .setAspectRatio(android.util.Rational((ratio.coerceIn(1f / 2.39f, 2.39f) * 1000).toInt(), 1000))
           .build()
-        try {
+        // The pinned window is all picture: a player resting in the corner
+        // takes the whole window again for the duration.
+        val fromCorner = minimized && !miniSuspended
+        if (fromCorner) {
+          miniSuspended = true
+          hideMiniBar()
+          miniTouch.visibility = View.GONE
+          topBar.animate().cancel()
+          topBar.visibility = View.GONE
+          hud.visibility = View.GONE
+          seekHud.visibility = View.GONE
+          view.useController = false
+          applyLayout()
+        }
+        val entered = try {
           activity.enterPictureInPictureMode(params)
         } catch (error: Exception) {
           Log.w(PKWEB_TAG, "Unable to enter picture-in-picture", error)
+          false
+        }
+        if (!entered && fromCorner) {
+          miniSuspended = false
+          applyLayout()
+          miniTouch.visibility = View.VISIBLE
         }
       }
     }
@@ -963,6 +1219,8 @@ object PKVideoPlayer {
     closePlayer = {
       if (!closed) {
         closed = true
+        val stoppedAt = positionMs()
+        val length = durationMs()
         activeSession = null
         backCallback?.remove()
         content.removeView(root)
@@ -970,15 +1228,17 @@ object PKVideoPlayer {
         window.attributes = window.attributes.apply { screenBrightness = originalBrightness }
         handler.removeCallbacks(startTimeout)
         handler.removeCallbacks(prefetchCheck)
+        handler.removeCallbacks(progressTick)
         cancelPrefetch()
         hud.removeCallbacks(hideHud)
+        hideMiniBar()
         view.player = null
         player.release()
         notificationManager.cancel(PLAYER_MEDIA_TAG, PLAYER_MEDIA_ID)
         playerSession?.release()
         playerSession = null
         // false means the stream never started: the caller can offer the site player.
-        onClosed(!failed, zoom)
+        listener.closed(!failed, zoom, currentIndex, stoppedAt, length)
       }
     }
     backCallback = object : androidx.activity.OnBackPressedCallback(true) {
@@ -986,12 +1246,61 @@ object PKVideoPlayer {
         closePlayer()
       }
     }
+    shrink = { value ->
+      if (!closed && minimized != value) {
+        minimized = value
+        hideMiniBar()
+        hud.visibility = View.GONE
+        seekHud.visibility = View.GONE
+        topBar.animate().cancel()
+        topBar.visibility = View.GONE
+        if (value) {
+          val size = player.videoSize
+          if (size.width > 0 && size.height > 0) miniRatio = size.width.toFloat() / size.height
+          // The corner player has no lock of its own: everything comes back on expanding.
+          locked = false
+          lock.setImageResource(R.drawable.pk_ic_lock_open)
+          lock.contentDescription = lockTitle
+          close.visibility = View.VISIBLE
+          mini.visibility = View.VISIBLE
+          pip.visibility = View.VISIBLE
+          scroller.visibility = View.VISIBLE
+          view.useController = false
+          miniTouch.visibility = View.VISIBLE
+          // The page underneath is usable again, status and navigation bars included.
+          showSystemBars()
+          backCallback?.remove()
+          if (!miniHintShown) {
+            miniHintShown = true
+            val hint = if (french) {
+              "Mini-lecteur dans l’application. Touchez la vidéo pour ses commandes."
+            } else {
+              "Mini player inside the app. Tap the video for its controls."
+            }
+            Toast.makeText(activity, hint, Toast.LENGTH_SHORT).show()
+          }
+        } else {
+          miniTouch.visibility = View.GONE
+          view.useController = true
+          // Back full screen, the controls are up and fold again on their own.
+          view.showController()
+          topBar.visibility = View.VISIBLE
+          topBar.alpha = 1f
+          hideSystemBars()
+          (activity as? androidx.activity.ComponentActivity)?.onBackPressedDispatcher?.addCallback(backCallback!!)
+        }
+        applyLayout()
+        // The system bars change the room the corner moves in: place it again
+        // once the window has settled.
+        root.post { if (!closed && minimized) applyLayout() }
+      }
+    }
     (activity as? androidx.activity.ComponentActivity)?.onBackPressedDispatcher?.addCallback(backCallback!!)
-    activeSession = ActiveSession(activity, enterPip, ::setPipMode, closePlayer) { player.pause() }
+    activeSession = ActiveSession(activity, enterPip, ::setPipMode, closePlayer, { player.pause() }) { minimized }
     content.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     // The activity window only takes an inset request once it has the focus.
     hideSystemBars()
     window.decorView.postDelayed({ if (!closed) hideSystemBars() }, 250)
-    loadStream(initialIndex)
+    loadStream(initialIndex, startPositionMs.takeIf { it > 0 } ?: C.TIME_UNSET)
   }
 }

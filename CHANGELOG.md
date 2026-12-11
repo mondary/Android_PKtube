@@ -1,5 +1,22 @@
 # Changelog PKTube
 
+## [2026.12.140] - 2026-12-11
+
+### Added
+
+- **Mini-lecteur dans l’application** pour le lecteur de flux : un nouveau bouton réduit la vidéo dans un coin de Vidéocaster, déplaçable, pour continuer à naviguer pendant la lecture. Un appui montre lecture/pause, agrandir et fermer ; Retour rend la main à la page. L’image dans l’image **système** reste un bouton distinct, pour continuer au-dessus des autres applications.
+- **Reprise d’un film** : le lecteur mémorise la page, le flux et la position de lecture. L’accueil de Vidéocaster propose de reprendre le dernier film inachevé et ouvre sa page ; la lecture repart à la position enregistrée dès que la page retrouve le flux.
+- **Historique des flux** : les derniers flux regardés sont listés sur l’accueil, et la feuille des flux retrouve ceux déjà vus sur la page après un rechargement. Chaque entrée se retire, la liste s’efface d’un geste.
+
+### Changed
+
+- Le lecteur de flux utilise de vraies icônes : fermer, mini-lecteur dans l’application, image dans l’image système et verrou.
+
+### Fixed
+
+- **Quitter le plein écran** sur un site de Vidéocaster : un bouton nommé reste en haut à gauche du lecteur du site, commandes repliées ou non, pour revenir à la page et continuer à naviguer.
+- Choisir un flux pendant que le lecteur est réduit remplace la lecture en cours au lieu d’être ignoré.
+
 ## [2026.12.139] - 2026-12-11
 
 ### Added

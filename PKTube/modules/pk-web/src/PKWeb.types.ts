@@ -34,6 +34,11 @@ export type VideoPlayerResult = {
   started: boolean
   /** Picture zoom kept by the player, 0 (whole picture) to 100 (cropped to cover). */
   zoom: number
+  /** The stream that was playing at the end: the user may have switched in the quality pill. */
+  index: number
+  /** Where the stream stopped and how long it is; 0 for a live stream or one that never started. */
+  positionMs: number
+  durationMs: number
 }
 
 export type CastResult = {

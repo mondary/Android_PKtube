@@ -1,0 +1,6 @@
+- New in-app mini player for the stream player: a new button shrinks the video into a corner of Vidéocaster, where it can be dragged, so the site can be browsed while it plays. A tap shows play/pause, expand and close; Back returns to the page. The system picture in picture stays a separate button, to keep watching above the other apps
+- Resume a film: the player remembers the page, the stream and the playback position. The Vidéocaster home offers to resume the last unfinished film and opens its page; playback restarts at the saved position as soon as the page finds the stream again
+- Stream history: recently watched streams are listed on the home, and the stream sheet finds the ones already seen on a page after a reload. Each entry can be removed and the list cleared in one gesture
+- The stream player now uses real icons: close, in-app mini player, system picture in picture and lock
+- Fixed exiting fullscreen on a Vidéocaster site: a labelled button stays at the top left of the site player, controls folded or not, to return to the page and keep browsing
+- Choosing a stream while the player is shrunk now replaces the current playback instead of being ignored

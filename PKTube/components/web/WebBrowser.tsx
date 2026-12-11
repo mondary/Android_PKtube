@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, Share, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Alert, AppState, BackHandler, Image, Modal, PanResponder, Pressable, ScrollView, Share, StyleSheet, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
@@ -7,9 +7,10 @@ import PKWebModule, { PKWebView, type PKWebViewRef, type PKWebState } from '@/mo
 import NouTubeViewModule from '@/modules/nou-tube-view'
 import { ui$, updateUrl } from '@/states/ui'
 import { settings$ } from '@/states/settings'
+import { ensureWebHistory, removeWebStreamRecord, webHistory$, webResume$ } from '@/states/web-history'
 import { retryNativeViewCall } from '@/lib/native-view-call'
 import {
-  castWebStream, closeWebBrowser, ensureAdBlocker, ensureSponsorBlock, leaveWebBrowser, playWebStream, readWebTabs, toWebAddress,
+  castWebStream, closeWebBrowser, ensureAdBlocker, ensureSponsorBlock, isNativeStreamOpen, leaveWebBrowser, playWebStream, readWebTabs, toWebAddress,
   VIDEO_RESIZE_MODES, writeWebTabs,
 } from '@/lib/web'
 import { pausePlayer, setPlayerFullscreenAllowed } from '@/lib/split-view'
@@ -25,7 +26,8 @@ import { isChromelessService } from '@/lib/web-service-mode'
 import { browserTabs, isBrowserHome, requestedTab } from '@/lib/web-tab-routing'
 import { bufferedRanges } from '@/lib/web-buffer'
 import { claimPlayback } from '@/lib/playback-coordinator'
-import { preferStream, streamGroup, streamLabel, streamQuality } from '@/lib/web-streams'
+import { preferStream, sameStreamPage, streamGroup, streamLabel, streamQuality } from '@/lib/web-streams'
+import { formatStreamTime, isResumable, type WebStreamRecord } from '@/lib/web-history'
 import { saveSitePreview } from '@/lib/web-site-previews'
 import { FAB_SIZE, fabStackPosition, resolveFabDock } from '@/lib/service-navigation'
 
@@ -75,6 +77,8 @@ const YOUTUBE_VIDEO = /^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i
 const MINI_MARGIN = 12
 const MINI_MAX_WIDTH = 260
 const MINI_WIDTH_RATIO = 0.58
+// How long "Resume" keeps waiting for a page to detect its stream again.
+const RESUME_WAIT_MS = 3 * 60 * 1000
 
 /** m:ss, or h:mm:ss for a long stream. */
 const clock = (seconds: number) => {
@@ -503,6 +507,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const sitePlayerRef = useRef('')
   const seekingRef = useRef(false)
   const nativePlayerOpen = useRef(false)
+  // Resolves when the Android player closes; a stream chosen while it is open waits for it.
+  const nativeDone = useRef<Promise<void> | null>(null)
   const [chromeHidden, setChromeHidden] = useState(false)
   const resizeMode = useValue(settings$.playerResizeMode)
   // The YouTube video floats over the browser in the corner on the right:
@@ -526,9 +532,23 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const shareUrl = !home && activeTab && activeTab.url !== 'about:blank' ? activeTab.url : ''
   const homeRef = useRef(home)
   const detectedVideos = activeTab?.detectedVideos ?? []
+  // The latest list for a stream chosen while a detection is not in the state yet.
+  const detectedRef = useRef(detectedVideos)
+  useEffect(() => {
+    detectedRef.current = detectedVideos
+  }, [detectedVideos])
+  const history = useValue(webHistory$.records)
   const players = activeTab?.players ?? []
   const count = detectedVideos.length || players.length
   const state = activeTab?.state ?? EMPTY
+  // Streams already met on this page, offered again when the sheet opens.
+  const pageHistory = useMemo(
+    () => (state.url ? history.filter((record) => sameStreamPage(record.pageUrl, state.url)).slice(0, 5) : []),
+    [history, state.url],
+  )
+  // "Resume" is waiting for this page to find the stream again.
+  const resume = useValue(webResume$)
+  const resumeWaiting = !!resume && !!activeTab && sameStreamPage(activeTab.url, resume.pageUrl)
   const fullscreenPlayer = activeTab?.fullscreenPlayer
   // The most recently playing player of this tab: in fullscreen the page hands
   // it its controls, even when the video sits in another site's iframe.
@@ -599,6 +619,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'background' || !ui$.webOpen.peek() || !settings$.pictureInPicture.peek()) return
+      // The Android player pins the window itself when the user leaves.
+      if (isNativeStreamOpen()) return
       const playing = Object.entries(audibleRef.current).filter(([, item]) => item.playing)
       if (!playing.length) return
       const chosen = playing.find(([, item]) => item.tab === activeIdRef.current) ?? playing[0]
@@ -638,6 +660,11 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     if (lastPlayerUrl.current === playerUrl) return
     const knownPlayer = lastPlayerUrl.current !== ''
     lastPlayerUrl.current = playerUrl
+    // A YouTube video takes the app back: the stream's corner player goes away.
+    if (isNativeStreamOpen()) {
+      void PKWebModule.closeVideo().catch(() => undefined)
+      return
+    }
     if (!knownPlayer && !ui$.webMini.peek()) return
     for (const [id, item] of Object.entries(audibleRef.current)) {
       if (item.playing) void refs.current[item.tab]?.controlVideo(id, 'pause', 0).catch(() => false)
@@ -713,6 +740,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // Leaving the browser for good stops its video: one plays at a time.
   useEffect(() => {
     if (open) return
+    // A resume waits for a page that is no longer coming.
+    webResume$.set(null)
     const view = refs.current[activeIdRef.current]
     if (fullscreenRef.current) void view?.exitFullscreen()
     const id = sitePlayerRef.current || playingRef.current
@@ -783,6 +812,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   useEffect(() => {
     void ensureAdBlocker()
     void ensureSponsorBlock()
+    void ensureWebHistory()
     // Let Mozilla's store supply upstream updates instead of maintaining add-ons in PKTube.
     void PKWebModule.updateExtensions().catch(() => undefined)
   }, [])
@@ -1022,8 +1052,16 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     setStreamsOpen(false)
   }
 
-  const playStream = async (video: DetectedVideo) => {
-    if (nativePlayerOpen.current) return
+  const playStream = async (
+    video: DetectedVideo,
+    options: { positionMs?: number; include?: DetectedVideo[]; fromHistory?: boolean } = {},
+  ) => {
+    // A stream chosen while the corner player is still open replaces it.
+    if (nativePlayerOpen.current) {
+      void PKWebModule.closeVideo().catch(() => undefined)
+      await Promise.race([nativeDone.current, new Promise((resolve) => setTimeout(resolve, 1_500))])
+      if (nativePlayerOpen.current) return
+    }
     setStreamsOpen(false)
     if (YOUTUBE_VIDEO.test(video.url)) {
       closeWebBrowser()
@@ -1031,11 +1069,18 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       return
     }
 
+    let finishSession!: () => void
+    nativeDone.current = new Promise<void>((resolve) => { finishSession = resolve })
     nativePlayerOpen.current = true
     const handoff = sitePlayer || (players.length === 1 ? players[0].url : '')
+    // The page the stream came from is kept with it, so the film can be resumed.
+    const page = /^https?:\/\//i.test(state.url) ? { url: state.url, title: state.title } : undefined
     try {
       if (handoff) await control(handoff, 'handoff')
-      const sources = [...detectedVideos].reverse()
+      const seen = new Set<string>()
+      const chosen = [...(detectedRef.current ?? []), ...(options.include ?? [])]
+        .filter((stream) => (seen.has(stream.url) ? false : (seen.add(stream.url), true)))
+      const sources = [...chosen].reverse()
         .filter(stream => !YOUTUBE_VIDEO.test(stream.url))
         .map(stream => ({
           url: stream.url,
@@ -1045,29 +1090,89 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           cookies: stream.cookies || '',
         }))
       // PK Vidéocaster takes the sound: YouTube and the page videos pause.
+      // The native player takes the screen too: the page must not stay in its
+      // own fullscreen underneath, or shrinking the stream would show it again.
+      if (fullscreen) void refs.current[activeId]?.exitFullscreen()
       claimPlayback({ kind: 'native', id: video.url })
-      const result = await playWebStream(sources, sources.findIndex(stream => stream.url === video.url))
+      const index = sources.findIndex(stream => stream.url === video.url)
+      const result = await playWebStream(sources, index < 0 ? 0 : index, options.positionMs ?? 0, page)
+      if (result.started) {
+        // The tab may have changed while the corner player was open: the page
+        // that lent its player is still the one to tell.
+        if (handoff) void control(handoff, 'finish-handoff')
+        return
+      }
       if (activeIdRef.current !== activeId || !ui$.webOpen.peek()) return
-      if (!result.started) {
-        if (handoff) {
-          showToast(t('web.playerFallback'))
-          await control(handoff, 'return')
-          setManualPlayer({ tab: activeId, id: handoff })
-          setCollapsed(false)
-          bump()
-        } else if (players.length) {
-          setStreamsOpen(true)
-        }
-      } else if (handoff) {
-        void control(handoff, 'finish-handoff')
+      if (handoff) {
+        showToast(t('web.playerFallback'))
+        await control(handoff, 'return')
+        setManualPlayer({ tab: activeId, id: handoff })
+        setCollapsed(false)
+        bump()
+      } else if (options.fromHistory) {
+        // The address a site hands out usually expires: the page has to detect a fresh one.
+        showToast(t('web.streamExpired'))
+        setStreamsOpen(true)
+      } else if (players.length) {
+        setStreamsOpen(true)
       }
     } catch {
       if (handoff) void control(handoff, 'return')
       showToast(t('web.playerError'))
     } finally {
       nativePlayerOpen.current = false
+      finishSession()
     }
   }
+
+  // A stream met on this page before: its address may still work, and it
+  // takes the film up where it stopped.
+  const playRecord = (record: WebStreamRecord) => {
+    const video: DetectedVideo = {
+      url: record.streamUrl,
+      title: record.pageTitle,
+      referer: record.referer || undefined,
+      userAgent: record.userAgent || undefined,
+      label: record.streamLabel,
+    }
+    return playStream(video, {
+      positionMs: isResumable(record) ? record.positionMs : 0,
+      include: [video],
+      fromHistory: true,
+    })
+  }
+
+  // "Resume" opened the page: the film plays again as soon as the page has
+  // found its stream, which on some sites only happens once play is pressed.
+  useEffect(() => {
+    const pending = resume
+    if (!pending || !open || mini) return
+    if (Date.now() - pending.armedAt > RESUME_WAIT_MS) {
+      webResume$.set(null)
+      return
+    }
+    // This render's tabs: a stream that was just detected is already in them.
+    const tab = tabs.find((entry) => entry.id === activeId)
+    // Not this page yet: the tab is still on its way there.
+    if (!tab || !sameStreamPage(tab.url, pending.pageUrl) || tab.state.loading) return
+    if (!sameStreamPage(tab.state.url || tab.url, pending.pageUrl)) {
+      // The site went somewhere else: nothing of this film is coming.
+      webResume$.set(null)
+      return
+    }
+    const match = (tab.detectedVideos ?? []).find((video) => streamGroup(video.url) === pending.group)
+    if (!match || nativePlayerOpen.current) return
+    webResume$.set(null)
+    void playStream(match, { positionMs: pending.positionMs, fromHistory: true })
+    // playStream belongs to the render this effect was made in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resume, activeId, tabs, open, mini])
+
+  useEffect(() => {
+    if (!resume) return
+    const timer = setTimeout(() => webResume$.set(null), RESUME_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [resume])
 
   // The panel covers the page's own controls; it folds away when left alone.
   useEffect(() => {
@@ -1281,6 +1386,26 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           </Pressable>
         </View>
       )}
+      {/* "Resume" is waiting: the film starts on its own once the page has found its stream. */}
+      {resumeWaiting && resume && !overlay && !chromeHidden && !chromelessService && (
+        <View className="flex-row items-center gap-2 border-b border-indigo-200 bg-indigo-50 px-3 py-2 dark:border-indigo-900 dark:bg-indigo-950">
+          <ActivityIndicator size="small" color="#818cf8" />
+          <NouText numberOfLines={2} className="flex-1 text-xs leading-4 text-indigo-900 dark:text-indigo-200">
+            {resume.positionMs > 0
+              ? t('web.resumeWaiting', { title: resume.pageTitle || resume.pageUrl, time: formatStreamTime(resume.positionMs) })
+              : t('web.replayWaiting', { title: resume.pageTitle || resume.pageUrl })}
+          </NouText>
+          <Pressable
+            onPress={() => webResume$.set(null)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('web.resumeCancel')}
+            className="h-8 w-8 items-center justify-center rounded-full active:bg-indigo-100 dark:active:bg-indigo-900"
+          >
+            <MaterialIcons name="close" size={18} color="#4f46e5" />
+          </Pressable>
+        </View>
+      )}
       <Modal visible={tabsOpen} onRequestClose={() => setTabsOpen(false)}>
         <View className="flex-1 bg-white dark:bg-zinc-950" style={{ paddingTop: insets.top }}>
           <View className="flex-row items-center px-2">
@@ -1359,7 +1484,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             </View>
             {/* The sheet takes the height of its list, capped at 70% of the screen. */}
             <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
-              {!count && <NouText className="py-4 text-zinc-500">{t('web.noStreams')}</NouText>}
+              {!count && !pageHistory.length && <NouText className="py-4 text-zinc-500">{t('web.noStreams')}</NouText>}
               {players.map((player, index) => <Pressable key={player.url} accessibilityRole="button"
                 className="my-1 rounded-xl bg-indigo-100 p-3 dark:bg-indigo-950" onPress={() => void openPlayer(player.url)}>
                 <NouText className="font-bold">{t('web.sitePlayer')}{players.length > 1 ? ` · ${index + 1}` : ''}</NouText>
@@ -1397,6 +1522,37 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                       <MaterialIcons name="cast" size={18} color={scheme === 'dark' ? '#e4e4e7' : '#3f3f46'} />
                     </Pressable>
                   ) : null}
+                </View>
+              ))}
+              {/* Streams met on this page before: a page reload does not forget them. */}
+              {!!pageHistory.length && <NouText className="pt-3 font-semibold">{t('web.pageStreams')}</NouText>}
+              {!!pageHistory.length && (
+                <NouText className="pb-1 text-xs text-zinc-500">{t('web.recentStreamsHint')}</NouText>
+              )}
+              {pageHistory.map((record) => (
+                <View key={record.key} className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800">
+                  <Pressable accessibilityRole="button" className="flex-1 py-3" onPress={() => void playRecord(record)}>
+                    <View className="flex-row items-center gap-2">
+                      <NouText className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-bold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                        {streamKind(record.streamUrl)}
+                      </NouText>
+                      <NouText numberOfLines={1} className="flex-1 font-semibold">{record.streamLabel || record.pageTitle}</NouText>
+                    </View>
+                    <NouText numberOfLines={1} className="text-xs text-zinc-500">
+                      {isResumable(record)
+                        ? t('web.resumeAt', { time: formatStreamTime(record.positionMs) })
+                        : record.pageTitle || record.pageUrl}
+                    </NouText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void removeWebStreamRecord(record.key)}
+                    hitSlop={8}
+                    className="ml-2 h-10 w-10 items-center justify-center rounded-full active:bg-zinc-100 dark:active:bg-zinc-800"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('web.historyRemove')}
+                  >
+                    <MaterialIcons name="close" size={18} color={scheme === 'dark' ? '#a1a1aa' : '#71717a'} />
+                  </Pressable>
                 </View>
               ))}
             </ScrollView>
@@ -1600,6 +1756,27 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${(1 - brightness) * 0.9})` }]}
           onStartShouldSetResponder={() => locked}
         />
+        {/* Always in reach in fullscreen, controls folded or not: the way back to the page. */}
+        {fullscreen && !locked && (
+          <Pressable
+            onPress={leavePlayer}
+            accessibilityRole="button"
+            accessibilityLabel={t('web.exitFullscreen')}
+            className="absolute flex-row items-center gap-1.5 active:opacity-70"
+            style={{
+              left: insets.left + 10,
+              top: insets.top + 12,
+              backgroundColor: '#27272aE6',
+              borderRadius: 999,
+              paddingLeft: 10,
+              paddingRight: 12,
+              paddingVertical: 7,
+            }}
+          >
+            <MaterialIcons name="fullscreen-exit" size={18} color="white" />
+            <NouText className="text-xs font-semibold text-white">{t('web.exitFullscreen')}</NouText>
+          </Pressable>
+        )}
         {collapsed && !locked ? (
           <Pressable
             onPress={() => {
@@ -1738,7 +1915,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
              {!locked && <>
                {count > 0 && <MaterialButton name="video-library" color="white" accessibilityLabel={t('web.streamsCount', { count })}
                  onPress={() => { bump(); setPanel('none'); setStreamsOpen(true) }} />}
-               <MaterialButton name="picture-in-picture" color="white" disabled={!miniReady} accessibilityLabel={t('web.minimize')}
+               <MaterialButton name="picture-in-picture-alt" color="white" disabled={!miniReady} accessibilityLabel={t('web.minimize')}
                  onPress={() => { setPanel('none'); leaveWebBrowser() }} />
                <MaterialButton name="unfold-less" color="white" accessibilityLabel={t('web.controlsHide')}
                  onPress={() => { bump(); setCollapsed(true) }} />

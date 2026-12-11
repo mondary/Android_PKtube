@@ -1,28 +1,129 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { PermissionsAndroid, Platform } from 'react-native'
 import i18next from 'i18next'
-import PKWebModule, { type CastResult, type VideoSource } from '@/modules/pk-web'
+import PKWebModule, { type CastResult, type VideoPlayerResult, type VideoSource } from '@/modules/pk-web'
 import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
+import { isResumable, streamRecordKey, type WebStreamRecord } from './web-history'
+import { streamGroup, streamLabel } from './web-streams'
+import { saveWebStreamRecord, webResume$, type PendingWebResume } from '@/states/web-history'
 import { isAndroid } from './utils'
 import { showToast } from './toast'
 
 export const WEB_HOME = 'https://www.google.com/'
 export const VIDEO_RESIZE_MODES = ['fit', 'zoom', 'fill'] as const
 
-export async function playWebStream(sources: VideoSource[], initialIndex = 0) {
-  const result = await PKWebModule.playVideo(
-    sources,
-    initialIndex,
-    settings$.playerZoom.peek(),
-    settings$.streamBufferMinutes.peek(),
-    settings$.streamCacheMb.peek(),
-    settings$.streamPrefetchMinutes.peek(),
-  )
-  if (typeof result.zoom === 'number' && Number.isFinite(result.zoom)) {
-    settings$.playerZoom.set(Math.min(100, Math.max(0, Math.round(result.zoom))))
+// The player's events reach the app through the module's emitter; the type
+// of the module varies with the platform, so the emitter is optional here.
+type PlayerEvents = {
+  addListener?: (eventName: string, listener: (payload: any) => void) => { remove?: () => void }
+}
+const playerEvents = () => PKWebModule as unknown as PlayerEvents
+
+// True from the moment the Android player opens until it closes, corner
+// player included. The page underneath keeps running the whole time.
+let nativeStreamOpen = false
+
+export const isNativeStreamOpen = () => nativeStreamOpen
+
+// The corner player is dropped in the same place as the app's other mini players.
+let miniPositionWatched = false
+function watchMiniPosition() {
+  const events = playerEvents()
+  if (miniPositionWatched || typeof events.addListener !== 'function') return
+  miniPositionWatched = true
+  events.addListener('playerMiniPosition', (event) => {
+    const x = Number(event?.x)
+    const y = Number(event?.y)
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return
+    settings$.miniPlayerPosition.set({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) })
+  })
+}
+
+/**
+ * Follows the Android player for one stream: every position it reports is
+ * saved, so the film can be taken up again even if the app is killed.
+ */
+function rememberWebStream(page: { url: string; title: string }, sources: VideoSource[]) {
+  let writes = Promise.resolve()
+  const remember = (index: number, positionMs: number, durationMs: number) => {
+    const source = sources[index]
+    if (!source) return
+    const record: WebStreamRecord = {
+      key: streamRecordKey(page.url, source.url),
+      pageUrl: page.url,
+      pageTitle: page.title.trim().slice(0, 160) || streamLabel(page.url) || page.url,
+      streamUrl: source.url,
+      streamLabel: streamLabel(source.url) || source.label || '',
+      // The page is opened again for a resume: its cookies stay in the browser.
+      referer: source.referer || '',
+      userAgent: source.userAgent || '',
+      positionMs,
+      durationMs,
+      updatedAt: Date.now(),
+    }
+    writes = writes.then(() => saveWebStreamRecord(record)).catch(() => undefined)
   }
-  return result
+  const events = playerEvents()
+  const subscription = typeof events.addListener === 'function'
+    ? events.addListener('playerProgress', (event) => {
+      remember(Number(event?.index) || 0, Number(event?.positionMs) || 0, Number(event?.durationMs) || 0)
+    })
+    : undefined
+  return {
+    stop: () => subscription?.remove?.(),
+    finish: (result: VideoPlayerResult) => remember(result.index || 0, result.positionMs || 0, result.durationMs || 0),
+  }
+}
+
+/**
+ * Opens a stream in the Android player. `startPositionMs` takes a film up
+ * where it stopped; `page` is kept with it, so it can be found again.
+ */
+export async function playWebStream(
+  sources: VideoSource[],
+  initialIndex = 0,
+  startPositionMs = 0,
+  page?: { url: string; title: string },
+): Promise<VideoPlayerResult> {
+  watchMiniPosition()
+  const mini = settings$.miniPlayerPosition.peek()
+  const memory = page ? rememberWebStream(page, sources) : undefined
+  nativeStreamOpen = true
+  try {
+    const result = await PKWebModule.playVideo(
+      sources,
+      initialIndex,
+      settings$.playerZoom.peek(),
+      settings$.streamBufferMinutes.peek(),
+      settings$.streamCacheMb.peek(),
+      settings$.streamPrefetchMinutes.peek(),
+      { startPositionMs: Math.max(0, Math.round(startPositionMs)), miniX: mini?.x ?? 1, miniY: mini?.y ?? 1 },
+    )
+    if (typeof result.zoom === 'number' && Number.isFinite(result.zoom)) {
+      settings$.playerZoom.set(Math.min(100, Math.max(0, Math.round(result.zoom))))
+    }
+    // false means the stream never started: there is nothing to remember.
+    if (memory && result.started) memory.finish(result)
+    return result
+  } finally {
+    memory?.stop()
+    nativeStreamOpen = false
+  }
+}
+
+/** Opens the page a stream came from and takes the film up where it stopped. */
+export function resumeWebStream(record: WebStreamRecord) {
+  const pending: PendingWebResume = {
+    key: record.key,
+    pageUrl: record.pageUrl,
+    pageTitle: record.pageTitle,
+    group: streamGroup(record.streamUrl),
+    positionMs: isResumable(record) ? record.positionMs : 0,
+    armedAt: Date.now(),
+  }
+  webResume$.set(pending)
+  openWebBrowser(record.pageUrl)
 }
 
 /** Sends a detected stream to a Cast device; the phone player is untouched. */
@@ -116,6 +217,8 @@ export function closeWebBrowser() {
   ui$.webOpen.set(false)
   ui$.webMini.set(false)
   ui$.webExtensionsOpen.set(false)
+  // Leaving the browser for good stops its stream, the corner player included.
+  if (nativeStreamOpen) void PKWebModule.closeVideo().catch(() => undefined)
 }
 
 /**
@@ -123,6 +226,11 @@ export function closeWebBrowser() {
  * follows in the corner mini player; without one the browser simply closes.
  */
 export function leaveWebBrowser() {
+  // The Android player has its own corner player: it does not stack with the page's.
+  if (nativeStreamOpen) {
+    closeWebBrowser()
+    return
+  }
   // The corner must show what actually plays, even from another tab.
   const promote = ui$.promoteAudible.peek() as (() => void) | undefined
   promote?.()

@@ -15,6 +15,10 @@ mock.module('react-native', () => ({
   Linking: { openURL: async () => {} },
   Appearance: { getColorScheme: () => 'dark' },
   useColorScheme: () => 'dark',
+  PermissionsAndroid: {
+    request: async () => 'granted',
+    RESULTS: { GRANTED: 'granted', DENIED: 'denied', NEVER_ASK_AGAIN: 'never_ask_again' },
+  },
 }))
 
 class MMKVStub {

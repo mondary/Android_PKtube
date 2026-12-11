@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Alert,
   Animated,
   Easing,
   Image,
@@ -19,7 +20,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { updateUrl } from '@/states/ui'
 import { settings$, type FavoriteSite } from '@/states/settings'
-import { closeWebBrowser, isYouTubeSite, leaveWebBrowser, openWebBrowser, playWebStream } from '@/lib/web'
+import { clearWebStreamHistory, ensureWebHistory, removeWebStreamRecord, webHistory$ } from '@/states/web-history'
+import { closeWebBrowser, isYouTubeSite, leaveWebBrowser, openWebBrowser, playWebStream, resumeWebStream } from '@/lib/web'
+import { formatStreamTime, isResumable, streamAge, type WebStreamRecord } from '@/lib/web-history'
+import { streamHost } from '@/lib/web-streams'
 import { openServiceHome } from '@/lib/service-home'
 import { isDirectMedia, loadWebLibrary } from '@/lib/web-library'
 import { showToast } from '@/lib/toast'
@@ -185,6 +189,37 @@ const SectionTitle = ({
   </View>
 )
 
+/** The page's screenshot when there is one, for a stream watched there. */
+const StreamArtwork = ({ url, width, height, radius }: { url: string; width: number; height: number; radius: number }) => {
+  const [preview, setPreview] = useState<string | null>(null)
+  useEffect(() => {
+    let active = true
+    void readSitePreview(url).then((image) => { if (active) setPreview(image) }).catch(() => {})
+    return () => { active = false }
+  }, [url])
+  return (
+    <View
+      style={{ width, height, borderRadius: radius, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.08)' }}
+      className="items-center justify-center"
+    >
+      {preview
+        ? <Image source={{ uri: preview }} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }} />
+        : <MaterialIcons name="movie" size={22} color="#a1a1aa" />}
+    </View>
+  )
+}
+
+const streamTitle = (record: WebStreamRecord) => record.pageTitle || streamHost(record.pageUrl) || record.pageUrl
+
+/** "5 min ago", in the coarse unit a list line has room for. */
+const streamAgeLabel = (timestamp: number) => {
+  const age = streamAge(timestamp)
+  if (age.unit === 'now') return t('web.historyNow')
+  if (age.unit === 'minute') return t('web.historyMinutesAgo', { count: age.count })
+  if (age.unit === 'hour') return t('web.historyHoursAgo', { count: age.count })
+  return t('web.historyDaysAgo', { count: age.count })
+}
+
 type Sheet = 'closed' | 'site' | 'library'
 type Action = { label: string; onPress: () => void; destructive?: boolean }
 
@@ -197,6 +232,10 @@ export const WebHome = () => {
   const library = useValue(settings$.webLibrary)
   const librarySource = useValue(settings$.webLibrarySource)
   const socials = useValue(settings$.webServices)
+  const history = useValue(webHistory$.records)
+  // The film that was left unfinished comes first; the others follow as a short list.
+  const toResume = history.find(isResumable)
+  const recent = history.filter((record) => record.key !== toResume?.key).slice(0, 5)
   const [sheet, setSheet] = useState<Sheet>('closed')
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
@@ -215,6 +254,10 @@ export const WebHome = () => {
   const sortedFavorites = [...favorites].sort(
     (a, b) => a.name.localeCompare(b.name) || a.url.localeCompare(b.url),
   )
+
+  useEffect(() => {
+    void ensureWebHistory()
+  }, [])
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (event) => setKeyboard(event.endCoordinates.height))
@@ -396,6 +439,109 @@ export const WebHome = () => {
         }}
       >
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+          {toResume && (
+            <>
+              <SectionTitle title={t('web.resumeTitle')} />
+              <View className="mx-4 overflow-hidden rounded-2xl bg-white/[0.06]" style={{ elevation: 6 }}>
+                <Pressable
+                  onPress={() => resumeWebStream(toResume)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('web.resumeAction', { time: formatStreamTime(toResume.positionMs) })} — ${streamTitle(toResume)}`}
+                  className="flex-row items-center gap-3 p-3 active:bg-white/[0.04]"
+                >
+                  <View className="h-16 w-[108px] flex-shrink-0">
+                    <StreamArtwork url={toResume.pageUrl} width={108} height={64} radius={12} />
+                    <View
+                      pointerEvents="none"
+                      className="absolute inset-0 items-center justify-center"
+                    >
+                      <View className="h-9 w-9 items-center justify-center rounded-full bg-black/60">
+                        <MaterialIcons name="play-arrow" size={24} color="#c7d2fe" />
+                      </View>
+                    </View>
+                  </View>
+                  <View className="flex-1">
+                    <NouText numberOfLines={2} className="text-sm font-semibold leading-[18px] text-white">
+                      {streamTitle(toResume)}
+                    </NouText>
+                    <NouText numberOfLines={1} className="mt-1 text-[11px] text-white/50">
+                      {t('web.resumeAction', { time: formatStreamTime(toResume.positionMs) })}
+                    </NouText>
+                    <NouText numberOfLines={1} className="mt-0.5 text-[11px] text-white/35">
+                      {t('web.resumeOf', { time: formatStreamTime(toResume.durationMs) })} · {toResume.streamLabel}
+                    </NouText>
+                  </View>
+                </Pressable>
+                <View className="mx-3 mb-3 h-1 overflow-hidden rounded-full bg-white/10">
+                  <View
+                    className="h-full rounded-full bg-indigo-400"
+                    style={{ width: `${Math.min(100, Math.max(2, (toResume.positionMs / toResume.durationMs) * 100))}%` }}
+                  />
+                </View>
+              </View>
+            </>
+          )}
+
+          {recent.length > 0 && (
+            <>
+              <SectionTitle
+                title={t('web.recentStreams')}
+                count={history.length}
+                action={
+                  <Pressable
+                    onPress={() => {
+                      Alert.alert(t('web.historyClear'), t('web.historyClearConfirm'), [
+                        { text: t('buttons.cancel'), style: 'cancel' },
+                        { text: t('web.historyClear'), style: 'destructive', onPress: () => void clearWebStreamHistory() },
+                      ])
+                    }}
+                    hitSlop={8}
+                    className="h-8 items-center justify-center rounded-full bg-white/10 px-3 active:bg-white/20"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('web.historyClear')}
+                  >
+                    <NouText className="text-xs font-semibold text-white/70">{t('web.historyClear')}</NouText>
+                  </Pressable>
+                }
+              />
+              <View className="mx-4 overflow-hidden rounded-2xl bg-white/[0.06]">
+                {recent.map((record, index) => (
+                  <View key={record.key} style={index > 0 ? { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' } : undefined}>
+                    <Pressable
+                      onPress={() => resumeWebStream(record)}
+                      className="flex-row items-center gap-3 py-2.5 pl-3 pr-1.5 active:bg-white/[0.04]"
+                      accessibilityRole="button"
+                      accessibilityLabel={`${streamTitle(record)} — ${isResumable(record) ? t('web.resumeAction', { time: formatStreamTime(record.positionMs) }) : t('web.play')}`}
+                    >
+                      <MaterialIcons
+                        name={isResumable(record) ? 'play-circle-outline' : 'replay'}
+                        size={22}
+                        color="#a5b4fc"
+                      />
+                      <View className="flex-1">
+                        <NouText numberOfLines={1} className="text-[13px] font-semibold text-white">{streamTitle(record)}</NouText>
+                        <NouText numberOfLines={1} className="text-[11px] text-white/45">
+                          {isResumable(record)
+                            ? t('web.resumeAt', { time: formatStreamTime(record.positionMs) })
+                            : record.streamLabel} · {streamAgeLabel(record.updatedAt)}
+                        </NouText>
+                      </View>
+                      <Pressable
+                        onPress={() => void removeWebStreamRecord(record.key)}
+                        hitSlop={6}
+                        className="h-9 w-9 items-center justify-center rounded-full active:bg-white/10"
+                        accessibilityRole="button"
+                        accessibilityLabel={t('web.historyRemove')}
+                      >
+                        <MaterialIcons name="close" size={16} color="rgba(255,255,255,0.55)" />
+                      </Pressable>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+
           {favorites.length === 0 ? (
             <Pressable
               onPress={addSiteSheet}

@@ -26,6 +26,13 @@ class PKVideoSource : Record {
   @Field var cookies: String = ""
 }
 
+/** Where a resumed film is taken up, and where the corner player rests. */
+class PKPlayOptions : Record {
+  @Field var startPositionMs: Double = 0.0
+  @Field var miniX: Double = 1.0
+  @Field var miniY: Double = 1.0
+}
+
 class PKWebModule : Module() {
   private var immersiveWindow: Window? = null
   private var previousCutoutMode = 0
@@ -41,21 +48,46 @@ class PKWebModule : Module() {
 
     Constant("castSupported") { PKCast.supported }
 
-    AsyncFunction("playVideo") Coroutine { sources: List<PKVideoSource>, initialIndex: Int, zoom: Int, bufferMinutes: Int, cacheMb: Int, prefetchMinutes: Int ->
+    // The Android player reports while it plays: where the stream is, and
+    // where the corner player was dropped.
+    Events("playerProgress", "playerMiniPosition")
+
+    AsyncFunction("playVideo") Coroutine { sources: List<PKVideoSource>, initialIndex: Int, zoom: Int, bufferMinutes: Int, cacheMb: Int, prefetchMinutes: Int, options: PKPlayOptions ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
       withContext(Dispatchers.Main) {
+        // A stream chosen while a previous one still plays replaces it.
+        if (PKVideoPlayer.isActive()) PKVideoPlayer.closeActive()
         suspendCancellableCoroutine<Map<String, Any>> { continuation ->
           try {
-            PKVideoPlayer.show(activity, sources, initialIndex, zoom, bufferMinutes, cacheMb, prefetchMinutes) { started, finalZoom ->
-              if (continuation.isActive) continuation.resume(mapOf(
-                "started" to started, "zoom" to finalZoom,
-              ))
-            }
+            PKVideoPlayer.show(
+              activity, sources, initialIndex, zoom, bufferMinutes, cacheMb, prefetchMinutes,
+              options.startPositionMs.toLong(), options.miniX.toFloat(), options.miniY.toFloat(),
+              expo.modules.pkweb.PKVideoPlayer.Listener(
+                closed = { started, finalZoom, index, positionMs, durationMs ->
+                  if (continuation.isActive) continuation.resume(mapOf(
+                    "started" to started, "zoom" to finalZoom, "index" to index,
+                    "positionMs" to positionMs, "durationMs" to durationMs,
+                  ))
+                },
+                progress = { index, positionMs, durationMs ->
+                  sendEvent("playerProgress", mapOf(
+                    "index" to index, "positionMs" to positionMs, "durationMs" to durationMs,
+                  ))
+                },
+                miniPosition = { x, y -> sendEvent("playerMiniPosition", mapOf("x" to x, "y" to y)) },
+              ),
+            )
           } catch (error: Exception) {
             if (continuation.isActive) continuation.resumeWithException(error)
           }
         }
       }
+    }
+
+    // Closes the Android player from the app: the browser is closing, or a
+    // corner player is in the way of the stream that was just chosen.
+    AsyncFunction("closeVideo") Coroutine { ->
+      onMain { PKVideoPlayer.closeActive() }
     }
 
     // The detected stream goes to the Cast device; the phone keeps its own player.

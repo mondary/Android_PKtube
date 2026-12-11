@@ -189,12 +189,13 @@ const PICTURE_IN_PICTURE = `
     super.onStop()
   }
 
-  // The native player owns the back key while it is open: React Native's own
-  // handler would otherwise background the app with the player still running.
+  // The native player owns the back key while it covers the screen: React
+  // Native's own handler would otherwise background the app with the player
+  // still running. Shrunk into the corner, Back goes back to the page.
   override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
     if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK &&
       event.action == android.view.KeyEvent.ACTION_UP &&
-      expo.modules.pkweb.PKVideoPlayer.isActive()
+      expo.modules.pkweb.PKVideoPlayer.handlesBack()
     ) {
       expo.modules.pkweb.PKVideoPlayer.closeActive()
       return true

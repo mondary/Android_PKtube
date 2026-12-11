@@ -59,3 +59,41 @@ export const streamLabel = (url: string): string => {
   const quality = streamQuality(url)
   return quality ? `${host} · ${quality}` : host
 }
+
+type PageIdentity = { site: string; path: string; query: string }
+
+// Addresses a site adds on its own between two visits of the same page.
+const TRACKING_KEY = /^(utm_|fbclid$|gclid$|ref$|source$|fb_|mc_|_ga|_gl)/i
+
+/** A page without its hash, its parameters sorted: two visits of the same page
+ * rarely differ by more than a tracking parameter. */
+const pageIdentity = (url: string): PageIdentity | null => {
+  try {
+    const parsed = new URL(url)
+    const query = [...parsed.searchParams.entries()]
+      .filter(([key]) => !TRACKING_KEY.test(key))
+      .map(([key, value]) => `${key}=${value}`)
+      .sort()
+      .join('&')
+    return {
+      site: parsed.hostname.replace(/^www\./, ''),
+      path: parsed.pathname.replace(/\/+$/, '') || '/',
+      query,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether two addresses are the same page. A parameter either side does not
+ * have is ignored (a site may add or drop one), but two different sets of
+ * parameters mean two different films on sites that identify them by query.
+ */
+export function sameStreamPage(a: string, b: string): boolean {
+  const left = pageIdentity(a)
+  const right = pageIdentity(b)
+  if (!left || !right) return false
+  if (left.site !== right.site || left.path !== right.path) return false
+  return left.query === right.query || !left.query || !right.query
+}

@@ -2,6 +2,8 @@ import { requireNativeModule } from 'expo'
 
 import type { CastResult, ExtensionUpdate, InstalledExtension, VideoPlayerResult, VideoSource } from './PKWeb.types'
 
+type PlayerEvent = { remove?: () => void }
+
 declare class PKWebModule {
   /** False in the FOSS build, which ships without Google Play Services. */
   castSupported: boolean
@@ -12,7 +14,10 @@ declare class PKWebModule {
     bufferMinutes?: number,
     cacheMb?: number,
     prefetchMinutes?: number,
+    options?: { startPositionMs?: number; miniX?: number; miniY?: number },
   ): Promise<VideoPlayerResult>
+  /** Closes the Android player, corner player included. */
+  closeVideo(): Promise<void>
   castVideo(url: string, title: string): Promise<CastResult>
   setFullscreenBars(hidden: boolean): Promise<void>
   setPreferredColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>
@@ -25,6 +30,8 @@ declare class PKWebModule {
   enableExtension(id: string): Promise<boolean>
   disableExtension(id: string): Promise<boolean>
   updateExtensions(): Promise<ExtensionUpdate[]>
+  /** "playerProgress" or "playerMiniPosition", while the Android player is open. */
+  addListener(eventName: string, listener: (payload: any) => void): PlayerEvent
 }
 
 export default requireNativeModule<PKWebModule>('PKWeb')
