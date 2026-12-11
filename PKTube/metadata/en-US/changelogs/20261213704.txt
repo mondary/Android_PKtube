@@ -1,0 +1,2 @@
+- The service button half-circle is much tighter on edges: the radius drops from 180 to 100 px in the middle of a side, while corner quarter-circles keep their spacing
+- PK is no longer written as text after menu labels: it is now a small illustrated badge used in YouTube menus, the player and toasts

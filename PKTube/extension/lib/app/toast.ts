@@ -3,6 +3,9 @@
  * this ends up in the background, so the toaster is loaded only when there is a
  * document to render into.
  */
+import { createElement } from 'react'
+import { PK_MARK_DATA_URI } from '@/lib/pk-mark'
+
 export function showToast(msg: string) {
   if (typeof document === 'undefined') {
     console.log('[NouTube]', msg)
@@ -10,6 +13,6 @@ export function showToast(msg: string) {
   }
 
   void import('react-hot-toast').then(({ toast }) => {
-    toast(msg, { icon: 'PK' })
+    toast(msg, { icon: createElement('img', { src: PK_MARK_DATA_URI, width: 20, height: 20, alt: '' }) })
   })
 }

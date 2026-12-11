@@ -1,5 +1,6 @@
 import { retry } from 'es-toolkit'
 import { iconAddQueue, iconDownload } from './icons'
+import { appendPkMark, installPkMarkStyle, PK_MARK_HTML } from './pk-mark'
 import { emit, nouPolicy } from './utils'
 
 // Items on a playlist page link into the playlist, e.g.
@@ -23,7 +24,7 @@ const makeMenuItem = ({ icon, label }: { icon: string; label: string }) =>
           <div style="width: 24px; height: 24px; display: block; fill: currentcolor;">${icon}</div>
         </span>
       </c3-icon>
-      <span class="yt-core-attributed-string" role="text" style="flex: 1; font-size: 14px;">${label} PK</span>
+      <span class="yt-core-attributed-string" role="text" style="flex: 1; font-size: 14px;">${label}${PK_MARK_HTML}</span>
     </button>
   `)
 
@@ -39,7 +40,7 @@ const makePaperItem = ({ icon, label }: { icon: string; label: string }) =>
           <div style="width: 24px; height: 24px; display: block; fill: currentcolor;">${icon}</div>
         </span>
       </yt-icon>
-      <yt-formatted-string class="style-scope ytd-menu-service-item-renderer" style="flex: 1; font-size: 14px;">${label} PK</yt-formatted-string>
+      <yt-formatted-string class="style-scope ytd-menu-service-item-renderer" style="flex: 1; font-size: 14px;">${label}${PK_MARK_HTML}</yt-formatted-string>
     </tp-yt-paper-item>
   `)
 
@@ -72,7 +73,8 @@ const updateClonedItem = (menuItem: HTMLElement, { icon, label }: { icon: string
     '.ytListItemViewModelTitle, .yt-list-item-view-model__title, .ytAttributedStringHost, .yt-core-attributed-string[role="text"], yt-formatted-string',
   )
   if (text) {
-    text.textContent = `${label} PK`
+    text.textContent = label
+    appendPkMark(text)
     text.removeAttribute('is-empty')
   }
 
@@ -134,6 +136,7 @@ const createMenuItem = (
 }
 
 export function handleMenu() {
+  installPkMarkStyle()
   document.addEventListener('click', async (e) => {
     const el = e.target as HTMLElement
     const videoItem = el.closest(
@@ -201,9 +204,10 @@ export function handleMenu() {
         menu.prepend(downloadMenuItem)
 
         if (menu.tagName.toLowerCase() == 'tp-yt-paper-listbox') {
-          const label = downloadMenuItem.querySelector('yt-formatted-string')
+          const label = downloadMenuItem.querySelector<HTMLElement>('yt-formatted-string')
           if (label?.hasAttribute('is-empty')) {
-            label.textContent = downloadItemData.label + ' PK'
+            label.textContent = downloadItemData.label
+            appendPkMark(label)
             label.removeAttribute('is-empty')
           }
           const icon = downloadMenuItem.querySelector('yt-icon')

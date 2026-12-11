@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   fabDockPosition,
   fabFanArc,
+  fabFanReach,
   fabStackPosition,
   normalizeServiceNavigationMode,
   normalizeStickerEdge,
@@ -73,6 +74,12 @@ describe('service navigation settings', () => {
     const bottom = fabFanArc({ edge: 'bottom', offset: 0.5 })
     expect(bottom.span).toBeCloseTo(Math.PI)
     expect(bottom.center).toBeCloseTo((3 * Math.PI) / 2)
+  })
+
+  it('pulls the fan closer to the button on a half-circle edge', () => {
+    expect(fabFanReach({ edge: 'right', offset: 0 })).toBe(180)
+    expect(fabFanReach({ edge: 'right', offset: 0.5 })).toBe(100)
+    expect(fabFanReach({ edge: 'top', offset: 0.5 })).toBe(100)
   })
 
   it('keeps a bottom dock above the status and navigation spacers', () => {

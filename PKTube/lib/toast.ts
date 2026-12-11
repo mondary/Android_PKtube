@@ -1,6 +1,8 @@
+import { createElement } from 'react'
 import { toast } from 'react-hot-toast'
 import { Appearance } from 'react-native'
 import { getToastColors } from './toast-theme'
+import { PK_MARK_DATA_URI } from './pk-mark'
 
 export function showToast(msg: string) {
   // No upstream branding may leak from an error string into the UI.
@@ -8,7 +10,7 @@ export function showToast(msg: string) {
   // Appearance follows settings$.theme, falling back to the system scheme.
   const colors = getToastColors(Appearance.getColorScheme() !== 'light')
   toast(text, {
-    icon: 'PK',
+    icon: createElement('img', { src: PK_MARK_DATA_URI, width: 20, height: 20, alt: '' }),
     style: { background: colors.background, color: colors.text },
   })
 }

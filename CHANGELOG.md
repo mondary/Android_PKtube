@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.137] - 2026-12-11
+
+### Changed
+
+- Le demi-cercle du bouton de services est beaucoup plus compact sur les bords : le rayon passe de 180 à 100 px au milieu d’un côté, tandis que le quart de cercle des coins garde son espacement.
+- Le sigle **PK** n’est plus écrit en texte après les libellés : il devient un petit badge illustré, utilisé dans les menus YouTube, le lecteur et les toasts.
+
 ## [2026.12.136] - 2026-12-11
 
 ### Fixed

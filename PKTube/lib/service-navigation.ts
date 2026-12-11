@@ -78,6 +78,17 @@ export function fabFanArc(dock: FabDock): { center: number; span: number } {
   return { center, span }
 }
 
+
+/**
+ * Radius of the expanded service fan. A corner needs the full quarter-circle
+ * radius so seven 44 px buttons do not overlap; the half-circle on an edge has
+ * twice the angle, so it can sit much closer to the button.
+ */
+export function fabFanReach(dock: FabDock, corner = 180, edge = 100): number {
+  const middle = 1 - Math.abs(dock.offset - 0.5) * 2
+  return corner + (edge - corner) * middle
+}
+
 /** Top-left corner of the FAB when it is flush with its dock edge. */
 export function fabDockPosition(dock: FabDock, viewport: DockViewport, size: number, margin = 14) {
   const roomX = Math.max(0, viewport.width - size - margin * 2)

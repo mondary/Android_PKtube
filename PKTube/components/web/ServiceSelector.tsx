@@ -8,14 +8,12 @@ import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
-import { FAB_MARGIN, FAB_SIZE, fabDockPosition, fabFanArc, positionForDock, resolveFabDock } from '@/lib/service-navigation'
+import { FAB_MARGIN, FAB_SIZE, fabDockPosition, fabFanArc, fabFanReach, positionForDock, resolveFabDock } from '@/lib/service-navigation'
 import { DEFAULT_WEB_FAB_COLOR } from '@/lib/web-fab-color'
 import { NouText } from '../NouText'
 
 const SIZE = FAB_SIZE
 const MARGIN = FAB_MARGIN
-// Seven 44 px petals fit a quarter-circle at this radius without overlapping.
-const REACH = 180
 
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
@@ -107,11 +105,12 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   // A corner keeps the quarter-circle that hugs both edges; the middle of an
   // edge opens into a half-circle around the button, always towards the screen.
   const { center: centreAngle, span } = fabFanArc(dock)
+  const reach = fabFanReach(dock)
   const point = (index: number) => {
     const count = Math.max(1, visibleServices.length - 1)
     const angle = centreAngle - span / 2 + (index * span) / count
-    const centreX = fabLeft + SIZE / 2 + REACH * Math.cos(angle)
-    const centreY = fabTop + SIZE / 2 + REACH * Math.sin(angle)
+    const centreX = fabLeft + SIZE / 2 + reach * Math.cos(angle)
+    const centreY = fabTop + SIZE / 2 + reach * Math.sin(angle)
     return {
       left: Math.min(width - SIZE - MARGIN, Math.max(MARGIN, centreX - SIZE / 2)),
       top: Math.min(height - insets.top - insets.bottom - SIZE - MARGIN, Math.max(MARGIN, centreY - SIZE / 2)),
