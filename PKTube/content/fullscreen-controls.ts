@@ -1,6 +1,6 @@
 import { formatPlaybackQuality, playbackQualities } from '../lib/playback-quality'
 import { formatPlaybackRate, playbackRatesWith } from '../lib/playback-rate'
-import { nouPolicy, nouStorage, parseJson } from './utils'
+import { emit, nouPolicy, nouStorage, parseJson } from './utils'
 
 const btnId = '_nou_fs_btn'
 const panelId = '_nou_fs_panel'
@@ -42,6 +42,10 @@ const iconSwap = /* HTML */ `<svg viewBox="0 0 24 24" width="20" height="20" fil
 
 const iconVolume = /* HTML */ `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
   <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.06A4.5 4.5 0 0 0 16.5 12z"></path>
+</svg>`
+
+const iconPip = /* HTML */ `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+  <path d="M19 11h-8v6h8v-6zm4 10V3H1v18h22zm-2-1.98H3V4.97h18v14.05z"></path>
 </svg>`
 
 const iconBrightness = /* HTML */ `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
@@ -418,6 +422,11 @@ function renderPanelContent(panel: HTMLElement) {
         : ''}
       <button type="button" id="_nou_fs_side" aria-label="Switch side">${iconSwap}</button>
     </div>
+    ${window.isAndroid || (window as any).NouTubeIOS
+      ? /* HTML */ `<div class="${rowClass}">
+          <button type="button" id="_nou_fs_pip">${iconPip}<span>PiP</span></button>
+        </div>`
+      : ''}
     <div class="${rowClass}">
       <span class="_nou_fs_label">Speed</span>
       <div class="_nou_fs_chips">${speedChips}</div>
@@ -465,6 +474,11 @@ function renderPanelContent(panel: HTMLElement) {
   })
 
   panel.querySelector<HTMLButtonElement>('#_nou_fs_side')!.addEventListener('click', () => toggleSide())
+
+  panel.querySelector<HTMLButtonElement>('#_nou_fs_pip')?.addEventListener('click', () => {
+    closePanel()
+    emit('pip')
+  })
 
   panel.addEventListener('click', (event) => {
     const target = event.target

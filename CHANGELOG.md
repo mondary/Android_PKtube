@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.133] - 2026-12-11
+
+### Added
+
+- **Bouton PiP dans le lecteur YouTube** : un bouton « PiP » rejoint la barre du lecteur plein écran, et une ligne PiP est ajoutée au panneau de réglages du lecteur.
+
 ## [2026.12.132] - 2026-12-11
 
 ### Fixed

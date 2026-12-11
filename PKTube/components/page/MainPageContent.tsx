@@ -45,7 +45,7 @@ import { getUserStylesSnapshot, userStyles$ } from '@/states/user-styles'
 import { blocklist$, getBlocklistSnapshot } from '@/states/blocklist'
 import { addSystemCaptionStyleListener, getSystemCaptionStyle } from '@/lib/system-captions'
 import { addSystemDesktopModeListener, getSystemDesktopMode } from '@/lib/desktop-mode'
-import { addPictureInPictureListener } from '@/lib/picture-in-picture'
+import { addPictureInPictureListener, togglePictureInPicture } from '@/lib/picture-in-picture'
 import { useDesktopMode } from '@/lib/hooks/useDesktopMode'
 import { SettingsModal } from '../modal/SettingsModal'
 import { PlayerFrame } from './PlayerFrame'
@@ -745,7 +745,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
       // redirects must not update history, advance the queue, or open a page.
       if (
         source === 'player' && !ui$.playerUrl.get() &&
-        !['onload', 'play-state', '[content]', '[kotlin]', 'log'].includes(type)
+        !['onload', 'play-state', '[content]', '[kotlin]', 'log', 'pip'].includes(type)
       ) return
       // The hidden webview keeps running; its chrome events would fight the
       // page the user is actually looking at.
@@ -765,6 +765,12 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
         case 'scroll':
           if (!isForeground) break
           onScroll({ dy: data.dy, y: data.y, autoHideHeader, hideToolbarWhenScrolled })
+          break
+        case 'pip':
+          if (isForeground) {
+            const view = (source === 'player' ? playerRef.current : nativeRef.current) || getNoutube()
+            void togglePictureInPicture(view)
+          }
           break
         case 'page-theme':
           if (data?.theme === 'dark' || data?.theme === 'light') {
@@ -988,6 +994,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
       toggleShorts,
       currentPageUrl,
       splitWatchView,
+      getNoutube,
     ],
   )
 

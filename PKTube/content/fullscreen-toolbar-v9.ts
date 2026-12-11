@@ -1,4 +1,5 @@
 import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
+import { emit } from './utils'
 
 const ID = 'pk-toolbar-v9'
 const SETTINGS_EVENT = 'noutube:settings'
@@ -126,6 +127,21 @@ function create() {
     qualities.appendChild(b)
   }
   el.append(speeds, sep, qualities)
+  if (window.isAndroid || (window as any).NouTubeIOS) {
+    const pipSep = document.createElement('span')
+    pipSep.className = 'sep'
+    const pip = document.createElement('button')
+    pip.type = 'button'
+    pip.textContent = 'PiP'
+    pip.title = 'Picture-in-Picture'
+    pip.setAttribute('aria-label', 'Picture-in-Picture')
+    pip.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      emit('pip')
+    })
+    el.append(pipSep, pip)
+  }
   if (cadrageEnabled()) {
     const sep2 = document.createElement('span')
     sep2.className = 'sep'

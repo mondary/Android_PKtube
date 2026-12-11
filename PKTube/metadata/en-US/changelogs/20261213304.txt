@@ -1,0 +1,1 @@
+- PiP button in the YouTube player: a PiP button is now part of the fullscreen player bar, and a PiP row is available in the player settings panel
