@@ -486,6 +486,12 @@
       "hint": "Badge PK ou verre de whisky dans les menus YouTube et le lecteur.",
       "badge": "Badge",
       "whiskey": "Whisky"
+    },
+    "streamGestureHud": {
+      "label": "Jauges de gestes du lecteur",
+      "hint": "Carré central avec le volume et la luminosité, ou jauges latérales comme dans YouTube.",
+      "center": "Carré",
+      "sides": "Latérales"
     }
   },
   "sync": {

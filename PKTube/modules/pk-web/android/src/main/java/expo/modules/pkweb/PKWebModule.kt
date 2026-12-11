@@ -31,6 +31,8 @@ class PKPlayOptions : Record {
   @Field var startPositionMs: Double = 0.0
   @Field var miniX: Double = 1.0
   @Field var miniY: Double = 1.0
+  /** "center" for the square readout, "sides" for the YouTube-like gauges. */
+  @Field var gestureHud: String = "center"
 }
 
 class PKWebModule : Module() {
@@ -62,6 +64,7 @@ class PKWebModule : Module() {
             PKVideoPlayer.show(
               activity, sources, initialIndex, zoom, bufferMinutes, cacheMb, prefetchMinutes,
               options.startPositionMs.toLong(), options.miniX.toFloat(), options.miniY.toFloat(),
+              options.gestureHud,
               expo.modules.pkweb.PKVideoPlayer.Listener(
                 closed = { started, finalZoom, index, positionMs, durationMs ->
                   if (continuation.isActive) continuation.resume(mapOf(

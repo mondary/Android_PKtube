@@ -102,7 +102,12 @@ export async function playWebStream(
       settings$.streamBufferMinutes.peek(),
       settings$.streamCacheMb.peek(),
       settings$.streamPrefetchMinutes.peek(),
-      { startPositionMs: Math.max(0, Math.round(startPositionMs)), miniX: mini?.x ?? 1, miniY: mini?.y ?? 1 },
+      {
+        startPositionMs: Math.max(0, Math.round(startPositionMs)),
+        miniX: mini?.x ?? 1,
+        miniY: mini?.y ?? 1,
+        gestureHud: settings$.streamGestureHud.peek(),
+      },
     )
     if (typeof result.zoom === 'number' && Number.isFinite(result.zoom)) {
       settings$.playerZoom.set(Math.min(100, Math.max(0, Math.round(result.zoom))))

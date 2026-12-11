@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.141** · Android · arm64
+Version **2026.12.142** · Android · arm64
 
 PKTube is an Android app for YouTube and YouTube Music.
 
@@ -25,6 +25,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - In fullscreen, PK controls appear automatically over the site player and fold away to reveal the site's controls. They offer play/pause, speed (up to 2×), picture fit, brightness, volume and access to detected streams.
 - Hold a playing video to temporarily switch to 2×; release to restore its previous speed. Works in YouTube, Vidéocaster and the stream player.
 - Open a compatible direct stream in the Android player to switch sources without leaving the player, or tap the **Chromecast** icon in the stream sheet to send it to a Cast device. Use the player buttons to choose speed, **zoom** (0–100%) and quality. Double-tap on the left or right to skip back or forward 10 s. **Data saver** uses the lowest bitrate offered by the source. The player keeps several minutes ahead (configurable up to 30 min), can keep downloaded data on disk and pre-downloads the rest of a started video. The progress bar shows the sections already loaded. Swipe on either side for brightness and volume: the zones (side, width, or none) are set in **Settings → PK options** with a player preview.
+- The stream player gestures are configurable: sensitivity from **÷4 to ×4** and gauges either as a **centre square** or **side gauges like YouTube**.
 - The stream player keeps **two picture-in-pictures** apart: the **mini player** shrinks it into a corner of the app, so Vidéocaster can keep being browsed while it plays (tap the video for play/pause, expand or close), while the system icon leaves it above the other apps, home screen included. In fullscreen on a site, the **Exit full screen** button returns to the page. The Vidéocaster home offers to **resume a film** where it stopped and lists the **recent streams**; the stream sheet finds the ones already seen on a page after a reload.
 - **SponsorBlock** is installed the first time the browser is used to skip sponsored segments; uBlock Origin blocks ads. The add-on manager also opens from settings, in the Tools section.
 - Supported sign-in fields use Android autofill. If a provider rejects the embedded browser, **Extensions → Open in system browser** lets you continue in a separate session.

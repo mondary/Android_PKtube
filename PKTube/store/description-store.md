@@ -28,7 +28,7 @@
 2. Hors connexion : téléchargements, bibliothèque, historique et flux RSS locaux.
 3. Un seul mini-lecteur, d’une app à l’autre.
 4. PK Vidéocaster : accueil avec favoris en vignettes, Chromecast, onglets conservés, import JSON/M3U depuis +, reprise des films et historique des flux.
-5. Lecteur universel : sources, vitesse, qualité, cadrage, gestes, mini-lecteur dans l’application et image dans l’image système.
+5. Lecteur universel : sources, vitesse, qualité, cadrage, gestes réglables (sensibilité ÷4 à ×4, jauges centrales ou latérales), mini-lecteur dans l’application et image dans l’image système.
 6. Android Auto : recherche, playlists, like, vitesse et 1×.
 
 ## Tags

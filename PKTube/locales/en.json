@@ -600,6 +600,12 @@
       "hint": "PK badge or whiskey glass in YouTube menus and the player.",
       "badge": "Badge",
       "whiskey": "Whiskey"
+    },
+    "streamGestureHud": {
+      "label": "Player gesture gauges",
+      "hint": "Centre square with volume and brightness, or side gauges as in YouTube.",
+      "center": "Centre",
+      "sides": "Sides"
     }
   },
   "native": {

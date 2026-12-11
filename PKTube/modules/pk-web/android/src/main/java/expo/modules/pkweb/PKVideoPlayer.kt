@@ -167,6 +167,7 @@ object PKVideoPlayer {
     startPositionMs: Long,
     miniX: Float,
     miniY: Float,
+    gestureHud: String,
     listener: Listener,
   ) {
     require(initialIndex in sources.indices)
@@ -365,6 +366,41 @@ object PKVideoPlayer {
       addView(bar, LinearLayout.LayoutParams(barWidth, barHeight).apply { leftMargin = 20.dp() })
     }
     root.addView(hud, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    // The second readout, as in the YouTube player: a transparent column on
+    // the side of the finger, with the icon, the value and a tall white rail.
+    val sideStyle = gestureHud == "sides"
+    val sideIcon = TextView(activity).apply {
+      setTextColor(Color.WHITE)
+      textSize = 19f
+      gravity = Gravity.CENTER
+      setShadowLayer(4f, 0f, 1f, Color.BLACK)
+    }
+    val sideValue = TextView(activity).apply {
+      setTextColor(Color.WHITE)
+      textSize = 13f
+      typeface = Typeface.DEFAULT_BOLD
+      gravity = Gravity.CENTER
+      setShadowLayer(4f, 0f, 1f, Color.BLACK)
+    }
+    val sideBarWidth = 6.dp()
+    val sideFill = View(activity).apply { setBackgroundColor(Color.WHITE) }
+    val sideRail = FrameLayout(activity).apply {
+      addView(View(activity).apply { setBackgroundColor(0x59FFFFFF) }, FrameLayout.LayoutParams(sideBarWidth, FrameLayout.LayoutParams.MATCH_PARENT))
+      addView(sideFill, FrameLayout.LayoutParams(sideBarWidth, 0, Gravity.BOTTOM))
+    }
+    val sideHud = LinearLayout(activity).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER_HORIZONTAL
+      visibility = View.GONE
+      addView(sideIcon, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+      addView(sideValue, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+      addView(sideRail, LinearLayout.LayoutParams(sideBarWidth, 0, 1f).apply { topMargin = 10.dp() })
+    }
+    val sideHeight = (activity.resources.displayMetrics.heightPixels * 0.76f).roundToInt()
+    val sideParams = FrameLayout.LayoutParams(44.dp(), sideHeight, Gravity.CENTER_VERTICAL or Gravity.START).apply {
+      leftMargin = 38.dp()
+    }
+    root.addView(sideHud, sideParams)
     val seekHud = TextView(activity).apply {
       setTextColor(Color.WHITE)
       textSize = 20f
@@ -385,15 +421,40 @@ object PKVideoPlayer {
       seekHud.removeCallbacks(hideSeek)
       seekHud.postDelayed(hideSeek, 800)
     }
-    val hideHud = Runnable { hud.visibility = View.GONE }
-    fun showGesture(icon: String, percent: Int) {
-      hudIcon.text = icon
-      hudValue.text = percent.toString()
+    val hideHud = Runnable {
+      hud.visibility = View.GONE
+      sideHud.visibility = View.GONE
+    }
+    fun placeSideHud(left: Boolean) {
+      val params = sideHud.layoutParams as FrameLayout.LayoutParams
+      params.gravity = Gravity.CENTER_VERTICAL or (if (left) Gravity.START else Gravity.END)
+      params.leftMargin = if (left) 38.dp() else 0
+      params.rightMargin = if (left) 0 else 38.dp()
+      sideHud.layoutParams = params
+    }
+    fun paintSideFill(level: Int) {
+      val available = sideRail.height
+      if (available <= 0) return
+      sideFill.layoutParams = FrameLayout.LayoutParams(sideBarWidth, (available * level / 100f).toInt(), Gravity.BOTTOM)
+    }
+    fun showGesture(icon: String, percent: Int, left: Boolean) {
       val level = percent.coerceIn(0, 100)
-      barFill.layoutParams = FrameLayout.LayoutParams(barWidth, (barHeight * level / 100f).toInt(), Gravity.BOTTOM)
-      hud.visibility = View.VISIBLE
-      hud.removeCallbacks(hideHud)
-      hud.postDelayed(hideHud, 1_200)
+      if (sideStyle) {
+        hud.visibility = View.GONE
+        sideIcon.text = icon
+        sideValue.text = "$level%"
+        placeSideHud(left)
+        if (sideRail.height > 0) paintSideFill(level) else sideRail.post { paintSideFill(level) }
+        sideHud.visibility = View.VISIBLE
+      } else {
+        sideHud.visibility = View.GONE
+        hudIcon.text = icon
+        hudValue.text = level.toString()
+        barFill.layoutParams = FrameLayout.LayoutParams(barWidth, (barHeight * level / 100f).toInt(), Gravity.BOTTOM)
+        hud.visibility = View.VISIBLE
+      }
+      root.removeCallbacks(hideHud)
+      root.postDelayed(hideHud, 1_200)
     }
 
     val handler = Handler(Looper.getMainLooper())
@@ -1063,12 +1124,12 @@ object PKVideoPlayer {
               val params = window.attributes
               params.screenBrightness = value
               window.attributes = params
-              showGesture("☀", (value * 100).roundToInt())
+              showGesture("☀", (value * 100).roundToInt(), true)
             } else {
               val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
               val value = (volume + delta * max).roundToInt().coerceIn(0, max)
               audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
-              showGesture(if (value == 0) "🔇" else "🔈", if (max == 0) 0 else 100 * value / max)
+              showGesture(if (value == 0) "🔇" else "🔈", if (max == 0) 0 else 100 * value / max, false)
             }
             true
           } else {
@@ -1155,6 +1216,7 @@ object PKVideoPlayer {
         topBar.animate().cancel()
         topBar.visibility = View.GONE
         hud.visibility = View.GONE
+        sideHud.visibility = View.GONE
         seekHud.visibility = View.GONE
         view.useController = false
         hideMiniBar()
@@ -1197,6 +1259,7 @@ object PKVideoPlayer {
           topBar.animate().cancel()
           topBar.visibility = View.GONE
           hud.visibility = View.GONE
+          sideHud.visibility = View.GONE
           seekHud.visibility = View.GONE
           view.useController = false
           applyLayout()
@@ -1230,7 +1293,7 @@ object PKVideoPlayer {
         handler.removeCallbacks(prefetchCheck)
         handler.removeCallbacks(progressTick)
         cancelPrefetch()
-        hud.removeCallbacks(hideHud)
+        root.removeCallbacks(hideHud)
         hideMiniBar()
         view.player = null
         player.release()
@@ -1251,6 +1314,7 @@ object PKVideoPlayer {
         minimized = value
         hideMiniBar()
         hud.visibility = View.GONE
+        sideHud.visibility = View.GONE
         seekHud.visibility = View.GONE
         topBar.animate().cancel()
         topBar.visibility = View.GONE

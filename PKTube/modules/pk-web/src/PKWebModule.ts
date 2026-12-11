@@ -13,7 +13,7 @@ class PKWebModule {
     _bufferMinutes?: number,
     _cacheMb?: number,
     _prefetchMinutes?: number,
-    _options?: { startPositionMs?: number; miniX?: number; miniY?: number },
+    _options?: { startPositionMs?: number; miniX?: number; miniY?: number; gestureHud?: 'center' | 'sides' },
   ): Promise<VideoPlayerResult> {
     return unavailable('playVideo')
   }

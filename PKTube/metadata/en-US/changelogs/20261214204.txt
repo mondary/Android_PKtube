@@ -1,0 +1,2 @@
+- Extended stream player gesture sensitivity: ÷4, ÷3, ÷2, 1×, 2×, 3× and 4×, with ÷4 for very fine control and 4× to cross the range with a short swipe
+- New stream player gesture readout setting under Settings > PK options: centre square, or side gauges as in YouTube

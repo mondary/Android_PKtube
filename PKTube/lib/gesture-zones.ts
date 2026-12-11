@@ -12,7 +12,10 @@ export const GESTURE_SIDE_MAX = 80
 // player height. The user's multiplier scales that distance, so a short swipe
 // can move the HUD slider faster without losing the fine control at low speed.
 export const GESTURE_TRAVEL_PER_RANGE = 0.25
-export const gestureSensitivityChoices = [0.5, 1, 2, 3] as const
+// A symmetric scale around the old behaviour: dividing by 4 is the finest,
+// multiplying by 4 crosses the whole range with a very short swipe.
+export const gestureSensitivityChoices = [0.25, 1 / 3, 0.5, 1, 2, 3, 4] as const
+export const gestureSensitivityLabels = ['÷4', '÷3', '÷2', '1×', '2×', '3×', '4×'] as const
 export const GESTURE_SENSITIVITY_DEFAULT = 2
 
 export type GestureZones = {

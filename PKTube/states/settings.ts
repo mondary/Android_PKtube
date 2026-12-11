@@ -81,6 +81,8 @@ export interface SettingsSnapshot {
   gestureRightAction: GestureAction
   /** Multiplier applied to the vertical drag of the volume/brightness HUD. */
   gestureSensitivity: number
+  /** The native stream player's gesture readout: a centre square or YouTube-like side gauges. */
+  streamGestureHud: 'center' | 'sides'
   fullscreenToolbarV9: boolean
   cadrageV2: boolean
   // One-time migration flag: 2026.12.7 turns every PK option on once, then the
@@ -260,6 +262,9 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   data.gestureLeftAction = zones.leftAction
   data.gestureRightAction = zones.rightAction
   data.gestureSensitivity = sanitizeGestureSensitivity(data.gestureSensitivity)
+  if (data.streamGestureHud !== 'sides') {
+    data.streamGestureHud = 'center'
+  }
   data.streamBufferMinutes = sanitizeStreamBufferMinutes(data.streamBufferMinutes)
   data.streamCacheMb = sanitizeStreamCacheMb(data.streamCacheMb)
   data.streamPrefetchMinutes = sanitizeStreamPrefetchMinutes(data.streamPrefetchMinutes)
@@ -494,6 +499,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   gestureLeftAction: gestureZones.leftAction,
   gestureRightAction: gestureZones.rightAction,
   gestureSensitivity: sanitizeGestureSensitivity(value?.gestureSensitivity),
+  streamGestureHud: value?.streamGestureHud === 'sides' ? 'sides' : 'center',
   fullscreenToolbarV9: value?.pkOptionsV2
     ? typeof value.fullscreenToolbarV9 === 'boolean'
       ? value.fullscreenToolbarV9
@@ -630,6 +636,7 @@ export const settings$ = observable<Store>({
   gestureLeftAction: 'brightness',
   gestureRightAction: 'volume',
   gestureSensitivity: GESTURE_SENSITIVITY_DEFAULT,
+  streamGestureHud: 'center',
   streamBufferMinutes: 5,
   streamCacheMb: 0,
   streamPrefetchMinutes: 10,

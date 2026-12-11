@@ -556,6 +556,8 @@ export const SettingsNetworkContent = () => {
 // Everything that changes what the YouTube page itself shows.
 export const SettingsPkContent = () => {
   const settings = useValue(settings$)
+  const tw = useTwColor()
+  const isDark = useColorScheme() !== 'light'
   return (
     <View className="gap-6 pb-4">
       <View className="rounded-2xl bg-indigo-500/10 px-4 py-3">
@@ -604,6 +606,23 @@ export const SettingsPkContent = () => {
               <GestureZonesEditor />
             </View>,
           )}
+          <View className="flex-row items-center gap-3 border-b-2 border-zinc-100 px-4 py-4 dark:border-zinc-950">
+            <View className={iconWrapCls}>
+              <MaterialIcons name="tune" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+            </View>
+            <View className="flex-1">
+              <NouText className="font-medium">{t('settings.streamGestureHud.label')}</NouText>
+              <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                {t('settings.streamGestureHud.hint')}
+              </NouText>
+            </View>
+            <Segmented
+              options={[t('settings.streamGestureHud.center'), t('settings.streamGestureHud.sides')]}
+              selectedIndex={settings.streamGestureHud === 'sides' ? 1 : 0}
+              size={1}
+              onChange={(index) => settings$.streamGestureHud.set(index === 1 ? 'sides' : 'center')}
+            />
+          </View>
           <SettingsToggleRow
             label={t('settings.fullscreenToolbarV9.label')}
             description={t('settings.fullscreenToolbarV9.hint')}

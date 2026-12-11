@@ -8,10 +8,10 @@ import {
   GESTURE_SIDE_MAX,
   GESTURE_ZONE_MIN,
   gestureSensitivityChoices,
+  gestureSensitivityLabels,
   type GestureAction,
 } from '@/lib/gesture-zones'
 import { NouText } from '../NouText'
-import { Segmented } from '../picker/Segmented'
 import MaterialIcons, { type MaterialIconsIconName } from '@react-native-vector-icons/material-icons'
 import { t } from 'i18next'
 
@@ -343,16 +343,27 @@ export const GestureZonesEditor: React.FC = () => {
             </NouText>
           </View>
         </View>
-        <View className="mt-2 items-end">
-          <Segmented
-            options={['÷2', '1×', '2×', '3×']}
-            selectedIndex={Math.max(
-              0,
-              gestureSensitivityChoices.findIndex((choice) => choice === settings.gestureSensitivity),
-            )}
-            size={1}
-            onChange={(index) => settings$.gestureSensitivity.set(gestureSensitivityChoices[index])}
-          />
+        <View className="mt-2 flex-row flex-wrap justify-end gap-1.5">
+          {gestureSensitivityChoices.map((choice, index) => {
+            const active = choice === settings.gestureSensitivity
+            return (
+              <Pressable
+                key={gestureSensitivityLabels[index]}
+                onPress={() => settings$.gestureSensitivity.set(choice)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`${t('settings.gestureZones.sensitivity')} ${gestureSensitivityLabels[index]}`}
+                className={clsx(
+                  'rounded-lg px-2.5 py-1.5 active:opacity-70',
+                  active ? 'bg-indigo-600' : 'bg-zinc-100 dark:bg-zinc-900',
+                )}
+              >
+                <NouText className={clsx('text-xs font-semibold', active ? 'text-white' : 'text-zinc-600 dark:text-zinc-300')}>
+                  {gestureSensitivityLabels[index]}
+                </NouText>
+              </Pressable>
+            )
+          })}
         </View>
       </View>
     </View>

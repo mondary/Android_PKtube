@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.142] - 2026-12-11
+
+### Added
+
+- **Sensibilité des gestes du lecteur de flux étendue** : ÷4, ÷3, ÷2, 1×, 2×, 3× et 4×, avec ÷4 pour un réglage très fin et 4× pour parcourir la plage d’un geste court.
+- **Choix de l’affichage des gestes du lecteur de flux** dans Réglages → Options PK : carré central, ou jauges latérales comme dans YouTube.
+
 ## [2026.12.141] - 2026-12-11
 
 ### Fixed
