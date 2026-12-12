@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.152] - 2026-12-12
+
+### Fixed
+
+- Le dock de services reprend les stickers carrés et légèrement inclinés de la version d'origine, au lieu de pastilles rondes.
+
 ## [2026.12.151] - 2026-12-12
 
 ### Fixed

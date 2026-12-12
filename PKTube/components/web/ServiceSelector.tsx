@@ -23,6 +23,12 @@ import { NouText } from '../NouText'
 
 const SIZE = FAB_SIZE
 const MARGIN = FAB_MARGIN
+// The dock brings back the original stickers: tilted rounded squares with
+// enough padding for the rotation not to clip inside the scroll view.
+const STICKER_SIZE = 48
+const STICKER_RADIUS = 10
+const STICKER_GAP = 6
+const STICKER_PAD = 4
 
 const services = [
   { name: 'YouTube', icon: 'youtube', color: '#c91627', url: 'https://m.youtube.com/' },
@@ -131,12 +137,24 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const button = { position: 'absolute' as const, width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center' as const, justifyContent: 'center' as const }
   // The dock is a strip that opens beside the button, sized to its stickers so
   // it stays attached to it; the button replaces the old separate grip.
-  const dockGap = 8
-  const strip = fabDockStrip(dock, viewport, SIZE, SIZE, MARGIN)
-  const stripContent = visibleServices.length * SIZE + Math.max(0, visibleServices.length - 1) * dockGap
+  const strip = fabDockStrip(dock, viewport, STICKER_SIZE, SIZE, MARGIN)
+  const stripContent =
+    visibleServices.length * STICKER_SIZE +
+    Math.max(0, visibleServices.length - 1) * STICKER_GAP +
+    STICKER_PAD * 2
   const stripLength = Math.min(stripContent, strip.horizontal ? strip.width : strip.height)
-  const stripLeft = strip.horizontal && strip.alignEnd ? strip.left + strip.width - stripLength : strip.left
-  const stripTop = !strip.horizontal && strip.alignEnd ? strip.top + strip.height - stripLength : strip.top
+  // The extra padding keeps the tilted corners inside the scroll view while
+  // the sticker tiles stay aligned with the edge.
+  const stripLeft = strip.horizontal
+    ? strip.alignEnd
+      ? strip.left + strip.width - stripLength
+      : strip.left
+    : strip.left - STICKER_PAD
+  const stripTop = strip.horizontal
+    ? strip.top - STICKER_PAD
+    : strip.alignEnd
+      ? strip.top + strip.height - stripLength
+      : strip.top
 
   const openService = (service: (typeof services)[number]) => {
     setExpanded(false)
@@ -150,16 +168,25 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
     }
   }
 
-  const renderService = (service: (typeof services)[number], index: number, absolute: boolean) => (
+  const renderService = (service: (typeof services)[number], index: number, inArc: boolean) => (
     <Pressable
       key={service.name}
       accessibilityRole="button"
       accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
-      style={[
-        { width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: service.color, elevation: 2 },
-        absolute ? button : null,
-        absolute ? point(index) : null,
-      ]}
+      style={
+        inArc
+          ? [button, point(index), { backgroundColor: service.color, elevation: 2 }]
+          : {
+              width: STICKER_SIZE,
+              height: STICKER_SIZE,
+              borderRadius: STICKER_RADIUS,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: service.color,
+              elevation: 2,
+              transform: [{ rotate: index % 2 ? '3deg' : '-3deg' }],
+            }
+      }
       onPress={() => openService(service)}
     >
       {service.icon ? (
@@ -182,9 +209,16 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
           {menuLayout === 'dock' ? (
             <ScrollView
               ref={stripRef}
-              style={{ position: 'absolute', left: stripLeft, top: stripTop, width: strip.horizontal ? stripLength : SIZE, height: strip.horizontal ? SIZE : stripLength }}
+              style={{
+                position: 'absolute',
+                left: stripLeft,
+                top: stripTop,
+                width: strip.horizontal ? stripLength : STICKER_SIZE + STICKER_PAD * 2,
+                height: strip.horizontal ? STICKER_SIZE + STICKER_PAD * 2 : stripLength,
+              }}
               contentContainerStyle={{
-                gap: dockGap,
+                padding: STICKER_PAD,
+                gap: STICKER_GAP,
                 flexDirection: strip.horizontal ? 'row' : 'column',
                 alignItems: 'center',
               }}
