@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.147** · Android · arm64
+Version **2026.12.148** · Android · arm64
 
 PKTube est une application Android pour YouTube et YouTube Music.
 
@@ -29,6 +29,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Dans **Paramètres → Options PK**, choisissez les vitesses du lecteur de flux en multiclic ou toutes visibles, et affichez ou masquez la résolution et le zoom.
 - Le lecteur de flux distingue **deux images dans l'image** : le **mini-lecteur** le réduit dans un coin de l'application, pour continuer à naviguer dans Vidéocaster pendant la lecture (touchez la vidéo pour lecture/pause, agrandir ou fermer), tandis que l'icône système le laisse au-dessus des autres applications, bureau inclus. En plein écran sur un site, le bouton **Quitter le plein écran** ramène à la page. L’accueil de Vidéocaster propose de **reprendre un film** là où il s’est arrêté et liste les **derniers flux** regardés ; la feuille des flux retrouve ceux déjà vus sur la page après un rechargement. Si le lecteur Android échoue, PKTube tente de reprendre dans le lecteur du site ; certains sites exigent une action manuelle.
 - Téléchargement des flux de PK Vidéocaster : un bouton **Télécharger** dans la feuille des flux et dans le lecteur, à côté des deux images dans l'image, permet de tenter l'enregistrement. Les notifications Android indiquent la progression et le résultat si elles sont autorisées. Le résultat dépend du site et du flux.
+- Dans la liste des flux détectés, **Partager** transmet l'adresse du flux à Android pour la copier ou l'envoyer. Certains liens expirent ou nécessitent une session.
 - **SponsorBlock** est installé au premier usage du navigateur pour passer les séquences sponsorisées ; uBlock Origin bloque les publicités. Le gestionnaire d’extensions s’ouvre aussi depuis les réglages, section Outils.
 - Les champs de connexion compatibles utilisent le service d’autoremplissage Android. Si le fournisseur refuse le navigateur intégré, **Extensions → Ouvrir dans le navigateur système** permet de continuer dans une session séparée.
 - Android Auto : recherche YouTube et lecture audio. Connectez votre compte YouTube dans PKTube pour accéder à **À regarder plus tard**, à vos playlists et à votre historique YouTube. Les playlists s’enchaînent même si l’autoplay général est désactivé ; les commandes **Précédent**, **Suivant**, **J’aime** et vitesse cyclique sont disponibles sur l’écran de la voiture, sans bouton de vitesse en double. Le son se met en pause pendant une annonce ou un appel, et reprend ensuite. Une vidéo lancée depuis la voiture joue sur la page YouTube du téléphone quand l’application est encore ouverte, pour que le son sorte par le même chemin.

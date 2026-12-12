@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.147** · Android · arm64
+Version **2026.12.148** · Android · arm64
 
 PKTube is an Android app for YouTube and YouTube Music.
 
@@ -29,6 +29,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - In **Settings → PK options**, choose between a cycling speed button and all speeds, and show or hide resolution and zoom in the stream player.
 - The stream player keeps **two picture-in-pictures** apart: the **mini player** shrinks it into a corner of the app, so Vidéocaster can keep being browsed while it plays (tap the video for play/pause, expand or close), while the system icon leaves it above the other apps, home screen included. In fullscreen on a site, the **Exit full screen** button returns to the page. The Vidéocaster home offers to **resume a film** where it stopped and lists the **recent streams**; the stream sheet finds the ones already seen on a page after a reload. If the Android player fails, PKTube attempts to resume in the site player; some sites require manual interaction.
 - Download streams from PK Vidéocaster: a **Download** button in the stream sheet and in the player, next to the two picture-in-picture buttons, attempts to save the stream. Android notifications show progress and the result when allowed. Availability depends on the site and stream.
+- In the detected streams list, **Share** passes the stream address to Android for copying or sending. Some links expire or require a session.
 - **SponsorBlock** is installed the first time the browser is used to skip sponsored segments; uBlock Origin blocks ads. The add-on manager also opens from settings, in the Tools section.
 - Supported sign-in fields use Android autofill. If a provider rejects the embedded browser, **Extensions → Open in system browser** lets you continue in a separate session.
 - Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history. Playlists continue to the next video even when YouTube's general autoplay is off; **Previous**, **Next**, **Like** and a single cycling speed button are available on the car screen. The sound pauses for a prompt or a call, then resumes. A video started from the car plays on the phone YouTube page while the app is still open, so its sound takes the same route.

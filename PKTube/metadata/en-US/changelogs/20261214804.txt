@@ -1,0 +1,1 @@
+- Share the exact address of a detected stream from the Vidéocaster stream list through Android's share sheet, without sharing cookies or request headers.

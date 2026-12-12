@@ -688,6 +688,8 @@
     "close": "Fermer le navigateur",
     "downloadStarted": "Téléchargement démarré",
     "downloadPreparing": "Préparation du téléchargement…",
+    "shareStream": "Partager le flux",
+    "shareStreamFailed": "Impossible de partager ce flux.",
     "downloadComplete": "Vidéo enregistrée dans Téléchargements.",
     "downloadAlreadyRunning": "Ce téléchargement est déjà en cours.",
     "downloadNoNotifications": "Notifications désactivées : le suivi Android ne sera pas visible.",

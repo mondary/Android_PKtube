@@ -1598,6 +1598,17 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                     <NouText numberOfLines={1} className="text-xs text-zinc-500">{video.url}</NouText>
                   </Pressable>
                   <Pressable
+                    onPress={() => {
+                      void Share.share({ message: video.url }).catch(() => showToast(t('web.shareStreamFailed')))
+                    }}
+                    hitSlop={8}
+                    className="ml-2 h-10 w-10 items-center justify-center rounded-full bg-zinc-100 active:bg-zinc-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('web.shareStream')}
+                  >
+                    <MaterialIcons name="share" size={18} color={scheme === 'dark' ? '#e4e4e7' : '#3f3f46'} />
+                  </Pressable>
+                  <Pressable
                     onPress={() => downloadWebStream(video)}
                     hitSlop={8}
                     className="ml-2 h-10 w-10 items-center justify-center rounded-full bg-zinc-100 active:bg-zinc-200 dark:bg-zinc-800 dark:active:bg-zinc-700"

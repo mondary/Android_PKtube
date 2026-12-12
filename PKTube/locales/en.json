@@ -695,6 +695,8 @@
     "close": "Close the browser",
     "downloadStarted": "Download started",
     "downloadPreparing": "Preparing download…",
+    "shareStream": "Share stream",
+    "shareStreamFailed": "Could not share this stream.",
     "downloadComplete": "Video saved to Downloads.",
     "downloadAlreadyRunning": "This download is already running.",
     "downloadNoNotifications": "Notifications are disabled: Android progress will not be visible.",

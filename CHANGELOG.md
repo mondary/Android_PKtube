@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.148] - 2026-12-12
+
+### Added
+
+- Dans PK Vidéocaster, chaque flux détecté dispose d'un bouton **Partager** : il transmet son URL exacte à la feuille de partage Android, sans cookies ni en-têtes.
+
 ## [2026.12.147] - 2026-12-12
 
 ### Added
