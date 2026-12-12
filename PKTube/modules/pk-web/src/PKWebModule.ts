@@ -22,6 +22,7 @@ class PKWebModule {
       speedMode?: 'cycle' | 'all'
       showQuality?: boolean
       showZoom?: boolean
+      pageTitle?: string
     },
   ): Promise<VideoPlayerResult> {
     return unavailable('playVideo')

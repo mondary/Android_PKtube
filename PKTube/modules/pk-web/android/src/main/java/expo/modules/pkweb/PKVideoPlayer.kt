@@ -90,7 +90,7 @@ object PKVideoPlayer {
     val closed: (started: Boolean, zoom: Int, index: Int, positionMs: Long, durationMs: Long) -> Unit,
     val progress: (index: Int, positionMs: Long, durationMs: Long) -> Unit = { _, _, _ -> },
     val miniPosition: (x: Float, y: Float) -> Unit = { _, _ -> },
-    val download: (source: PKVideoSource) -> Unit = { _ -> },
+    val download: (source: PKVideoSource, pageTitle: String) -> Unit = { _, _ -> },
   )
 
   // The overlay lives in the activity's own window, which is what Android pins:
@@ -173,6 +173,7 @@ object PKVideoPlayer {
     speedMode: String,
     showQuality: Boolean,
     showZoom: Boolean,
+    pageTitle: String,
     listener: Listener,
   ) {
     require(initialIndex in sources.indices)
@@ -872,7 +873,7 @@ object PKVideoPlayer {
       setOnClickListener { enterPip() }
     }
     val download = iconButton(R.drawable.pk_ic_download, downloadTitle).apply {
-      setOnClickListener { sources.getOrNull(currentIndex)?.let(listener.download) }
+      setOnClickListener { sources.getOrNull(currentIndex)?.let { listener.download(it, pageTitle) } }
     }
     val lock = iconButton(R.drawable.pk_ic_lock_open, lockTitle)
     val topBar = LinearLayout(activity).apply {

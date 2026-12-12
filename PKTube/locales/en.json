@@ -702,6 +702,7 @@
     "close": "Close the browser",
     "downloadStarted": "Download started",
     "downloadPreparing": "Preparing download…",
+    "downloadBuffering": "Buffering the whole video before saving it…",
     "shareStream": "Share stream",
     "shareStreamFailed": "Could not share this stream.",
     "downloadComplete": "Video saved to Downloads.",

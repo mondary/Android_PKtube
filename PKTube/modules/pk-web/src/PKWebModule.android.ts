@@ -23,6 +23,7 @@ declare class PKWebModule {
       speedMode?: 'cycle' | 'all'
       showQuality?: boolean
       showZoom?: boolean
+      pageTitle?: string
     },
   ): Promise<VideoPlayerResult>
   /** Closes the Android player, corner player included. */

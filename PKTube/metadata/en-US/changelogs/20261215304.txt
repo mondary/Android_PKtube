@@ -1,0 +1,2 @@
+- Direct Vidéocaster streams are buffered whole with the player's cookies, referer and user agent, then saved to Downloads once complete; HLS/DASH playlists still go through yt-dlp.
+- Page cookies now reach the stream downloader, and a file saved from the player uses the page title.

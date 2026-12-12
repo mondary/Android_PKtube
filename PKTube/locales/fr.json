@@ -695,6 +695,7 @@
     "close": "Fermer le navigateur",
     "downloadStarted": "Téléchargement démarré",
     "downloadPreparing": "Préparation du téléchargement…",
+    "downloadBuffering": "Chargement de toute la vidéo avant de l’enregistrer…",
     "shareStream": "Partager le flux",
     "shareStreamFailed": "Impossible de partager ce flux.",
     "downloadComplete": "Vidéo enregistrée dans Téléchargements.",

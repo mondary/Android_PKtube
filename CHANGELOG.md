@@ -1,5 +1,16 @@
 # Changelog PKTube
 
+## [2026.12.153] - 2026-12-12
+
+### Added
+
+- Téléchargement des flux directs de PK Vidéocaster : la vidéo est d'abord chargée entièrement en mémoire tampon, avec les mêmes en-têtes, cookies et referer que le lecteur, puis enregistrée dans Téléchargements une fois complète. Un site qui refuse yt-dlp peut ainsi être sauvegardé dès lors que sa vidéo se lit dans PKTube.
+
+### Fixed
+
+- Les cookies de la page accompagnent désormais le téléchargement d'un flux ; ils étaient perdus avant l'appel au moteur de téléchargement.
+- Le nom du fichier enregistré depuis le lecteur reprend le titre de la page au lieu du seul libellé de qualité.
+
 ## [2026.12.152] - 2026-12-12
 
 ### Fixed

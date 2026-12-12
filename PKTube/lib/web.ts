@@ -8,6 +8,7 @@ import { ui$ } from '@/states/ui'
 import { downloads$, failDownload } from '@/states/downloads'
 import { isResumable, streamRecordKey, type WebStreamRecord } from './web-history'
 import { streamGroup, streamLabel } from './web-streams'
+import { streamSaverOrder } from './stream-download'
 import { saveWebStreamRecord, webResume$, type PendingWebResume } from '@/states/web-history'
 import { isAndroid } from './utils'
 import { showToast } from './toast'
@@ -56,7 +57,7 @@ function watchPlayerDownload() {
     if (!/^https?:\/\//i.test(url)) return
     downloadWebStream({
       url,
-      title: String(event?.label || ''),
+      title: String(event?.title || event?.label || ''),
       referer: String(event?.referer || ''),
       userAgent: String(event?.userAgent || ''),
       cookies: String(event?.cookies || ''),
@@ -133,6 +134,7 @@ export async function playWebStream(
         speedMode: settings$.streamSpeedMode.peek(),
         showQuality: settings$.streamShowQuality.peek(),
         showZoom: settings$.streamShowZoom.peek(),
+        pageTitle: page?.title || '',
       },
     )
     if (typeof result.zoom === 'number' && Number.isFinite(result.zoom)) {
@@ -165,9 +167,22 @@ export function resumeWebStream(record: WebStreamRecord) {
   openWebBrowser(record.pageUrl)
 }
 
+type StreamDownloader = {
+  downloadStream?: (url: string, referer: string, userAgent: string, cookies: string) => Promise<{ savedPath: string }>
+  downloadStreamDirect?: (
+    url: string,
+    title: string,
+    referer: string,
+    userAgent: string,
+    cookies: string,
+  ) => Promise<{ savedPath: string }>
+}
+
 /**
- * Saves a stream detected in the browser. yt-dlp merges HLS and DASH, and
- * sends the page's referer and user agent with the request.
+ * Saves a stream detected in the browser. A direct file is buffered first
+ * with the player's own headers, so a site that refuses yt-dlp can still be
+ * saved once the whole video is on disk; yt-dlp reassembles HLS and DASH and
+ * remains the fallback for every stream.
  */
 export async function downloadWebStream(video: {
   url: string
@@ -184,14 +199,20 @@ export async function downloadWebStream(video: {
     showToast(i18next.t('web.downloadAlreadyRunning'))
     return
   }
-  const download = (NouTubeViewModule as {
-    downloadStream?: (url: string, referer: string, userAgent: string, cookies: string) => Promise<{ savedPath: string }>
-  }).downloadStream
-  if (typeof download !== 'function') {
+  const native = NouTubeViewModule as StreamDownloader
+  const savers = streamSaverOrder(
+    video.url,
+    typeof native.downloadStreamDirect === 'function',
+    typeof native.downloadStream === 'function',
+  )
+  if (!savers.length) {
     showToast(i18next.t('web.downloadUnsupported'))
     return
   }
   const title = video.title?.trim() || streamLabel(video.url) || video.url
+  const referer = video.referer || ''
+  const userAgent = video.userAgent || ''
+  const cookies = video.cookies || ''
   downloads$[video.url].set({
     url: video.url,
     title,
@@ -206,16 +227,29 @@ export async function downloadWebStream(video: {
       .catch(() => PermissionsAndroid.RESULTS.DENIED)
     if (granted !== PermissionsAndroid.RESULTS.GRANTED) showToast(i18next.t('web.downloadNoNotifications'))
   }
-  showToast(i18next.t('web.downloadPreparing'))
-  try {
-    const result = await download(video.url, video.referer || '', video.userAgent || '', '')
-    if (!result?.savedPath) throw new Error('No downloaded file')
-    downloads$[video.url].assign({ phase: 'done', progress: 100, savedPath: result.savedPath })
-    showToast(i18next.t('web.downloadComplete'))
-  } catch {
+  showToast(i18next.t(savers[0] === 'direct' ? 'web.downloadBuffering' : 'web.downloadPreparing'))
+  let savedPath = ''
+  let lastError: unknown
+  for (const saver of savers) {
+    try {
+      const result = saver === 'direct'
+        ? await native.downloadStreamDirect!(video.url, title, referer, userAgent, cookies)
+        : await native.downloadStream!(video.url, referer, userAgent, cookies)
+      if (!result?.savedPath) throw new Error('No downloaded file')
+      savedPath = result.savedPath
+      break
+    } catch (error) {
+      lastError = error
+    }
+  }
+  if (!savedPath) {
+    console.error('stream download failed', lastError)
     failDownload(video.url, i18next.t('web.downloadFailed'))
     showToast(i18next.t('web.downloadFailed'))
+    return
   }
+  downloads$[video.url].assign({ phase: 'done', progress: 100, savedPath })
+  showToast(i18next.t('web.downloadComplete'))
 }
 
 /** Sends a detected stream to a Cast device; the phone player is untouched. */

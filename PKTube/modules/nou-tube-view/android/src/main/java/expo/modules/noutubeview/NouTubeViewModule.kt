@@ -373,6 +373,37 @@ class NouTubeViewModule : Module() {
       }
     }
 
+    // A direct file the player already reads: buffer the whole stream with the
+    // same headers, then publish it once complete. yt-dlp remains the fallback
+    // when the site refuses even the player's own request.
+    AsyncFunction("downloadStreamDirect") Coroutine { url: String, title: String, referer: String, userAgent: String, cookies: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("Application context unavailable")
+      val notification = StreamDownloadNotification(context, url)
+      notification.progress(Float.NaN)
+      val result = NouStreamDownload(context).download(url, title, referer, userAgent, cookies) { progress, etaInSeconds, line ->
+        notification.progress(progress)
+        sendEvent("downloadProgress", mapOf(
+          "url" to url,
+          "progress" to progress,
+          "eta" to etaInSeconds,
+          "line" to line,
+          "done" to false,
+          "error" to false
+        ))
+      }
+      notification.complete(result.savedPath)
+      sendEvent("downloadProgress", mapOf(
+        "url" to url,
+        "progress" to 100f,
+        "eta" to 0L,
+        "line" to nouController.t("download_complete"),
+        "done" to true,
+        "error" to false,
+        "filePath" to result.savedPath
+      ))
+      mapOf("savedPath" to result.savedPath)
+    }
+
     AsyncFunction("openFile") { path: String ->
       val context = appContext.reactContext ?: throw Exception("Application context is unavailable")
       val uri = if (path.startsWith("content://") || path.startsWith("file://")) {

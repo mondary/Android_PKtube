@@ -47,6 +47,15 @@ declare class NouTubeViewModule extends NativeModule {
   ): Promise<{ title: string; formats: Array<{ formatId: string; label: string; description: string }> }>
   downloadVideo(url: string, formatId: string, outputDir: string, useCookies: boolean): Promise<void>
   downloadStream(url: string, referer: string, userAgent: string, cookies: string): Promise<{ savedPath: string }>
+  /* Copies a direct stream with the player's headers, then publishes it once
+   * the whole file is buffered. Playlists still go through downloadStream. */
+  downloadStreamDirect(
+    url: string,
+    title: string,
+    referer: string,
+    userAgent: string,
+    cookies: string,
+  ): Promise<{ savedPath: string }>
   getDownloadsPath(): Promise<string>
   updateYtDlp(): Promise<void>
   setLocaleStrings(strings: Record<string, string>): void

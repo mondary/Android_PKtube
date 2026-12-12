@@ -38,6 +38,8 @@ class PKPlayOptions : Record {
   @Field var speedMode: String = "cycle"
   @Field var showQuality: Boolean = true
   @Field var showZoom: Boolean = true
+  /** The page the stream came from: names the file saved from the player. */
+  @Field var pageTitle: String = ""
 }
 
 class PKWebModule : Module() {
@@ -70,7 +72,7 @@ class PKWebModule : Module() {
               activity, sources, initialIndex, zoom, bufferMinutes, cacheMb, prefetchMinutes,
               options.startPositionMs.toLong(), options.miniX.toFloat(), options.miniY.toFloat(),
               options.gestureHud, options.gestureSensitivity,
-              options.speedMode, options.showQuality, options.showZoom,
+              options.speedMode, options.showQuality, options.showZoom, options.pageTitle,
               expo.modules.pkweb.PKVideoPlayer.Listener(
                 closed = { started, finalZoom, index, positionMs, durationMs ->
                   if (continuation.isActive) continuation.resume(mapOf(
@@ -84,9 +86,10 @@ class PKWebModule : Module() {
                   ))
                 },
                 miniPosition = { x, y -> sendEvent("playerMiniPosition", mapOf("x" to x, "y" to y)) },
-                download = { source ->
+                download = { source, pageTitle ->
                   sendEvent("playerDownload", mapOf(
                     "url" to source.url,
+                    "title" to pageTitle,
                     "label" to source.label,
                     "referer" to source.referer,
                     "userAgent" to source.userAgent,
