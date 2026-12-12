@@ -20,6 +20,9 @@ declare class PKWebModule {
       miniY?: number
       gestureHud?: 'center' | 'sides'
       gestureSensitivity?: number
+      speedMode?: 'cycle' | 'all'
+      showQuality?: boolean
+      showZoom?: boolean
     },
   ): Promise<VideoPlayerResult>
   /** Closes the Android player, corner player included. */

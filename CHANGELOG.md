@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.147] - 2026-12-12
+
+### Added
+
+- Lecteur de flux : choix dans les options PK entre un bouton de vitesse multiclic et toutes les vitesses, et affichage facultatif de la résolution et du zoom.
+
+### Fixed
+
+- Le pourcentage du zoom est centré verticalement dans la barre du lecteur.
+
 ## [2026.12.146] - 2026-12-12
 
 ### Fixed

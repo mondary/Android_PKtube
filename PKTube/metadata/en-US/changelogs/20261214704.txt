@@ -1,0 +1,2 @@
+- Stream player controls: cycle speeds with one button or show them all, and choose whether to display resolution and zoom in PK options.
+- Center the zoom percentage vertically.

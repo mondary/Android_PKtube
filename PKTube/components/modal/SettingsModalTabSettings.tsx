@@ -623,6 +623,37 @@ export const SettingsPkContent = () => {
               onChange={(index) => settings$.streamGestureHud.set(index === 1 ? 'sides' : 'center')}
             />
           </View>
+          <View className="flex-row items-center gap-3 border-b-2 border-zinc-100 px-4 py-4 dark:border-zinc-950">
+            <View className={iconWrapCls}>
+              <MaterialIcons name="speed" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+            </View>
+            <View className="flex-1">
+              <NouText className="font-medium">{t('settings.streamControls.speed')}</NouText>
+              <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                {t('settings.streamControls.speedHint')}
+              </NouText>
+            </View>
+            <Segmented
+              options={[t('settings.streamControls.cycle'), t('settings.streamControls.all')]}
+              selectedIndex={settings.streamSpeedMode === 'all' ? 1 : 0}
+              size={1}
+              onChange={(index) => settings$.streamSpeedMode.set(index === 1 ? 'all' : 'cycle')}
+            />
+          </View>
+          <SettingsToggleRow
+            label={t('settings.streamControls.quality')}
+            description={t('settings.streamControls.qualityHint')}
+            icon="high-quality"
+            value={settings.streamShowQuality}
+            onPress={() => settings$.streamShowQuality.set(!settings.streamShowQuality)}
+          />
+          <SettingsToggleRow
+            label={t('settings.streamControls.zoom')}
+            description={t('settings.streamControls.zoomHint')}
+            icon="zoom-in"
+            value={settings.streamShowZoom}
+            onPress={() => settings$.streamShowZoom.set(!settings.streamShowZoom)}
+          />
           <SettingsToggleRow
             label={t('settings.fullscreenToolbarV9.label')}
             description={t('settings.fullscreenToolbarV9.hint')}

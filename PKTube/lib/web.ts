@@ -130,6 +130,9 @@ export async function playWebStream(
         miniY: mini?.y ?? 1,
         gestureHud: settings$.streamGestureHud.peek(),
         gestureSensitivity: settings$.gestureSensitivity.peek(),
+        speedMode: settings$.streamSpeedMode.peek(),
+        showQuality: settings$.streamShowQuality.peek(),
+        showZoom: settings$.streamShowZoom.peek(),
       },
     )
     if (typeof result.zoom === 'number' && Number.isFinite(result.zoom)) {

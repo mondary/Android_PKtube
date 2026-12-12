@@ -608,6 +608,16 @@
       "hint": "Centre square with volume and brightness, or side gauges as in YouTube.",
       "center": "Centre",
       "sides": "Sides"
+    },
+    "streamControls": {
+      "speed": "Stream player speeds",
+      "speedHint": "One button cycles through speeds, or show them all.",
+      "cycle": "Cycle",
+      "all": "All",
+      "quality": "Show resolution",
+      "qualityHint": "Show Auto, Eco and the resolutions offered by the stream.",
+      "zoom": "Show zoom",
+      "zoomHint": "Show the framing slider in the stream player."
     }
   },
   "native": {

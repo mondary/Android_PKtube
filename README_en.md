@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.146** · Android · arm64
+Version **2026.12.147** · Android · arm64
 
 PKTube is an Android app for YouTube and YouTube Music.
 
@@ -26,6 +26,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Hold a playing video to temporarily switch to 2×; release to restore its previous speed. Works in YouTube, Vidéocaster and the stream player.
 - Open a compatible direct stream in the Android player to switch sources without leaving the player, or tap the **Chromecast** icon in the stream sheet to send it to a Cast device. Use the player buttons to choose speed, **zoom** (0–100%) and quality. Double-tap on the left or right to skip back or forward 10 s. **Data saver** uses the lowest bitrate offered by the source. The player keeps several minutes ahead (configurable up to 30 min), can keep downloaded data on disk and pre-downloads the rest of a started video. The progress bar shows the sections already loaded. Swipe on either side for brightness and volume: the zones (side, width, or none) are set in **Settings → PK options** with a player preview.
 - The stream player gestures are configurable: sensitivity from **÷4 to ×4** and gauges either as a **centre square** or **side gauges like YouTube**.
+- In **Settings → PK options**, choose between a cycling speed button and all speeds, and show or hide resolution and zoom in the stream player.
 - The stream player keeps **two picture-in-pictures** apart: the **mini player** shrinks it into a corner of the app, so Vidéocaster can keep being browsed while it plays (tap the video for play/pause, expand or close), while the system icon leaves it above the other apps, home screen included. In fullscreen on a site, the **Exit full screen** button returns to the page. The Vidéocaster home offers to **resume a film** where it stopped and lists the **recent streams**; the stream sheet finds the ones already seen on a page after a reload. If the Android player fails, PKTube attempts to resume in the site player; some sites require manual interaction.
 - Download streams from PK Vidéocaster: a **Download** button in the stream sheet and in the player, next to the two picture-in-picture buttons, attempts to save the stream. Android notifications show progress and the result when allowed. Availability depends on the site and stream.
 - **SponsorBlock** is installed the first time the browser is used to skip sponsored segments; uBlock Origin blocks ads. The add-on manager also opens from settings, in the Tools section.

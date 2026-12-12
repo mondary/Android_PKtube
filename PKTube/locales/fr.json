@@ -493,6 +493,16 @@
       "hint": "Carré central avec le volume et la luminosité, ou jauges latérales comme dans YouTube.",
       "center": "Carré",
       "sides": "Latérales"
+    },
+    "streamControls": {
+      "speed": "Vitesses du lecteur de flux",
+      "speedHint": "Un bouton qui change de vitesse à chaque appui, ou toutes les vitesses.",
+      "cycle": "Multiclic",
+      "all": "Toutes",
+      "quality": "Afficher la résolution",
+      "qualityHint": "Afficher Auto, Éco et les résolutions disponibles selon le flux.",
+      "zoom": "Afficher le zoom",
+      "zoomHint": "Afficher le curseur de cadrage dans le lecteur de flux."
     }
   },
   "sync": {

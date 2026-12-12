@@ -35,6 +35,9 @@ class PKPlayOptions : Record {
   @Field var gestureHud: String = "center"
   /** 0.25 to 4: how much a drag moves the volume or brightness. */
   @Field var gestureSensitivity: Double = 1.0
+  @Field var speedMode: String = "cycle"
+  @Field var showQuality: Boolean = true
+  @Field var showZoom: Boolean = true
 }
 
 class PKWebModule : Module() {
@@ -67,6 +70,7 @@ class PKWebModule : Module() {
               activity, sources, initialIndex, zoom, bufferMinutes, cacheMb, prefetchMinutes,
               options.startPositionMs.toLong(), options.miniX.toFloat(), options.miniY.toFloat(),
               options.gestureHud, options.gestureSensitivity,
+              options.speedMode, options.showQuality, options.showZoom,
               expo.modules.pkweb.PKVideoPlayer.Listener(
                 closed = { started, finalZoom, index, positionMs, durationMs ->
                   if (continuation.isActive) continuation.resume(mapOf(

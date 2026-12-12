@@ -170,6 +170,9 @@ object PKVideoPlayer {
     miniY: Float,
     gestureHud: String,
     gestureSensitivity: Double,
+    speedMode: String,
+    showQuality: Boolean,
+    showZoom: Boolean,
     listener: Listener,
   ) {
     require(initialIndex in sources.indices)
@@ -756,12 +759,20 @@ object PKVideoPlayer {
       // Keep the row where the user scrolled it: rebuilding jumps back to the start.
       val scrolled = scroller.scrollX
       pill.removeAllViews()
-      for (rate in RATES) {
-        chip(rateLabel(rate, french), rate == speed) {
-          speed = rate
-          player.setPlaybackSpeed(rate)
+      if (speedMode == "all") {
+        for (rate in RATES) {
+          chip(rateLabel(rate, french), rate == speed) {
+            speed = rate
+            player.setPlaybackSpeed(rate)
+          }
+        }
+      } else {
+        chip(rateLabel(speed, french), true) {
+          speed = RATES[(RATES.indexOf(speed).coerceAtLeast(0) + 1) % RATES.size]
+          player.setPlaybackSpeed(speed)
         }
       }
+      if (showQuality) {
       divider()
       val formats = videoFormats()
       val severalRenditions = formats.distinctBy { it.height to it.bitrate }.size > 1
@@ -774,6 +785,8 @@ object PKVideoPlayer {
           applyQuality()
         }
       }
+      }
+      if (showZoom) {
       divider()
       caption(if (french) "Zoom" else "Zoom")
       val zoomValue = TextView(activity).apply {
@@ -782,7 +795,8 @@ object PKVideoPlayer {
         typeface = Typeface.DEFAULT_BOLD
         textSize = 11f
         minWidth = 34.dp()
-        gravity = Gravity.END
+        gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        includeFontPadding = false
       }
       val zoomBar = SeekBar(activity).apply {
         max = 100
@@ -809,6 +823,7 @@ object PKVideoPlayer {
       }
       pill.addView(zoomBar, LinearLayout.LayoutParams(112.dp(), 34.dp()))
       pill.addView(zoomValue, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 34.dp()).apply { setMargins(4.dp(), 0, 6.dp(), 0) })
+      }
       if (sources.size > 1) {
         divider()
         caption(if (french) "Flux" else "Stream")

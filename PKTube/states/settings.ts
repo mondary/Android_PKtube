@@ -83,6 +83,9 @@ export interface SettingsSnapshot {
   gestureSensitivity: number
   /** The native stream player's gesture readout: a centre square or YouTube-like side gauges. */
   streamGestureHud: 'center' | 'sides'
+  streamSpeedMode: 'cycle' | 'all'
+  streamShowQuality: boolean
+  streamShowZoom: boolean
   fullscreenToolbarV9: boolean
   cadrageV2: boolean
   // One-time migration flag: 2026.12.7 turns every PK option on once, then the
@@ -265,6 +268,9 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   if (data.streamGestureHud !== 'sides') {
     data.streamGestureHud = 'center'
   }
+  data.streamSpeedMode = data.streamSpeedMode === 'all' ? 'all' : 'cycle'
+  if (typeof data.streamShowQuality !== 'boolean') data.streamShowQuality = true
+  if (typeof data.streamShowZoom !== 'boolean') data.streamShowZoom = true
   data.streamBufferMinutes = sanitizeStreamBufferMinutes(data.streamBufferMinutes)
   data.streamCacheMb = sanitizeStreamCacheMb(data.streamCacheMb)
   data.streamPrefetchMinutes = sanitizeStreamPrefetchMinutes(data.streamPrefetchMinutes)
@@ -500,6 +506,9 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   gestureRightAction: gestureZones.rightAction,
   gestureSensitivity: sanitizeGestureSensitivity(value?.gestureSensitivity),
   streamGestureHud: value?.streamGestureHud === 'sides' ? 'sides' : 'center',
+  streamSpeedMode: value?.streamSpeedMode === 'all' ? 'all' : 'cycle',
+  streamShowQuality: typeof value?.streamShowQuality === 'boolean' ? value.streamShowQuality : true,
+  streamShowZoom: typeof value?.streamShowZoom === 'boolean' ? value.streamShowZoom : true,
   fullscreenToolbarV9: value?.pkOptionsV2
     ? typeof value.fullscreenToolbarV9 === 'boolean'
       ? value.fullscreenToolbarV9
@@ -637,6 +646,9 @@ export const settings$ = observable<Store>({
   gestureRightAction: 'volume',
   gestureSensitivity: GESTURE_SENSITIVITY_DEFAULT,
   streamGestureHud: 'center',
+  streamSpeedMode: 'cycle',
+  streamShowQuality: true,
+  streamShowZoom: true,
   streamBufferMinutes: 5,
   streamCacheMb: 0,
   streamPrefetchMinutes: 10,
