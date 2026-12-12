@@ -1,0 +1,1 @@
+- The FAQ now explains Vidéocaster stream downloads: the whole video is buffered with the player's cookies before it appears in Downloads.

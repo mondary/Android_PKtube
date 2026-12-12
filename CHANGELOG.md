@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.154] - 2026-12-12
+
+### Fixed
+
+- La FAQ explique le téléchargement des flux de PK Vidéocaster : la vidéo est chargée entièrement avec les cookies du lecteur avant d’apparaître dans Téléchargements.
+
 ## [2026.12.153] - 2026-12-12
 
 ### Added

@@ -67,8 +67,8 @@ const FAQ = [
   {
     q: { fr: 'Comment télécharger une vidéo ?', en: 'How do I download a video?' },
     a: {
-      fr: 'Sur une page YouTube, le bouton de téléchargement de la barre. Dans Vidéocaster, l’icône lecture ouvre la feuille des flux (lecture, cast) et un appui long sur une image la télécharge ou copie son adresse.',
-      en: 'On a YouTube page, use the download button in the toolbar. In Vidéocaster, the play icon opens the stream sheet (play, cast) and long-pressing an image downloads it or copies its address.',
+      fr: 'Sur une page YouTube, le bouton de téléchargement de la barre. Dans Vidéocaster, l’icône lecture ouvre la feuille des flux et le bouton Télécharger charge la vidéo entière avec les cookies du lecteur avant de l’enregistrer dans Téléchargements ; un appui long sur une image la télécharge ou copie son adresse.',
+      en: 'On a YouTube page, use the download button in the toolbar. In Vidéocaster, the play icon opens the stream sheet and the Download button buffers the whole video with the player’s cookies before saving it to Downloads; long-pressing an image downloads it or copies its address.',
     },
   },
   {
