@@ -15,8 +15,14 @@ export type PendingWebResume = {
   pageTitle: string
   /** The server directory the stream has to come from. */
   group: string
+  /** The address and headers the film was last played with. */
+  streamUrl: string
+  referer: string
+  userAgent: string
   /** Where the film is taken up again; 0 to start over. */
   positionMs: number
+  /** How long the film is; 0 when the length never arrived. */
+  durationMs: number
   armedAt: number
 }
 

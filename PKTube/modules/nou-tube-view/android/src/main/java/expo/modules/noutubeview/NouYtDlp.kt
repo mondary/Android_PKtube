@@ -277,6 +277,7 @@ internal class NouYtDlp(private val context: Context) {
     outputDir: String,
     useCookies: Boolean,
     onProgress: (progress: Float, etaInSeconds: Long, line: String?) -> Unit,
+    headers: Map<String, String> = emptyMap(),
   ): DownloadResult {
     val destination = if (outputDir.startsWith("content://")) Uri.parse(outputDir) else null
     if (destination != null) {
@@ -298,6 +299,18 @@ internal class NouYtDlp(private val context: Context) {
     request.addOption("-o", "${tempDir.absolutePath}/%(title)s [%(format_id)s].%(ext)s")
     request.addOption("--no-playlist")
     NouProxy.ytDlpUrl()?.let { request.addOption("--proxy", it) }
+    // A stream detected in the browser needs the same context its page sends.
+    headers["Referer"]?.takeIf { it.isNotBlank() }?.let { referer ->
+      request.addOption("--referer", referer)
+      val uri = runCatching { java.net.URI(referer) }.getOrNull()
+      val authority = uri?.rawAuthority
+      val scheme = uri?.scheme
+      if (!authority.isNullOrBlank() && !scheme.isNullOrBlank()) {
+        request.addOption("--add-header", "Origin:$scheme://$authority")
+      }
+    }
+    headers["User-Agent"]?.takeIf { it.isNotBlank() }?.let { request.addOption("--user-agent", it) }
+    headers["Cookie"]?.takeIf { it.isNotBlank() }?.let { request.addOption("--add-header", "Cookie:$it") }
     // Exact-format-id picks can be VP9/AV1, which do not always
     // fit in mp4 — let yt-dlp choose the container for those.
     val isCuratedFormat = formatId.startsWith("bestvideo") || formatId.startsWith("bestaudio")

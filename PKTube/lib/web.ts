@@ -2,8 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { PermissionsAndroid, Platform } from 'react-native'
 import i18next from 'i18next'
 import PKWebModule, { type CastResult, type VideoPlayerResult, type VideoSource } from '@/modules/pk-web'
+import NouTubeViewModule from '@/modules/nou-tube-view'
 import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
+import { downloads$ } from '@/states/downloads'
 import { isResumable, streamRecordKey, type WebStreamRecord } from './web-history'
 import { streamGroup, streamLabel } from './web-streams'
 import { saveWebStreamRecord, webResume$, type PendingWebResume } from '@/states/web-history'
@@ -40,6 +42,25 @@ function watchMiniPosition() {
     const y = Number(event?.y)
     if (!Number.isFinite(x) || !Number.isFinite(y)) return
     settings$.miniPlayerPosition.set({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) })
+  })
+}
+
+// The download button of the Android player hands its current source back here.
+let playerDownloadWatched = false
+function watchPlayerDownload() {
+  const events = playerEvents()
+  if (playerDownloadWatched || typeof events.addListener !== 'function') return
+  playerDownloadWatched = true
+  events.addListener('playerDownload', (event) => {
+    const url = String(event?.url || '')
+    if (!/^https?:\/\//i.test(url)) return
+    downloadWebStream({
+      url,
+      title: String(event?.label || ''),
+      referer: String(event?.referer || ''),
+      userAgent: String(event?.userAgent || ''),
+      cookies: String(event?.cookies || ''),
+    })
   })
 }
 
@@ -90,6 +111,7 @@ export async function playWebStream(
   page?: { url: string; title: string },
 ): Promise<VideoPlayerResult> {
   watchMiniPosition()
+  watchPlayerDownload()
   const mini = settings$.miniPlayerPosition.peek()
   const memory = page ? rememberWebStream(page, sources) : undefined
   const session = ++streamSession
@@ -129,11 +151,53 @@ export function resumeWebStream(record: WebStreamRecord) {
     pageUrl: record.pageUrl,
     pageTitle: record.pageTitle,
     group: streamGroup(record.streamUrl),
+    streamUrl: record.streamUrl,
+    referer: record.referer,
+    userAgent: record.userAgent,
     positionMs: isResumable(record) ? record.positionMs : 0,
+    durationMs: record.durationMs,
     armedAt: Date.now(),
   }
   webResume$.set(pending)
   openWebBrowser(record.pageUrl)
+}
+
+/**
+ * Saves a stream detected in the browser. yt-dlp merges HLS and DASH, and
+ * sends the page's referer and user agent with the request.
+ */
+export function downloadWebStream(video: {
+  url: string
+  title?: string
+  referer?: string
+  userAgent?: string
+  cookies?: string
+}) {
+  if (!/^https?:\/\//i.test(video.url)) {
+    showToast(i18next.t('web.downloadUnsupported'))
+    return
+  }
+  const download = (NouTubeViewModule as {
+    downloadStream?: (url: string, referer: string, userAgent: string, cookies: string) => Promise<{ savedPath: string }>
+  }).downloadStream
+  if (typeof download !== 'function') {
+    showToast(i18next.t('web.downloadUnsupported'))
+    return
+  }
+  const title = video.title?.trim() || streamLabel(video.url) || video.url
+  downloads$[video.url].set({
+    url: video.url,
+    title,
+    phase: 'downloading',
+    progress: 0,
+    progressLine: '',
+    errorMsg: '',
+    savedPath: '',
+  })
+  showToast(i18next.t('web.downloadStarted'))
+  download(video.url, video.referer || '', video.userAgent || '', '').catch(() => {
+    // The native side reports the failure with its own progress line.
+  })
 }
 
 /** Sends a detected stream to a Cast device; the phone player is untouched. */

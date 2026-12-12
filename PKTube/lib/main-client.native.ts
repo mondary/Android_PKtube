@@ -142,7 +142,13 @@ export const mainClient: MainClient = {
     if (typeof download !== 'function') {
       return { status: 'error', message: 'download API unavailable' }
     }
-    return download(channel)
+    try {
+      return await download(channel)
+    } catch {
+      // The bridge rejection names the native module; the interface only
+      // needs to know that the download did not happen.
+      return { status: 'error', message: '' }
+    }
   },
   async installUpdate() {
     if (!isAndroid) {

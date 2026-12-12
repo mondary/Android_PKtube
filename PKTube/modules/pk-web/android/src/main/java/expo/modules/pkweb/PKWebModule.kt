@@ -54,7 +54,7 @@ class PKWebModule : Module() {
 
     // The Android player reports while it plays: where the stream is, and
     // where the corner player was dropped.
-    Events("playerProgress", "playerMiniPosition")
+    Events("playerProgress", "playerMiniPosition", "playerDownload")
 
     AsyncFunction("playVideo") Coroutine { sources: List<PKVideoSource>, initialIndex: Int, zoom: Int, bufferMinutes: Int, cacheMb: Int, prefetchMinutes: Int, options: PKPlayOptions ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
@@ -80,6 +80,15 @@ class PKWebModule : Module() {
                   ))
                 },
                 miniPosition = { x, y -> sendEvent("playerMiniPosition", mapOf("x" to x, "y" to y)) },
+                download = { source ->
+                  sendEvent("playerDownload", mapOf(
+                    "url" to source.url,
+                    "label" to source.label,
+                    "referer" to source.referer,
+                    "userAgent" to source.userAgent,
+                    "cookies" to source.cookies,
+                  ))
+                },
               ),
             )
           } catch (error: Exception) {

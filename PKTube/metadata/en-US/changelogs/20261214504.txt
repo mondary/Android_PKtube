@@ -1,0 +1,3 @@
+- Download detected streams from PK Vidéocaster using the stream list or player; availability depends on the site and stream
+- Attempt to resume at the saved position in the site player when a matching direct stream cannot be played
+- The built-in updater no longer offers a version whose APK is not online yet, and no longer shows the internal module name on failure

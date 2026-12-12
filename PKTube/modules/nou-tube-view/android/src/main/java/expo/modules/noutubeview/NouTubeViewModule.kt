@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.accessibility.CaptioningManager
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.webkit.ProxyConfig
@@ -24,6 +25,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.util.Locale
 import java.util.zip.ZipInputStream
 
 class NouTubeViewModule : Module() {
@@ -124,7 +126,7 @@ class NouTubeViewModule : Module() {
   }
 
   override fun definition() = ModuleDefinition {
-    Name("NouTubeView")
+    Name("PKTube")
 
     Events("log", "sleepTimer", "downloadProgress", "captionStyle", "desktopMode", "pictureInPicture", "feedNotificationOpened", "updateProgress")
 
@@ -282,7 +284,7 @@ class NouTubeViewModule : Module() {
 
     AsyncFunction("downloadVideo") Coroutine { url: String, formatId: String, outputDir: String, useCookies: Boolean ->
       try {
-        val result = ytDlp().downloadVideo(url, formatId, outputDir, useCookies) { progress, etaInSeconds, line ->
+        val result = ytDlp().downloadVideo(url, formatId, outputDir, useCookies, onProgress = { progress, etaInSeconds, line ->
           sendEvent("downloadProgress", mapOf(
             "url" to url,
             "progress" to progress,
@@ -291,7 +293,7 @@ class NouTubeViewModule : Module() {
             "done" to false,
             "error" to false
           ))
-        }
+        })
 
         sendEvent("downloadProgress", mapOf(
           "url" to url,
@@ -304,6 +306,55 @@ class NouTubeViewModule : Module() {
         ))
       } catch (e: Throwable) {
         // Errors too: without this terminal event the download stays on "Starting..." forever.
+        sendEvent("downloadProgress", mapOf(
+          "url" to url,
+          "progress" to 0f,
+          "eta" to 0L,
+          "line" to (e.message ?: nouController.t("download_failed")),
+          "done" to true,
+          "error" to true
+        ))
+        throw e
+      }
+    }
+
+    // A stream detected in the browser, saved with the headers its page sends.
+    // yt-dlp merges HLS and DASH; a direct file is saved as it is.
+    AsyncFunction("downloadStream") Coroutine { url: String, referer: String, userAgent: String, cookies: String ->
+      val headers = buildMap {
+        if (referer.isNotBlank()) put("Referer", referer)
+        if (userAgent.isNotBlank()) put("User-Agent", userAgent)
+        if (cookies.isNotBlank()) put("Cookie", cookies)
+      }
+      try {
+        val result = ytDlp().downloadVideo(
+          url,
+          "best",
+          android.os.Environment.DIRECTORY_DOWNLOADS,
+          false,
+          { progress, etaInSeconds, line ->
+            sendEvent("downloadProgress", mapOf(
+              "url" to url,
+              "progress" to progress,
+              "eta" to etaInSeconds,
+              "line" to line,
+              "done" to false,
+              "error" to false
+            ))
+          },
+          headers,
+        )
+        sendEvent("downloadProgress", mapOf(
+          "url" to url,
+          "progress" to 100f,
+          "eta" to 0L,
+          "line" to if (result.lastLine.isNotBlank()) result.lastLine else nouController.t("download_complete"),
+          "done" to true,
+          "error" to false,
+          "filePath" to result.savedPath
+        ))
+        mapOf("savedPath" to result.savedPath)
+      } catch (e: Throwable) {
         sendEvent("downloadProgress", mapOf(
           "url" to url,
           "progress" to 0f,
@@ -358,16 +409,31 @@ class NouTubeViewModule : Module() {
     }
 
     AsyncFunction("downloadUpdate") Coroutine { channel: String? ->
-      val context = appContext.reactContext ?: throw Exception("Application context is unavailable")
-      val release = NouUpdater.latestRelease(channel == "dev")
-        ?: return@Coroutine mapOf("status" to "not-available")
-      if (!NouUpdater.isNewer(release.version, NouUpdater.currentVersion(context))) {
-        return@Coroutine mapOf("status" to "not-available", "version" to release.version)
+      // A release can be announced before its APK is online. The raw bridge
+      // rejection would name the internal module; the app shows a sentence.
+      try {
+        val context = appContext.reactContext ?: throw Exception("Application context is unavailable")
+        val release = NouUpdater.latestRelease(channel == "dev")
+          ?: return@Coroutine mapOf("status" to "not-available")
+        if (!NouUpdater.isNewer(release.version, NouUpdater.currentVersion(context))) {
+          return@Coroutine mapOf("status" to "not-available", "version" to release.version)
+        }
+        val file = NouUpdater.download(context, release.apkUrl) { percent ->
+          sendEvent("updateProgress", mapOf("progress" to percent, "version" to release.version))
+        }
+        mapOf("status" to "downloaded", "version" to release.version, "size" to file.length())
+      } catch (error: Exception) {
+        Log.w("PKTube", "update download failed", error)
+        val french = Locale.getDefault().language == "fr"
+        mapOf(
+          "status" to "error",
+          "message" to if (french) {
+            "La mise à jour n'est pas encore disponible. Réessayez dans un instant."
+          } else {
+            "The update is not available yet. Try again in a moment."
+          },
+        )
       }
-      val file = NouUpdater.download(context, release.apkUrl) { percent ->
-        sendEvent("updateProgress", mapOf("progress" to percent, "version" to release.version))
-      }
-      mapOf("status" to "downloaded", "version" to release.version, "size" to file.length())
     }
 
     AsyncFunction("installUpdate") Coroutine { ->

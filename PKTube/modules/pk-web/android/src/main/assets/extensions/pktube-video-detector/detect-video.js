@@ -330,6 +330,20 @@
         }
         if (action === 'pause') video.pause()
         if (action === 'play') video.play().catch(() => {})
+        if (action === 'start') {
+          // A page that waits for a press on its own button refuses play():
+          // fall back to the control the page put in front of the film.
+          const attempt = video.play()
+          if (attempt && typeof attempt.catch === 'function') {
+            attempt.catch(() => {
+              const controls = document.querySelectorAll('button,[role="button"],a')
+              const label = (element) => `${element.getAttribute('aria-label') || ''} ${element.getAttribute('title') || ''}`.trim()
+              const play = Array.from(controls).find((element) => /^(play|lire|lecture|démarrer|start)$/i.test(label(element)))
+              if (play && play.isConnected) play.click()
+              else video.click()
+            })
+          }
+        }
         if (action === 'seek') {
           const duration = Number.isFinite(video.duration) ? video.duration : 0
           video.currentTime = Math.min(Math.max(0, value), duration || value)

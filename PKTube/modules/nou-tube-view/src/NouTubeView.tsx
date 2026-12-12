@@ -4,7 +4,7 @@ import * as React from 'react';
 import { NouTubeViewProps } from './NouTubeView.types';
 
 const NativeView: React.ComponentType<NouTubeViewProps> =
-  requireNativeView('NouTubeView');
+  requireNativeView('PKTube');
 
 export default function NouTubeView(props: NouTubeViewProps) {
   return <NativeView {...props} />;

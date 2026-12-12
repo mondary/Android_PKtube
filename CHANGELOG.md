@@ -1,5 +1,17 @@
 # Changelog PKTube
 
+## [2026.12.145] - 2026-12-12
+
+### Added
+
+- **Téléchargement des flux de PK Vidéocaster** : un bouton **Télécharger** dans la feuille des flux et dans le lecteur permet de tenter l'enregistrement avec yt-dlp. La disponibilité dépend du site et du flux.
+- **Reprise dans le lecteur du site** : tentative de reprise lorsqu'un lecteur de page est détecté.
+
+### Fixed
+
+- **Reprise d'un film** : tentative de reprise à la position enregistrée avec le lecteur de la page si aucun flux correspondant n'est détecté.
+- La mise à jour intégrée ne propose plus une version dont l'APK n'est pas encore en ligne, et n'affiche plus le nom interne du module en cas d'échec.
+
 ## [2026.12.144] - 2026-12-12
 
 ### Added

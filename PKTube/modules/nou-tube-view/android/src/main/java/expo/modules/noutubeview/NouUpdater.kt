@@ -60,23 +60,37 @@ object NouUpdater {
   fun latestRelease(includePrereleases: Boolean = false): Release? {
     val entries = feedEntries()
     if (entries.isEmpty()) return null
-    val chosen = if (includePrereleases) {
-      entries.maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
-    } else {
-      val stable = latestStableVersion()
-      if (stable != null) {
-        entries.firstOrNull { it.version == stable } ?: FeedEntry(stable, "")
-      } else {
-        entries.maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
+    // A release is only proposed once its APK is really there: a tag pushed
+    // ahead of its asset must not send the updater to a 404.
+    if (includePrereleases) {
+      val newest = entries.sortedWith { a, b -> compareVersions(b.version, a.version) }
+      for (entry in newest.take(5)) {
+        val apk = "$DOWNLOAD/v${entry.version}/PKTube-${entry.version}-arm64.apk"
+        if (apkAvailable(apk)) return Release(entry.version, apk, 0L, entry.notes)
       }
-    } ?: return null
-    return Release(
-      version = chosen.version,
-      apkUrl = "$DOWNLOAD/v${chosen.version}/PKTube-${chosen.version}-arm64.apk",
-      size = 0L,
-      notes = chosen.notes,
-    )
+      return null
+    }
+    val stable = latestStableVersion() ?: return null
+    val apk = "$DOWNLOAD/v$stable/PKTube-$stable-arm64.apk"
+    if (!apkAvailable(apk)) return null
+    val entry = entries.firstOrNull { it.version == stable } ?: FeedEntry(stable, "")
+    return Release(entry.version, apk, 0L, entry.notes)
   }
+
+  /** A release asset that is not online yet answers 404; GitHub follows the redirect itself. */
+  private fun apkAvailable(url: String): Boolean = runCatching {
+    val conn = URL(url).openConnection() as HttpURLConnection
+    conn.requestMethod = "HEAD"
+    conn.setRequestProperty("User-Agent", USER_AGENT)
+    conn.instanceFollowRedirects = true
+    conn.connectTimeout = 10_000
+    conn.readTimeout = 15_000
+    try {
+      conn.responseCode in 200..299
+    } finally {
+      conn.disconnect()
+    }
+  }.getOrDefault(false)
 
   private fun versionParts(value: String) =
     value.trim().removePrefix("v").split('.').mapNotNull { it.toIntOrNull() }
@@ -177,6 +191,11 @@ object NouUpdater {
     conn.connectTimeout = 15_000
     conn.readTimeout = 30_000
     try {
+      val code = conn.responseCode
+      if (code !in 200..299) {
+        if (file.exists()) file.delete()
+        throw IllegalStateException(if (code == 404) "APK introuvable (HTTP 404)" else "HTTP $code")
+      }
       val total = conn.contentLengthLong
       conn.inputStream.use { input ->
         FileOutputStream(file).use { output ->

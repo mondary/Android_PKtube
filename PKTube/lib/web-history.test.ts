@@ -47,8 +47,7 @@ describe('stream history', () => {
     expect(parseWebStreamHistory(null)).toEqual([])
   })
 
-  test('a stream played again moves up with its new position instead of piling up', () => {
-    const first = record()
+  test('a stream played again moves up with its new position instead of piling up', () => {    const first = record()
     const second = record({ pageUrl: 'https://site.example/autre', updatedAt: 2000 })
     let list = upsertWebStream([first, second], { ...second, positionMs: 20 * 60_000, updatedAt: 3000 })
     expect(list.map((item) => item.pageUrl)).toEqual(['https://site.example/autre', 'https://site.example/film'])

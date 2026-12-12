@@ -118,5 +118,5 @@ jobs:
           tag_name: v${{ env.VERSION }}
           name: PKTube ${{ env.VERSION }}
           body_path: PKTube/metadata/en-US/changelogs/${{ env.VERSION_CODE }}04.txt
-          prerelease: true
+          prerelease: false
           files: releases/PKTube-${{ env.VERSION }}-arm64.apk

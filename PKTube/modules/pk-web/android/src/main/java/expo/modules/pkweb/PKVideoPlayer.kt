@@ -90,6 +90,7 @@ object PKVideoPlayer {
     val closed: (started: Boolean, zoom: Int, index: Int, positionMs: Long, durationMs: Long) -> Unit,
     val progress: (index: Int, positionMs: Long, durationMs: Long) -> Unit = { _, _, _ -> },
     val miniPosition: (x: Float, y: Float) -> Unit = { _, _ -> },
+    val download: (source: PKVideoSource) -> Unit = { _ -> },
   )
 
   // The overlay lives in the activity's own window, which is what Android pins:
@@ -839,6 +840,7 @@ object PKVideoPlayer {
     val closeTitle = if (french) "Fermer le lecteur" else "Close player"
     val miniTitle = if (french) "Réduire en mini-lecteur dans l’application" else "Shrink to the in-app mini player"
     val pipTitle = if (french) "Image dans l’image système, au-dessus des autres applications" else "System picture in picture, over the other apps"
+    val downloadTitle = if (french) "Télécharger la vidéo" else "Download video"
     val expandTitle = if (french) "Agrandir le lecteur" else "Expand the player"
     val playTitle = if (french) "Lire" else "Play"
     val pauseTitle = if (french) "Mettre en pause" else "Pause"
@@ -854,6 +856,9 @@ object PKVideoPlayer {
     val pip = iconButton(R.drawable.pk_ic_pip_system, pipTitle).apply {
       setOnClickListener { enterPip() }
     }
+    val download = iconButton(R.drawable.pk_ic_download, downloadTitle).apply {
+      setOnClickListener { sources.getOrNull(currentIndex)?.let(listener.download) }
+    }
     val lock = iconButton(R.drawable.pk_ic_lock_open, lockTitle)
     val topBar = LinearLayout(activity).apply {
       orientation = LinearLayout.HORIZONTAL
@@ -861,6 +866,7 @@ object PKVideoPlayer {
       setPadding(8.dp(), 6.dp(), 8.dp(), 0)
       addView(close, LinearLayout.LayoutParams(40.dp(), 40.dp()))
       addView(scroller, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(6.dp(), 0, 6.dp(), 0) })
+      addView(download, LinearLayout.LayoutParams(40.dp(), 40.dp()).apply { setMargins(0, 0, 6.dp(), 0) })
       addView(mini, LinearLayout.LayoutParams(40.dp(), 40.dp()).apply { setMargins(0, 0, 6.dp(), 0) })
       addView(pip, LinearLayout.LayoutParams(40.dp(), 40.dp()).apply { setMargins(0, 0, 6.dp(), 0) })
       addView(lock, LinearLayout.LayoutParams(40.dp(), 40.dp()))
@@ -874,6 +880,7 @@ object PKVideoPlayer {
       close.visibility = if (locked) View.GONE else View.VISIBLE
       mini.visibility = if (locked) View.GONE else View.VISIBLE
       pip.visibility = if (locked) View.GONE else View.VISIBLE
+      download.visibility = if (locked) View.GONE else View.VISIBLE
       scroller.visibility = if (locked) View.GONE else View.VISIBLE
       topBar.animate().cancel()
       topBar.visibility = View.VISIBLE

@@ -25,4 +25,4 @@ class NouTubeViewModule extends NativeModule {
   }
 }
 
-export default registerWebModule(NouTubeViewModule, 'NouTubeViewModule')
+export default registerWebModule(NouTubeViewModule, 'PKTube')

@@ -43,8 +43,8 @@ export function UpdateModal() {
         setError(res.message || t('update.error'))
         setPhase('error')
       }
-    } catch (e: any) {
-      setError(e?.message || t('update.error'))
+    } catch {
+      setError(t('update.error'))
       setPhase('error')
     }
   }
@@ -63,8 +63,8 @@ export function UpdateModal() {
         setError(res?.message || t('update.error'))
         setPhase('error')
       }
-    } catch (e: any) {
-      setError(e?.message || t('update.error'))
+    } catch {
+      setError(t('update.downloadError'))
       setPhase('error')
     }
   }
@@ -72,8 +72,8 @@ export function UpdateModal() {
   const install = async () => {
     try {
       await (mainClient as any).installUpdate?.()
-    } catch (e: any) {
-      setError(e?.message || t('update.error'))
+    } catch {
+      setError(t('update.error'))
       setPhase('error')
     }
   }

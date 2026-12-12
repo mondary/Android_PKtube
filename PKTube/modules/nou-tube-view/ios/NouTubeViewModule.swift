@@ -44,7 +44,7 @@ public final class NouTubeViewModule: Module {
   }
 
   public func definition() -> ModuleDefinition {
-    Name("NouTubeView")
+    Name("PKTube")
 
     Events("log", "sleepTimer", "downloadProgress", "captionStyle", "desktopMode", "pictureInPicture")
 

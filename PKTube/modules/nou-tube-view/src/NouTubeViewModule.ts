@@ -46,6 +46,7 @@ declare class NouTubeViewModule extends NativeModule {
     useCookies: boolean,
   ): Promise<{ title: string; formats: Array<{ formatId: string; label: string; description: string }> }>
   downloadVideo(url: string, formatId: string, outputDir: string, useCookies: boolean): Promise<void>
+  downloadStream(url: string, referer: string, userAgent: string, cookies: string): Promise<{ savedPath: string }>
   getDownloadsPath(): Promise<string>
   updateYtDlp(): Promise<void>
   setLocaleStrings(strings: Record<string, string>): void
@@ -75,4 +76,4 @@ declare class NouTubeViewModule extends NativeModule {
   takeFeedNotificationLaunch?(): boolean
 }
 
-export default requireNativeModule<NouTubeViewModule>('NouTubeView')
+export default requireNativeModule<NouTubeViewModule>('PKTube')
