@@ -1,0 +1,1 @@
+- Share the video URL at the current playback position: the share sheet now offers the timestamped link next to the normal page and video links, and it opens YouTube at that exact moment

@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.143** · Android · arm64
+Version **2026.12.144** · Android · arm64
 
 PKTube is an Android app for YouTube and YouTube Music.
 
@@ -31,6 +31,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - Supported sign-in fields use Android autofill. If a provider rejects the embedded browser, **Extensions → Open in system browser** lets you continue in a separate session.
 - Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history. Playlists continue to the next video even when YouTube's general autoplay is off; **Previous**, **Next**, **Like** and a single cycling speed button are available on the car screen. The sound pauses for a prompt or a call, then resumes. A video started from the car plays on the phone YouTube page while the app is still open, so its sound takes the same route.
 - TV casting: on a video, open **⋮ → Cast with Web Video Caster** to hand its link to the Web Video Caster Android app.
+- Share a video at the current position: the share sheet adds a timestamped link (for example 12:34) that reopens YouTube at that exact moment, next to the normal link.
 
 ## Screenshots
 

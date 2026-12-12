@@ -123,6 +123,7 @@
     "playbackQuality": "Playback quality",
     "sharePageUrl": "Page URL",
     "shareVideoUrl": "Video URL",
+    "shareVideoAtTime": "Video URL at {{time}}",
     "shareIncludePosition": "Include current position"
   },
   "update": {

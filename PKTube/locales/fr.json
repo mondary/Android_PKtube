@@ -83,6 +83,7 @@
     "playbackQuality": "Qualité de lecture",
     "sharePageUrl": "URL de la page",
     "shareVideoUrl": "URL de la vidéo",
+    "shareVideoAtTime": "URL de la vidéo à {{time}}",
     "shareIncludePosition": "Indiquer le poste actuel",
     "downloadUseCookies": "Utiliser mes cookies",
     "downloadUseCookiesHint": "Nécessaire pour les vidéos soumises à une restriction d'âge, réservées aux membres ou privées. Cela peut entraîner votre déconnexion de YouTube, et l'utilisation d'un compte de cette manière comporte un risque de signalement.",

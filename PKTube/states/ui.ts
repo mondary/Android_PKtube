@@ -88,7 +88,7 @@ interface Store {
   // Set by the browser page: before shrinking to the corner, promote the tab
   // whose media plays so the mini shows what actually sounds.
   promoteAudible?: () => void
-  shareModalUrls: { pageUrl: string; videoUrl: string } | null
+  shareModalUrls: { pageUrl: string; videoUrl: string; position?: number } | null
 
   translation: {
     id: string

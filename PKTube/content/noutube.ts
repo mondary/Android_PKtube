@@ -252,6 +252,21 @@ export function initNouTube() {
     seekBy: (delta: number) => getPlayer()?.seekBy(delta),
     seekTo: (seconds: number) => getPlayer()?.seekTo(seconds),
     getVideoUrl: () => getPlayer()?.getVideoUrl?.() || '',
+    // The share sheet needs both values from one place: the player URL stops
+    // naming the playing video once the user browses away with the mini player,
+    // and the position is the moment the link should reopen on.
+    getShareInfo: () => {
+      const player = getPlayer()
+      let url = ''
+      let current = 0
+      try {
+        url = player?.getVideoUrl?.() || ''
+      } catch {}
+      try {
+        current = Number(player?.getCurrentTime?.()) || 0
+      } catch {}
+      return { url, current }
+    },
     getPlaybackRate: () => getPlayer()?.getPlaybackRate?.(),
     setPlaybackRate: (rate: number) => getPlayer()?.setPlaybackRate?.(rate),
     getPlaybackQuality: () => getPlayer()?.getPlaybackQuality?.(),

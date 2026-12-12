@@ -1,50 +1,46 @@
 import { Pressable, View } from 'react-native'
-import { useState } from 'react'
 import { BaseCenterModal } from './BaseCenterModal'
 import { ui$ } from '@/states/ui'
 import { NouText } from '../NouText'
 import { useValue } from '@legendapp/state/react'
 import { share } from '@/lib/share'
 import { fixSharingUrl } from '@/lib/page'
-import { nIf } from '@/lib/utils'
+import { formatTimecode, withTimecode, withoutTimecode } from '@/lib/share-link'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 
 import { t } from 'i18next'
 import { useTwColor } from '@/lib/theme'
 
-/* player.getVideoUrl() already embeds the current position as ?t= */
-const getPosition = (videoUrl: string) => {
-  try {
-    const time = Number(new URL(videoUrl).searchParams.get('t'))
-    return Number.isFinite(time) && time > 0 ? time : 0
-  } catch {
-    return 0
-  }
-}
-
-const withoutPosition = (videoUrl: string) => {
-  try {
-    const url = new URL(videoUrl)
-    url.searchParams.delete('t')
-    return url.href
-  } catch {
-    return videoUrl
-  }
-}
-
-const ShareModalContent: React.FC<{ pageUrl: string; videoUrl: string }> = ({ pageUrl, videoUrl }) => {
+const ShareModalContent: React.FC<{ pageUrl: string; videoUrl: string; position?: number }> = ({
+  pageUrl,
+  videoUrl,
+  position = 0,
+}) => {
   const tw = useTwColor()
-  const [includePosition, setIncludePosition] = useState(false)
   const onClose = () => ui$.shareModalUrls.set(null)
-  const videoTime = getPosition(videoUrl)
+  const videoUrlWithoutTime = fixSharingUrl(withoutTimecode(videoUrl))
+  const videoTime = Math.max(0, Math.floor(position))
+  const timedUrl = videoTime > 0 ? fixSharingUrl(withTimecode(videoUrlWithoutTime, videoTime)) : ''
 
   const options = [
     { label: t('modals.sharePageUrl', 'Page URL'), icon: 'language' as const, url: pageUrl },
     {
       label: t('modals.shareVideoUrl', 'Video URL'),
       icon: 'smart-display' as const,
-      url: includePosition ? videoUrl : withoutPosition(videoUrl),
+      url: videoUrlWithoutTime,
     },
+    ...(timedUrl
+      ? [
+          {
+            label: t('modals.shareVideoAtTime', {
+              time: formatTimecode(videoTime),
+              defaultValue: 'Video URL at {{time}}',
+            }),
+            icon: 'schedule' as const,
+            url: timedUrl,
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -70,20 +66,6 @@ const ShareModalContent: React.FC<{ pageUrl: string; videoUrl: string }> = ({ pa
               </View>
             </Pressable>
           ))}
-          {nIf(
-            videoTime > 0,
-            <Pressable
-              onPress={() => setIncludePosition(!includePosition)}
-              className="flex-row items-center gap-2 px-1"
-            >
-              <MaterialIcons
-                name={includePosition ? 'check-box' : 'check-box-outline-blank'}
-                size={20}
-                color={includePosition ? tw('indigo-500') : tw('zinc-500')}
-              />
-              <NouText className="text-sm">{t('modals.shareIncludePosition', 'Include current position')}</NouText>
-            </Pressable>,
-          )}
         </View>
       </View>
     </BaseCenterModal>

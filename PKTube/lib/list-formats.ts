@@ -2,6 +2,7 @@ import { delay } from 'es-toolkit'
 import { ui$ } from '@/states/ui'
 import { mainClient, type FormatOption } from './main-client'
 import { buildFormatOptionsFromPlayer, type PlayerFormatsPayload } from './player-formats'
+import { evalWebviewJson } from './webview-json'
 
 const VIDEO_ID = /^[\w-]{6,20}$/
 const PATH_ID = /\/(?:shorts|embed|live|v)\/([\w-]{6,20})/
@@ -31,17 +32,6 @@ export const parseVideoId = (url: string): string => {
   }
 }
 
-// Both bridges await a promise: Electron's resolves whatever the expression returns, and the
-// Android module has executeJavaScriptAsync for it (a plain executeJavaScript there answers with
-// the JSON of the promise itself). Android hands back the JSON text of the result, desktop the
-// value itself.
-const evalJson = async (webview: any, script: string) => {
-  const evaluate = webview.executeJavaScriptAsync ?? webview.executeJavaScript
-  const raw = await evaluate.call(webview, script)
-  if (raw == null || raw === '' || raw === 'null') return null
-  return typeof raw === 'string' ? JSON.parse(raw) : raw
-}
-
 // Reads the format list out of the webview, where YouTube has already published it. Returns
 // undefined whenever the page cannot answer — a non-YouTube page, a video that needs the login
 // cookies, an unplayable one — so the caller falls back to yt-dlp.
@@ -50,7 +40,7 @@ const listFormatsFromWebview = async (url: string) => {
   const webview = ui$.webview.get()
   if (!videoId || typeof webview?.executeJavaScript !== 'function') return undefined
 
-  const payload: PlayerFormatsPayload | null = await evalJson(
+  const payload = await evalWebviewJson<PlayerFormatsPayload>(
     webview,
     `window.NouTube?.getPlayerFormats?.('${videoId}') ?? null`,
   )

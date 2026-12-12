@@ -9,6 +9,8 @@ import NouTubeViewModule from '@/modules/nou-tube-view'
 import { ui$, updateUrl } from '@/states/ui'
 import { bookmarks$ } from '@/states/bookmarks'
 import { getPageType, getVideoId } from '@/lib/page'
+import { getTimecode } from '@/lib/share-link'
+import { evalWebviewJson } from '@/lib/webview-json'
 import { toggleStar } from '@/lib/bookmarks'
 import { queue$ } from '@/states/queue'
 import { share } from '@/lib/share'
@@ -201,17 +203,38 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
 
   const onShare = async () => {
     let videoUrl = ''
+    let position = 0
+    const webview = getNoutube()
     try {
-      videoUrl = (await getNoutube()?.executeJavaScript?.('window.NouTube?.getVideoUrl?.() || ""')) || ''
+      const info = await evalWebviewJson<{ url?: string; current?: number }>(
+        webview,
+        'window.NouTube?.getShareInfo?.() ?? null',
+      )
+      if (info?.url) {
+        videoUrl = info.url
+        position = Number(info.current) || 0
+      }
     } catch {
-      // webview not ready; fall back to sharing the page url
+      // webview not ready; fall back to the single URL read below
+    }
+    if (!videoUrl) {
+      try {
+        videoUrl = (await webview?.executeJavaScript?.('window.NouTube?.getVideoUrl?.() || ""')) || ''
+      } catch {
+        // webview not ready; fall back to sharing the page url
+      }
     }
     const videoId = typeof videoUrl === 'string' ? getVideoId(videoUrl) : ''
     if (!videoId) {
       share(activePageUrl)
       return
     }
-    ui$.shareModalUrls.set({ pageUrl: activePageUrl, videoUrl })
+    // An older injected script has no getShareInfo: the player URL may still
+    // carry the position, so keep offering it rather than losing the feature.
+    if (!position) {
+      position = getTimecode(videoUrl)
+    }
+    ui$.shareModalUrls.set({ pageUrl: activePageUrl, videoUrl, position })
   }
 
   const castToTv = async () => {

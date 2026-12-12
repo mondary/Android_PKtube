@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.144] - 2026-12-12
+
+### Added
+
+- **Partage au timecode** : la feuille de partage propose l’URL de la vidéo à la position de lecture en cours, avec l’heure affichée, en plus des liens de la page et de la vidéo normale. Le lien rouvert sur YouTube démarre à ce moment précis.
+
+### Changed
+
+- Le lien vidéo normal ne conserve plus un timecode venu du lecteur ; la position se choisit avec l’entrée dédiée.
+
 ## [2026.12.143] - 2026-12-11
 
 ### Changed
