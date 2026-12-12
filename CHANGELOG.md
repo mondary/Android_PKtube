@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.151] - 2026-12-12
+
+### Fixed
+
+- Les tests de migration des sites favoris acceptent une liste absente au lieu de s'arrêter sur un accès indéfini.
+
 ## [2026.12.150] - 2026-12-12
 
 ### Fixed

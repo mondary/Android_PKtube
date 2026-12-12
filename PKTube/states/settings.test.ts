@@ -66,7 +66,7 @@ describe('settings', () => {
       favoriteSites: [mine, known],
       pkStreamSitesV1: true,
     } as unknown as Partial<SettingsSnapshot>)
-    const urls = migrated!.favoriteSites.map((site) => site.url)
+    const urls = (migrated!.favoriteSites ?? []).map((site) => site.url)
     // The custom sites stay first, every asked site lands once, and a www
     // variant of a known host is not duplicated.
     expect(urls.filter((url) => url.includes('zagziv.com'))).toHaveLength(1)
@@ -75,7 +75,7 @@ describe('settings', () => {
     for (const url of ['senpai-stream.center', 'coflix.mom', 'senpai-wiki.com', 'fstream.info']) {
       expect(urls.some((item) => item.includes(url))).toBe(true)
     }
-    expect(migrated!.favoriteSites[0]).toEqual(mine)
+    expect((migrated!.favoriteSites ?? [])[0]).toEqual(mine)
     expect(migrated!.pkStreamSitesV2).toBe(true)
     // With the flag stored, a removed site stays removed.
     const kept = normalizeSettings({
