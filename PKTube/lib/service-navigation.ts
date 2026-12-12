@@ -1,8 +1,10 @@
 export const FAB_SIZE = 44
 export const FAB_MARGIN = 14
 
-export type ServiceNavigationMode = 'floating' | 'stickers'
 export type StickerEdge = 'top' | 'bottom' | 'left' | 'right'
+
+/** How the floating service button unfolds its services. */
+export type ServiceMenuLayout = 'arc' | 'dock'
 
 export interface FabDock {
   edge: StickerEdge
@@ -19,12 +21,8 @@ export interface DockViewport {
 
 const clampFraction = (value: number) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0)
 
-export function normalizeServiceNavigationMode(value: unknown): ServiceNavigationMode {
-  return value === 'stickers' ? 'stickers' : 'floating'
-}
-
-export function normalizeStickerEdge(value: unknown): StickerEdge {
-  return value === 'top' || value === 'left' || value === 'right' ? value : 'bottom'
+export function normalizeServiceMenuLayout(value: unknown): ServiceMenuLayout {
+  return value === 'dock' ? 'dock' : 'arc'
 }
 
 /**
@@ -103,6 +101,48 @@ export function fabDockPosition(dock: FabDock, viewport: DockViewport, size: num
       return { left: margin + offset * roomX, top: viewport.top + margin }
     default:
       return { left: margin + offset * roomX, top: viewport.top + roomY + margin }
+  }
+}
+
+/**
+ * Room the dock takes when it unfolds beside the FAB. The strip stays on the
+ * FAB's edge and opens towards the roomier side of the button, so it never
+ * needs a separate grip: the button itself reveals it. It is sized to the room
+ * that is actually free, and the caller scrolls the overflow.
+ */
+export function fabDockStrip(
+  dock: FabDock,
+  viewport: DockViewport,
+  itemSize: number,
+  fabSize: number,
+  margin = 14,
+  gap = 10,
+): { left: number; top: number; width: number; height: number; horizontal: boolean; alignEnd: boolean } {
+  const fab = fabDockPosition(dock, viewport, fabSize, margin)
+  if (dock.edge === 'left' || dock.edge === 'right') {
+    const above = Math.max(0, fab.top - gap - margin)
+    const below = Math.max(0, viewport.height - viewport.bottom - fab.top - fabSize - gap - margin)
+    const openUp = above > below
+    return {
+      left: dock.edge === 'left' ? margin : viewport.width - itemSize - margin,
+      top: openUp ? margin : fab.top + fabSize + gap,
+      width: itemSize,
+      height: openUp ? above : below,
+      horizontal: false,
+      // Stickers hug the button, at the end of the strip that faces it.
+      alignEnd: openUp,
+    }
+  }
+  const before = Math.max(0, fab.left - gap - margin)
+  const after = Math.max(0, viewport.width - fab.left - fabSize - gap - margin)
+  const openLeft = before > after
+  return {
+    left: openLeft ? margin : fab.left + fabSize + gap,
+    top: dock.edge === 'top' ? viewport.top + margin : viewport.height - viewport.bottom - itemSize - margin,
+    width: openLeft ? before : after,
+    height: itemSize,
+    horizontal: true,
+    alignEnd: openLeft,
   }
 }
 

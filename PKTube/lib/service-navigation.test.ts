@@ -1,26 +1,22 @@
 import { describe, expect, it } from 'bun:test'
 import {
   fabDockPosition,
+  fabDockStrip,
   fabFanArc,
   fabFanReach,
   fabStackPosition,
-  normalizeServiceNavigationMode,
-  normalizeStickerEdge,
+  normalizeServiceMenuLayout,
   positionForDock,
   resolveFabDock,
   snapToEdge,
 } from './service-navigation'
 
 describe('service navigation settings', () => {
-  it('keeps supported modes and falls back to the existing floating button', () => {
-    expect(normalizeServiceNavigationMode('stickers')).toBe('stickers')
-    expect(normalizeServiceNavigationMode('bad')).toBe('floating')
-    expect(normalizeServiceNavigationMode(undefined)).toBe('floating')
-  })
-
-  it('accepts each edge and defaults to the bottom', () => {
-    for (const edge of ['top', 'bottom', 'left', 'right'] as const) expect(normalizeStickerEdge(edge)).toBe(edge)
-    expect(normalizeStickerEdge(null)).toBe('bottom')
+  it('opens an arc unless the dock was chosen', () => {
+    expect(normalizeServiceMenuLayout('dock')).toBe('dock')
+    expect(normalizeServiceMenuLayout('arc')).toBe('arc')
+    expect(normalizeServiceMenuLayout('bad')).toBe('arc')
+    expect(normalizeServiceMenuLayout(undefined)).toBe('arc')
   })
 
   it('snaps a button released near an edge back onto it', () => {
@@ -60,6 +56,37 @@ describe('service navigation settings', () => {
     const beside = fabStackPosition({ edge: 'bottom', offset: 0 }, 0, 40, viewport, 44)
     expect(beside.top).toBe(800 - 24 - 40 - 14)
     expect(beside.left).toBeGreaterThan(bottom.left + 44)
+  })
+
+  it('opens the dock beside the button, towards the roomier side of its edge', () => {
+    const viewport = { width: 400, height: 800, top: 0, bottom: 24 }
+    const size = 44
+    const margin = 14
+    const gap = 10
+
+    const rightBottom = fabDockStrip({ edge: 'right', offset: 1 }, viewport, size, size)
+    const rightBottomFab = fabDockPosition({ edge: 'right', offset: 1 }, viewport, size)
+    expect(rightBottom.horizontal).toBe(false)
+    expect(rightBottom.left).toBe(viewport.width - size - margin)
+    expect(rightBottom.top + rightBottom.height).toBe(rightBottomFab.top - gap)
+    expect(rightBottom.alignEnd).toBe(true)
+
+    const leftTop = fabDockStrip({ edge: 'left', offset: 0 }, viewport, size, size)
+    const leftTopFab = fabDockPosition({ edge: 'left', offset: 0 }, viewport, size)
+    expect(leftTop.left).toBe(margin)
+    expect(leftTop.top).toBe(leftTopFab.top + size + gap)
+    expect(leftTop.alignEnd).toBe(false)
+
+    const bottomRight = fabDockStrip({ edge: 'bottom', offset: 1 }, viewport, size, size)
+    const bottomRightFab = fabDockPosition({ edge: 'bottom', offset: 1 }, viewport, size)
+    expect(bottomRight.horizontal).toBe(true)
+    expect(bottomRight.top).toBe(viewport.height - viewport.bottom - size - margin)
+    expect(bottomRight.left + bottomRight.width).toBe(bottomRightFab.left - gap)
+    expect(bottomRight.alignEnd).toBe(true)
+
+    const topLeft = fabDockStrip({ edge: 'top', offset: 0 }, viewport, size, size)
+    expect(topLeft.left).toBe(fabDockPosition({ edge: 'top', offset: 0 }, viewport, size).left + size + gap)
+    expect(topLeft.alignEnd).toBe(false)
   })
 
   it('opens a quarter fan in a corner and a half fan in the middle of an edge', () => {

@@ -182,4 +182,13 @@ describe('settings', () => {
     })
     expect(custom?.showStarButtonInHeader).toBe(true)
   })
+
+  it('defaults the service menu to the arc and only accepts the dock', () => {
+    expect(getSettingsSnapshot({}).webServiceMenuLayout).toBe('arc')
+    const dock = normalizeSettings<Partial<SettingsSnapshot>>({ webServiceMenuLayout: 'dock' })
+    expect(dock?.webServiceMenuLayout).toBe('dock')
+    const legacy = { webServiceMenuLayout: 'stickers' } as unknown as Partial<SettingsSnapshot>
+    expect(getSettingsSnapshot(legacy).webServiceMenuLayout).toBe('arc')
+    expect(normalizeSettings(legacy)?.webServiceMenuLayout).toBe('arc')
+  })
 })

@@ -137,6 +137,13 @@
       "sensitivity": "Sensibilité des curseurs",
       "sensitivityHint": "Règle la vitesse des gestes de volume et de luminosité, dans YouTube comme dans le lecteur de flux. ÷2 est plus précis, 3× parcourt la plage en un geste court."
     },
+    "navigation": {
+      "label": "Bouton de services",
+      "layout": "Déploiement",
+      "layoutHint": "En arc de cercle autour du bouton, ou en dock le long du bord.",
+      "arc": "Arc",
+      "dock": "Dock"
+    },
     "floatingButtonColor": {
       "label": "Couleur du bouton flottant",
       "hint": "Choisis la couleur du bouton de services. Le changement s’applique immédiatement.",

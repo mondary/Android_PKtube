@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.149] - 2026-12-12
+
+### Added
+
+- Les réglages de l'interface proposent à nouveau le déploiement du bouton de services : en arc de cercle autour du bouton, ou en dock le long du bord. Le dock s'ouvre depuis le bouton lui-même, sans la petite poignée qui occupait le bord de l'écran.
+
 ## [2026.12.148] - 2026-12-12
 
 ### Added

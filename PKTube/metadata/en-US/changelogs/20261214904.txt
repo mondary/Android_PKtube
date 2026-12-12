@@ -1,0 +1,1 @@
+- Settings now let the services button unfold its services as an arc around the button or as a dock along the edge. The dock opens from the button itself, without the separate grip on the screen edge.

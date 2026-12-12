@@ -15,10 +15,10 @@ import { NouText } from '../NouText'
 import { NouLink } from '../link/NouLink'
 import {
   SettingsAppearanceContent,
-  SettingsFabColorContent,
   SettingsGeneralContent,
   SettingsNetworkContent,
   SettingsPkContent,
+  SettingsServiceNavigationContent,
   SettingsToolsContent,
   SettingsTransferContent,
   SettingsYouTubeContent,
@@ -378,7 +378,7 @@ export const SettingsTree = forwardRef<
       case 'interface':
         return (
           <View className="gap-6">
-            {nIf(isAndroid, <SettingsFabColorContent />)}
+            {nIf(isAndroid, <SettingsServiceNavigationContent />)}
             <SettingsAppearanceContent />
           </View>
         )

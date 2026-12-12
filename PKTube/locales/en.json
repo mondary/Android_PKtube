@@ -355,6 +355,13 @@
       "sensitivity": "Slider sensitivity",
       "sensitivityHint": "Sets how fast volume and brightness gestures move, in YouTube and in the stream player. ÷2 is more precise, 3× crosses the range with a short swipe."
     },
+    "navigation": {
+      "label": "Services button",
+      "layout": "Unfold style",
+      "layoutHint": "An arc around the button, or a dock along the edge.",
+      "arc": "Arc",
+      "dock": "Dock"
+    },
     "floatingButtonColor": {
       "label": "Floating button colour",
       "hint": "Choose the colour of the services button. The change applies immediately.",

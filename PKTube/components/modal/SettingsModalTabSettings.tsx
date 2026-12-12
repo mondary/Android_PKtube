@@ -682,35 +682,63 @@ export const SettingsPkContent = () => {
   )
 }
 
-export const SettingsFabColorContent = () => {
+const serviceMenuLayouts = ['arc', 'dock'] as const
+
+export const SettingsServiceNavigationContent = () => {
+  const tw = useTwColor()
+  const isDark = useColorScheme() !== 'light'
+  const layout = useValue(settings$.webServiceMenuLayout)
   const color = useValue(settings$.webFabColor)
   return (
-    <SettingsSection label={t('settings.floatingButtonColor.label')}>
-      <View className={`${surfaceCls} px-4 py-4`}>
-        <NouText className="text-sm leading-5 text-zinc-600 dark:text-zinc-400">
-          {t('settings.floatingButtonColor.hint')}
-        </NouText>
-        <View className="mt-4 flex-row flex-wrap gap-3">
-          {WEB_FAB_COLOR_SWATCHES.map((swatch) => {
-            const active = normalizeWebFabColor(color) === normalizeWebFabColor(swatch.value)
-            return (
-              <Pressable
-                key={swatch.id}
-                accessibilityRole="radio"
-                accessibilityLabel={t(`settings.floatingButtonColor.colors.${swatch.id}`)}
-                accessibilityState={{ checked: active }}
-                onPress={() => settings$.webFabColor.set(swatch.value)}
-                className={`h-11 w-11 items-center justify-center rounded-full border-2 ${
-                  active ? 'border-zinc-900 dark:border-white' : 'border-transparent'
-                }`}
-              >
-                <View className="h-7 w-7 rounded-full" style={{ backgroundColor: swatch.color }} />
-              </Pressable>
-            )
-          })}
+    <View className="gap-6">
+      <SettingsSection label={t('settings.navigation.label')}>
+        <View className={surfaceCls}>
+          <View className="flex-row items-center gap-3 px-4 py-4">
+            <View className={iconWrapCls}>
+              <MaterialIcons name="apps" color={isDark ? tw('zinc-300') : tw('slate-600')} size={18} />
+            </View>
+            <View className="flex-1">
+              <NouText className="font-medium">{t('settings.navigation.layout')}</NouText>
+              <NouText className="mt-1 text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+                {t('settings.navigation.layoutHint')}
+              </NouText>
+            </View>
+            <Segmented
+              options={[t('settings.navigation.arc'), t('settings.navigation.dock')]}
+              selectedIndex={serviceMenuLayouts.indexOf(layout)}
+              size={1}
+              onChange={(index) => settings$.webServiceMenuLayout.set(serviceMenuLayouts[index])}
+            />
+          </View>
         </View>
-      </View>
-    </SettingsSection>
+      </SettingsSection>
+      <SettingsSection label={t('settings.floatingButtonColor.label')}>
+        <View className={`${surfaceCls} px-4 py-4`}>
+          <NouText className="text-sm leading-5 text-zinc-600 dark:text-zinc-400">
+            {t('settings.floatingButtonColor.hint')}
+          </NouText>
+          <View className="mt-4 flex-row flex-wrap gap-3">
+            {WEB_FAB_COLOR_SWATCHES.map((swatch) => {
+              const active = normalizeWebFabColor(color) === normalizeWebFabColor(swatch.value)
+              return (
+                <Pressable
+                  key={swatch.id}
+                  accessibilityRole="radio"
+                  accessibilityLabel={t(`settings.floatingButtonColor.colors.${swatch.id}`)}
+                  accessibilityState={{ checked: active }}
+                  onPress={() => settings$.webFabColor.set(swatch.value)}
+                  className={`h-11 w-11 items-center justify-center rounded-full border-2 ${
+                    active ? 'border-zinc-900 dark:border-white' : 'border-transparent'
+                  }`}
+                >
+                  <View className="h-7 w-7 rounded-full" style={{ backgroundColor: swatch.color }} />
+                </Pressable>
+              )
+            })}
+          </View>
+        </View>
+      </SettingsSection>
+    </View>
   )
 }
 

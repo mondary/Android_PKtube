@@ -15,6 +15,7 @@ import { sanitizeStreamBufferMinutes, sanitizeStreamCacheMb, sanitizeStreamPrefe
 import { sanitizeUpdateChannel, type UpdateChannel } from '@/lib/update-channel'
 import { sanitizeWebServices, type OptionalWebService } from '@/lib/web-services'
 import { normalizeWebFabColor } from '@/lib/web-fab-color'
+import { normalizeServiceMenuLayout, type ServiceMenuLayout } from '@/lib/service-navigation'
 import {
   defaultToolbarButtonOrder,
   sanitizeToolbarButtonOrder,
@@ -107,6 +108,8 @@ export interface SettingsSnapshot {
   webServices: OptionalWebService[]
   /** Colour of the floating service button; null keeps the default indigo. */
   webFabColor: string | null
+  /** The floating button unfolds its services in an arc, or in a dock along its edge. */
+  webServiceMenuLayout: ServiceMenuLayout
   // 2026.12.11 reduces the header to History and Watch Later once, turns
   // Picture-in-Picture on, then the user's own toolbar toggles win again.
   pkToolbarV1: boolean
@@ -221,6 +224,7 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   data.language = normalizeI18nLanguage(data.language)
   data.webServices = sanitizeWebServices(data.webServices)
   data.webFabColor = normalizeWebFabColor(data.webFabColor)
+  data.webServiceMenuLayout = normalizeServiceMenuLayout(data.webServiceMenuLayout)
   data.webBookmarks = Array.isArray(data.webBookmarks)
     ? data.webBookmarks.filter(
         (site) => site && typeof site.name === 'string' && typeof site.url === 'string',
@@ -587,6 +591,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
     : [],
   webServices: sanitizeWebServices(value?.webServices),
   webFabColor: normalizeWebFabColor(value?.webFabColor),
+  webServiceMenuLayout: normalizeServiceMenuLayout(value?.webServiceMenuLayout),
   toolbarButtonOrder: sanitizeToolbarButtonOrder(value?.toolbarButtonOrder),
   toolbarMenuButtons: sanitizeToolbarMenuButtons(value?.toolbarMenuButtons),
   showMediaNotificationPrevButton:
@@ -667,6 +672,7 @@ export const settings$ = observable<Store>({
   webBookmarks: [],
   webServices: sanitizeWebServices(undefined),
   webFabColor: null,
+  webServiceMenuLayout: 'arc',
   webFabPosition: { x: 1, y: 1 },
   webLibrary: [],
   webLibrarySource: '',

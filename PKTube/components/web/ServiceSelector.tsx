@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BackHandler, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { BackHandler, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import Icon from '@react-native-vector-icons/material-design-icons'
@@ -8,7 +8,16 @@ import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { leaveWebBrowser, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
-import { FAB_MARGIN, FAB_SIZE, fabDockPosition, fabFanArc, fabFanReach, positionForDock, resolveFabDock } from '@/lib/service-navigation'
+import {
+  FAB_MARGIN,
+  FAB_SIZE,
+  fabDockPosition,
+  fabDockStrip,
+  fabFanArc,
+  fabFanReach,
+  positionForDock,
+  resolveFabDock,
+} from '@/lib/service-navigation'
 import { DEFAULT_WEB_FAB_COLOR } from '@/lib/web-fab-color'
 import { NouText } from '../NouText'
 
@@ -35,6 +44,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const { width, height } = useWindowDimensions()
   const saved = useValue(settings$.webFabPosition)
   const fabColor = useValue(settings$.webFabColor) || DEFAULT_WEB_FAB_COLOR
+  const menuLayout = useValue(settings$.webServiceMenuLayout)
   const enabledServices = useValue(settings$.webServices)
   const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
@@ -118,6 +128,46 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   }
 
   const button = { position: 'absolute' as const, width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center' as const, justifyContent: 'center' as const }
+  // The dock is a strip that opens beside the button, sized to its stickers so
+  // it stays attached to it; the button replaces the old separate grip.
+  const dockGap = 8
+  const strip = fabDockStrip(dock, viewport, SIZE, SIZE, MARGIN)
+  const stripContent = visibleServices.length * SIZE + Math.max(0, visibleServices.length - 1) * dockGap
+  const stripLength = Math.min(stripContent, strip.horizontal ? strip.width : strip.height)
+  const stripLeft = strip.horizontal && strip.alignEnd ? strip.left + strip.width - stripLength : strip.left
+  const stripTop = !strip.horizontal && strip.alignEnd ? strip.top + strip.height - stripLength : strip.top
+
+  const openService = (service: (typeof services)[number]) => {
+    setExpanded(false)
+    if (service.name === 'YouTube' || service.name === 'Music') {
+      leaveWebBrowser()
+      openServiceHome(service.url)
+    } else if (service.name === 'Paramètres') {
+      ui$.settingsModalOpen.set(true)
+    } else {
+      openWebBrowser(service.url, 'id' in service ? service.url : '')
+    }
+  }
+
+  const renderService = (service: (typeof services)[number], index: number, absolute: boolean) => (
+    <Pressable
+      key={service.name}
+      accessibilityRole="button"
+      accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
+      style={[
+        { width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: service.color, elevation: 2 },
+        absolute ? button : null,
+        absolute ? point(index) : null,
+      ]}
+      onPress={() => openService(service)}
+    >
+      {service.icon ? (
+        <Icon name={service.icon} color="white" size={25} />
+      ) : (
+        <NouText style={{ color: 'white', fontSize: 24 }}>𝕏</NouText>
+      )}
+    </Pressable>
+  )
 
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 12 }]} pointerEvents="box-none">
@@ -128,31 +178,22 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
             accessibilityLabel={t('web.closeServices')}
             onPress={() => setExpanded(false)}
           />
-          {visibleServices.map((service, index) => (
-            <Pressable
-              key={service.name}
-              accessibilityRole="button"
-              accessibilityLabel={'i18nKey' in service ? t(service.i18nKey) : service.name}
-              style={{ ...button, ...point(index), backgroundColor: service.color, elevation: 2 }}
-              onPress={() => {
-                setExpanded(false)
-                if (service.name === 'YouTube' || service.name === 'Music') {
-                  leaveWebBrowser()
-                  openServiceHome(service.url)
-                } else if (service.name === 'Paramètres') {
-                  ui$.settingsModalOpen.set(true)
-                } else {
-                  openWebBrowser(service.url, 'id' in service ? service.url : '')
-                }
+          {menuLayout === 'dock' ? (
+            <ScrollView
+              style={{ position: 'absolute', left: stripLeft, top: stripTop, width: strip.horizontal ? stripLength : SIZE, height: strip.horizontal ? SIZE : stripLength }}
+              contentContainerStyle={{
+                gap: dockGap,
+                flexDirection: strip.horizontal ? (strip.alignEnd ? 'row-reverse' : 'row') : strip.alignEnd ? 'column-reverse' : 'column',
+                alignItems: 'center',
               }}
+              showsHorizontalScrollIndicator={false}
+              showsVerticalScrollIndicator={false}
             >
-              {service.icon ? (
-                <Icon name={service.icon} color="white" size={25} />
-              ) : (
-                <NouText style={{ color: 'white', fontSize: 24 }}>𝕏</NouText>
-              )}
-            </Pressable>
-          ))}
+              {visibleServices.map((service, index) => renderService(service, index, false))}
+            </ScrollView>
+          ) : (
+            visibleServices.map((service, index) => renderService(service, index, true))
+          )}
         </>
       )}
       <View
