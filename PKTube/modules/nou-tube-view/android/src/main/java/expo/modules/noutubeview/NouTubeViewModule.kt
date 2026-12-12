@@ -321,6 +321,9 @@ class NouTubeViewModule : Module() {
     // A stream detected in the browser, saved with the headers its page sends.
     // yt-dlp merges HLS and DASH; a direct file is saved as it is.
     AsyncFunction("downloadStream") Coroutine { url: String, referer: String, userAgent: String, cookies: String ->
+      val context = appContext.reactContext ?: throw IllegalStateException("Application context unavailable")
+      val notification = StreamDownloadNotification(context, url)
+      notification.progress(Float.NaN)
       val headers = buildMap {
         if (referer.isNotBlank()) put("Referer", referer)
         if (userAgent.isNotBlank()) put("User-Agent", userAgent)
@@ -333,6 +336,7 @@ class NouTubeViewModule : Module() {
           android.os.Environment.DIRECTORY_DOWNLOADS,
           false,
           { progress, etaInSeconds, line ->
+            notification.progress(progress)
             sendEvent("downloadProgress", mapOf(
               "url" to url,
               "progress" to progress,
@@ -344,6 +348,7 @@ class NouTubeViewModule : Module() {
           },
           headers,
         )
+        notification.complete(result.savedPath)
         sendEvent("downloadProgress", mapOf(
           "url" to url,
           "progress" to 100f,
@@ -355,6 +360,7 @@ class NouTubeViewModule : Module() {
         ))
         mapOf("savedPath" to result.savedPath)
       } catch (e: Throwable) {
+        notification.fail()
         sendEvent("downloadProgress", mapOf(
           "url" to url,
           "progress" to 0f,

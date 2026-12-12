@@ -1,0 +1,1 @@
+- Vidéocaster downloads now show Android notifications for preparation, progress, completion or failure, and report when notifications are disabled.

@@ -5,7 +5,7 @@ import PKWebModule, { type CastResult, type VideoPlayerResult, type VideoSource 
 import NouTubeViewModule from '@/modules/nou-tube-view'
 import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
-import { downloads$ } from '@/states/downloads'
+import { downloads$, failDownload } from '@/states/downloads'
 import { isResumable, streamRecordKey, type WebStreamRecord } from './web-history'
 import { streamGroup, streamLabel } from './web-streams'
 import { saveWebStreamRecord, webResume$, type PendingWebResume } from '@/states/web-history'
@@ -166,7 +166,7 @@ export function resumeWebStream(record: WebStreamRecord) {
  * Saves a stream detected in the browser. yt-dlp merges HLS and DASH, and
  * sends the page's referer and user agent with the request.
  */
-export function downloadWebStream(video: {
+export async function downloadWebStream(video: {
   url: string
   title?: string
   referer?: string
@@ -175,6 +175,10 @@ export function downloadWebStream(video: {
 }) {
   if (!/^https?:\/\//i.test(video.url)) {
     showToast(i18next.t('web.downloadUnsupported'))
+    return
+  }
+  if (downloads$[video.url].phase.peek() === 'downloading') {
+    showToast(i18next.t('web.downloadAlreadyRunning'))
     return
   }
   const download = (NouTubeViewModule as {
@@ -194,10 +198,21 @@ export function downloadWebStream(video: {
     errorMsg: '',
     savedPath: '',
   })
-  showToast(i18next.t('web.downloadStarted'))
-  download(video.url, video.referer || '', video.userAgent || '', '').catch(() => {
-    // The native side reports the failure with its own progress line.
-  })
+  if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
+    const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS)
+      .catch(() => PermissionsAndroid.RESULTS.DENIED)
+    if (granted !== PermissionsAndroid.RESULTS.GRANTED) showToast(i18next.t('web.downloadNoNotifications'))
+  }
+  showToast(i18next.t('web.downloadPreparing'))
+  try {
+    const result = await download(video.url, video.referer || '', video.userAgent || '', '')
+    if (!result?.savedPath) throw new Error('No downloaded file')
+    downloads$[video.url].assign({ phase: 'done', progress: 100, savedPath: result.savedPath })
+    showToast(i18next.t('web.downloadComplete'))
+  } catch {
+    failDownload(video.url, i18next.t('web.downloadFailed'))
+    showToast(i18next.t('web.downloadFailed'))
+  }
 }
 
 /** Sends a detected stream to a Cast device; the phone player is untouched. */

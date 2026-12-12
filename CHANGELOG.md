@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.146] - 2026-12-12
+
+### Fixed
+
+- Téléchargements de Vidéocaster : notification Android de préparation, progression, réussite ou échec ; message explicite si les notifications sont refusées. Le fichier est annoncé enregistré uniquement après sa copie dans Téléchargements.
+
 ## [2026.12.145] - 2026-12-12
 
 ### Added
