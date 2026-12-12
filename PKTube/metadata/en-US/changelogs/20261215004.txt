@@ -1,0 +1,1 @@
+- When the services dock does not fit entirely along the edge, it now shows the stickers nearest the button first and scrolls towards the other end.

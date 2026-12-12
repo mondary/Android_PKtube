@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { BackHandler, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
@@ -49,6 +49,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
   const [drag, setDrag] = useState({ x: 0, y: 0 })
+  const stripRef = useRef<ComponentRef<typeof ScrollView>>(null)
   // The selector's parent already sits inside the status bar; only the bottom
   // inset is added to the movement room, as it was before docking.
   const viewport = { width, height, top: 0, bottom: insets.top + insets.bottom }
@@ -180,16 +181,22 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
           />
           {menuLayout === 'dock' ? (
             <ScrollView
+              ref={stripRef}
               style={{ position: 'absolute', left: stripLeft, top: stripTop, width: strip.horizontal ? stripLength : SIZE, height: strip.horizontal ? SIZE : stripLength }}
               contentContainerStyle={{
                 gap: dockGap,
-                flexDirection: strip.horizontal ? (strip.alignEnd ? 'row-reverse' : 'row') : strip.alignEnd ? 'column-reverse' : 'column',
+                flexDirection: strip.horizontal ? 'row' : 'column',
                 alignItems: 'center',
+              }}
+              // The strip is attached at the button end: show that end first
+              // when the full dock does not fit.
+              onContentSizeChange={() => {
+                if (strip.alignEnd) stripRef.current?.scrollToEnd({ animated: false })
               }}
               showsHorizontalScrollIndicator={false}
               showsVerticalScrollIndicator={false}
             >
-              {visibleServices.map((service, index) => renderService(service, index, false))}
+              {(strip.alignEnd ? [...visibleServices].reverse() : visibleServices).map((service, index) => renderService(service, index, false))}
             </ScrollView>
           ) : (
             visibleServices.map((service, index) => renderService(service, index, true))

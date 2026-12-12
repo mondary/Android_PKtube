@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.150] - 2026-12-12
+
+### Fixed
+
+- Le dock de services montre d'abord les stickers proches du bouton lorsqu'il ne tient pas entièrement le long du bord, puis se fait défiler vers l'autre extrémité.
+
 ## [2026.12.149] - 2026-12-12
 
 ### Added
