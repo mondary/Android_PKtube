@@ -23,10 +23,11 @@ function formatReleaseDate(value: string) {
   }).format(date)
 }
 
-export const SettingsChangelogContent = () => {
+export const SettingsChangelogContent = ({ limit }: { limit?: number } = {}) => {
   const tw = useTwColor()
   const currentVersion = `v${isWeb ? desktopVersion : version}`
   const { data, isLoading, isError, refetch, isFetching } = useQuery(getReleaseFeedQuery())
+  const entries = limit ? data?.slice(0, limit) : data
 
   if (isLoading) {
     return (
@@ -51,7 +52,7 @@ export const SettingsChangelogContent = () => {
     )
   }
 
-  if (!data?.length) {
+  if (!entries?.length) {
     return (
       <View className={surfaceCls}>
         <NouText className="px-4 py-4 text-sm text-zinc-600 dark:text-zinc-400">{t('changelog.empty')}</NouText>
@@ -61,7 +62,7 @@ export const SettingsChangelogContent = () => {
 
   return (
     <View className="gap-4">
-      {data.map((entry) => {
+      {entries.map((entry) => {
         const isCurrent = entry.tag === currentVersion
 
         return (

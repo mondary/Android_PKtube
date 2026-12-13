@@ -1,1 +1,5 @@
-Playing tabs are now marked in PK Vidéocaster. The Cast remote offers playback, 10-second skips and speed when supported by the receiver.
+<ul>
+<li>Les onglets de PK Vidéocaster qui lisent un média portent un badge « En lecture », y compris les onglets de services normalement masqués.</li>
+<li>Une télécommande Cast sur le téléphone : lecture, pause, barre de progression, sauts de 10 secondes et vitesse quand le récepteur la gère.</li>
+<li>La qualité du flux reste choisie par la télévision et le flux.</li>
+</ul>

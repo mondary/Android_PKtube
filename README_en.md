@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.157** · Android · arm64
+Version **2026.12.158** · Android · arm64
 
 In PK Vidéocaster, playing tabs are marked. The Cast remote provides play, pause, 10-second skips, TV volume, playback speed and a quality picker that keeps the current position.
 

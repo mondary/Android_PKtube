@@ -16,6 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A release without real notes shows as "no release notes" in the app:
+      # refuse it instead of publishing a silent update.
+      - name: check release notes
+        run: |
+          code=$(jq -r '.versionCode' PKTube/package.json)
+          notes="PKTube/metadata/en-US/changelogs/${code}04.txt"
+          test -s "$notes" || { echo "::error::Missing release notes: $notes"; exit 1; }
+          if grep -Eq '^(ADD|FIX|REFACTO|MAJ):' "$notes"; then
+            echo "::error::$notes holds a commit subject, not release notes"
+            exit 1
+          fi
+          echo "Release notes: $notes"
+
       - uses: actions/setup-node@v6
         with:
           node-version: 22

@@ -12,6 +12,7 @@
   "changelog": {
     "label": "Changelog",
     "hint": "Recent releases and fixes from GitHub.",
+    "seeAll": "See the full history",
     "loading": "Loading release notes...",
     "error": "Failed to load release notes.",
     "retry": "Retry",

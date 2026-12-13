@@ -308,6 +308,19 @@ export const SettingsTree = forwardRef<
                 </Pressable>,
               )}
             </View>
+            {/* What the update button promises: the latest notes, right under it. */}
+            <SettingsSection label={t('changelog.label')}>
+              <SettingsChangelogContent limit={3} />
+              <View className={surfaceCls}>
+                <SettingsNavRow
+                  title={t('changelog.seeAll')}
+                  description={t('changelog.hint')}
+                  icon="notes"
+                  onPress={() => pushPage('changelog')}
+                  isLast
+                />
+              </View>
+            </SettingsSection>
             <View className={surfaceCls}>
               <SettingsNavRow
                 title={t('settings.groupYouTube')}
@@ -438,12 +451,6 @@ export const SettingsTree = forwardRef<
             )}
             <SettingsSection label={t('about.help')}>
               <View className={surfaceCls}>
-                <SettingsNavRow
-                  title={t('changelog.label')}
-                  description={t('changelog.hint')}
-                  icon="notes"
-                  onPress={() => pushPage('changelog')}
-                />
                 <SettingsNavRow
                   title={t('about.faq')}
                   description={t('about.faqHint')}

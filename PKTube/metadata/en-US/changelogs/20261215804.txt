@@ -1,0 +1,4 @@
+<ul>
+<li>Le journal des modifications s’affiche sous le bouton « Vérifier les mises à jour » dans les réglages.</li>
+<li>Les notes de version s’affichent même lorsqu’elles sont rédigées en paragraphes : l’application n’annonce plus qu’il n’y en a pas.</li>
+</ul>

@@ -39,6 +39,18 @@ function extractListItems(content: string) {
   return items
 }
 
+/**
+ * A release body is not always a bullet list: a plain paragraph is still a
+ * note. Without this fallback the app showed "no release notes" while the
+ * GitHub release did describe the version.
+ */
+function extractParagraphs(content: string) {
+  return decodeEntities(content)
+    .split(/<\/(?:p|div|h[1-6])>|<br\s*\/?>/i)
+    .map(stripTags)
+    .filter(Boolean)
+}
+
 export function parseReleaseFeed(xml: string) {
   return [...xml.matchAll(entryPattern)]
     .map((match) => {
@@ -46,7 +58,9 @@ export function parseReleaseFeed(xml: string) {
       const tag = extractTag(entry, 'title')
       const updatedAt = extractTag(entry, 'updated')
       const url = extractLinkHref(entry)
-      const items = extractListItems(extractTag(entry, 'content'))
+      const content = extractTag(entry, 'content')
+      const bullets = extractListItems(content)
+      const items = bullets.length ? bullets : extractParagraphs(content)
 
       if (!tag || !updatedAt || !url) {
         return null

@@ -1,1 +1,7 @@
-The Cast remote stays reachable from the address bar and adds TV volume, a quality picker and a stop button.
+<ul>
+<li>La télécommande Cast reste accessible depuis la barre d’adresse tant que la TV est connectée.</li>
+<li>Volume et coupure du son de la télévision réglés depuis le téléphone.</li>
+<li>Choix de la qualité : passer d’un flux détecté à l’autre sans perdre la position ni la vitesse.</li>
+<li>Boutons Arrêter et Déconnecter la TV depuis la télécommande.</li>
+<li>Un flux remplacé reprend à la même position et à la même vitesse.</li>
+</ul>

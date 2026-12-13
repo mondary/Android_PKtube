@@ -595,6 +595,7 @@
   "changelog": {
     "label": "Journal des modifications",
     "hint": "Dernières versions et corrections publiées sur GitHub.",
+    "seeAll": "Voir tout l’historique",
     "loading": "Chargement des notes de mise à jour...",
     "error": "Impossible de charger les notes de mise à jour.",
     "retry": "Réessayer",

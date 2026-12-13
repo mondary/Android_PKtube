@@ -1,5 +1,16 @@
 # Changelog PKTube
 
+## [2026.12.158] - 2026-12-13
+
+### Added
+
+- Le journal des modifications s’affiche directement sous le bouton « Vérifier les mises à jour » des réglages, avec les trois dernières versions et un lien vers l’historique complet.
+
+### Fixed
+
+- Les notes de version rédigées en paragraphes s’affichent enfin : l’application annonçait « aucune note de mise à jour » alors que la release GitHub les contenait.
+- Une release sans notes réelles fait échouer le build au lieu de publier une mise à jour muette.
+
 ## [2026.12.157] - 2026-12-13
 
 ### Added
