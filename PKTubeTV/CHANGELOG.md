@@ -1,0 +1,42 @@
+# Changelog PKTube TV
+
+## [2026.12.160] - 2026-12-13
+
+### Added
+
+- Bouton « Vérifier les mises à jour » dans l'accueil TV : téléchargement d'un APK TV publié, vérification du package, de la version et de la signature, puis confirmation par l'installateur Android.
+
+## [2026.12.159] - 2026-12-13
+
+### Added
+
+- Filtrage expérimental des réponses publicitaires YouTube et tentative de passer les publicités ignorables, repris de PKTube mobile lorsque la WebView prend en charge les scripts au démarrage.
+
+### Limitations
+
+- Le blocage ne garantit pas la disparition de toutes les publicités ; la lecture et le filtrage doivent être vérifiés sur la box. Les flux Cast reçus ne passent pas par la WebView YouTube.
+
+## [2026.12.158] - 2026-12-13
+
+### Added
+
+- Intégration expérimentale Google Cast Connect et lecteur Media3 pour les flux envoyés à la TV.
+
+### Limitations
+
+- Un identifiant Google Cast, l'association du package TV et l'enregistrement de la box de test restent nécessaires ; l'émetteur mobile doit également être adapté. La réception n'est pas encore validée.
+
+## [2026.12.157] - 2026-12-13
+
+### Added
+
+- Prototype Android TV séparé : accueil pilotable à la télécommande, accès à YouTube TV et raccourcis Vidéocaster.
+
+### Fixed
+
+- La page YouTube conserve son propre choix de consentement. Les liens externes sont limités aux domaines YouTube, et les commandes média distinguent lecture et pause.
+
+### Limitations
+
+- La navigation et la lecture sur les sites Vidéocaster ne sont pas encore validées à la télécommande sur un téléviseur.
+- Ce prototype ne reprend pas encore la détection de flux, le lecteur natif ni les favoris du téléphone.
