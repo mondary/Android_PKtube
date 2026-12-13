@@ -2,9 +2,9 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.156** · Android · arm64
+Version **2026.12.157** · Android · arm64
 
-Dans PK Vidéocaster, les onglets en lecture sont signalés. La télécommande Cast permet de lire, mettre en pause et naviguer de 10 secondes ; la vitesse dépend du récepteur et la qualité du flux est gérée par celui-ci.
+Dans PK Vidéocaster, les onglets en lecture sont signalés. La télécommande Cast permet de lire, mettre en pause, naviguer de 10 secondes, régler le volume, changer la vitesse et choisir parmi les flux détectés sans repartir du début.
 
 PKTube est une application Android pour YouTube et YouTube Music.
 

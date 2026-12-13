@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.157] - 2026-12-13
+
+### Added
+
+- La télécommande Cast reste accessible depuis la barre d’adresse pendant la diffusion : nom de l’appareil, volume de la TV, vitesses, arrêt de la diffusion et choix de la qualité parmi les flux détectés. Changer de flux reprend à la position en cours.
+
 ## [2026.12.156] - 2026-12-13
 
 ### Added

@@ -28,7 +28,7 @@ declare class PKWebModule {
   ): Promise<VideoPlayerResult>
   /** Closes the Android player, corner player included. */
   closeVideo(): Promise<void>
-  castVideo(url: string, title: string): Promise<CastResult>
+  castVideo(url: string, title: string, positionMs: number, rate: number): Promise<CastResult>
   castStatus(): Promise<CastStatus>
   castControl(action: string, value: number): Promise<boolean>
   setFullscreenBars(hidden: boolean): Promise<void>
@@ -46,6 +46,22 @@ declare class PKWebModule {
   addListener(eventName: string, listener: (payload: any) => void): PlayerEvent
 }
 
-export type CastStatus = { connected: boolean; loaded?: boolean; title?: string; url?: string; playing?: boolean; position?: number; duration?: number; seekable?: boolean; rateSupported?: boolean; rate?: number }
+export type CastStatus = {
+  connected: boolean
+  loaded?: boolean
+  device?: string
+  title?: string
+  url?: string
+  playing?: boolean
+  position?: number
+  duration?: number
+  seekable?: boolean
+  rateSupported?: boolean
+  rate?: number
+  volume?: number
+  muted?: boolean
+  volumeSupported?: boolean
+  muteSupported?: boolean
+}
 
 export default requireNativeModule<PKWebModule>('PKWeb')

@@ -6,7 +6,7 @@ import android.app.Activity
 object PKCast {
   const val supported = false
 
-  fun cast(activity: Activity, url: String, title: String): Map<String, Any> =
+  fun cast(activity: Activity, url: String, title: String, positionMs: Double, rate: Double): Map<String, Any> =
     mapOf("started" to false, "reason" to "unavailable")
 
   fun status(activity: Activity): Map<String, Any> = mapOf("connected" to false)

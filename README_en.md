@@ -2,9 +2,9 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.156** · Android · arm64
+Version **2026.12.157** · Android · arm64
 
-In PK Vidéocaster, playing tabs are marked. The Cast remote provides play, pause and 10-second skips; playback speed depends on the receiver, which manages stream quality.
+In PK Vidéocaster, playing tabs are marked. The Cast remote provides play, pause, 10-second skips, TV volume, playback speed and a quality picker that keeps the current position.
 
 PKTube is an Android app for YouTube and YouTube Music.
 

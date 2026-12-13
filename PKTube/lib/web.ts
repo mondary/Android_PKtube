@@ -253,7 +253,10 @@ export async function downloadWebStream(video: {
 }
 
 /** Sends a detected stream to a Cast device; the phone player is untouched. */
-export async function castWebStream(video: { url: string; title: string }): Promise<CastResult> {
+export async function castWebStream(
+  video: { url: string; title: string },
+  options: { positionMs?: number; rate?: number } = {},
+): Promise<CastResult> {
   // Android 16 gates mDNS discovery behind the local network permission.
   if (Platform.OS === 'android' && Number(Platform.Version) >= 36) {
     const request = PermissionsAndroid.request as unknown as (permission: string) => Promise<string>
@@ -263,7 +266,12 @@ export async function castWebStream(video: { url: string; title: string }): Prom
       return { started: false, reason: 'unavailable' }
     }
   }
-  const result = await PKWebModule.castVideo(video.url, video.title)
+  const result = await PKWebModule.castVideo(
+    video.url,
+    video.title,
+    Math.max(0, options.positionMs ?? 0),
+    options.rate ?? 1,
+  )
   if (result.started) {
     showToast(i18next.t(result.reason === 'chooser' ? 'web.castChooseDevice' : 'web.castStarted'))
   } else if (result.reason === 'unsupported') {

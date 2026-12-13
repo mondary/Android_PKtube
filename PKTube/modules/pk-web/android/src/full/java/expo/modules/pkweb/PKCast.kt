@@ -36,23 +36,35 @@ class PKCastOptionsProvider : OptionsProvider {
 object PKCast {
   const val supported = true
 
-  private data class Pending(val url: String, val mime: String, val title: String)
+  private data class Pending(
+    val url: String,
+    val mime: String,
+    val title: String,
+    /** Kept when another stream of the same film replaces the current one. */
+    val positionMs: Long,
+    val rate: Double,
+  )
 
   private var pending: Pending? = null
   private var listener: SessionManagerListener<CastSession>? = null
 
-  private fun client(activity: Activity) = try {
+  private fun session(activity: Activity) = try {
     if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity) != ConnectionResult.SUCCESS) null
     else CastContext.getSharedInstance(activity).sessionManager.currentCastSession
-      ?.takeIf { it.isConnected }?.remoteMediaClient
+      ?.takeIf { it.isConnected }
   } catch (_: Exception) { null }
 
   fun status(activity: Activity): Map<String, Any> {
-    val client = client(activity) ?: return mapOf("connected" to false)
+    val session = session(activity) ?: return mapOf("connected" to false)
+    val client = session.remoteMediaClient
+      ?: return mapOf("connected" to true, "loaded" to false, "device" to (session.castDevice?.friendlyName ?: ""))
     val status = client.mediaStatus
+    val volume = runCatching { session.volume }.getOrElse { status?.streamVolume ?: 1.0 }
+    val muted = runCatching { session.isMute }.getOrElse { status?.isMute ?: false }
     return mapOf(
       "connected" to true,
       "loaded" to (status?.mediaInfo != null),
+      "device" to (session.castDevice?.friendlyName ?: ""),
       "title" to (status?.mediaInfo?.metadata?.getString(MediaMetadata.KEY_TITLE) ?: ""),
       "url" to (status?.mediaInfo?.contentId ?: ""),
       "playing" to (status?.playerState == MediaStatus.PLAYER_STATE_PLAYING),
@@ -61,11 +73,24 @@ object PKCast {
       "seekable" to (status?.isMediaCommandSupported(MediaStatus.COMMAND_SEEK) == true),
       "rateSupported" to (status?.isMediaCommandSupported(MediaStatus.COMMAND_PLAYBACK_RATE) == true),
       "rate" to (status?.playbackRate ?: 1.0),
+      "volume" to volume,
+      "muted" to muted,
+      "volumeSupported" to true,
+      "muteSupported" to true,
     )
   }
 
   fun control(activity: Activity, action: String, value: Double): Boolean {
-    val client = client(activity) ?: return false
+    if (action == "disconnect") {
+      return try {
+        CastContext.getSharedInstance(activity).sessionManager.endCurrentSession(true)
+        true
+      } catch (_: Exception) {
+        false
+      }
+    }
+    val session = session(activity) ?: return false
+    val client = session.remoteMediaClient ?: return false
     val status = client.mediaStatus ?: return false
     when (action) {
       "play" -> client.play()
@@ -78,12 +103,31 @@ object PKCast {
         if (!status.isMediaCommandSupported(MediaStatus.COMMAND_PLAYBACK_RATE) || value !in 0.5..2.0) return false
         client.setPlaybackRate(value)
       }
+      "volume" -> {
+        val level = value.coerceIn(0.0, 1.0)
+        try {
+          if (status.isMediaCommandSupported(MediaStatus.COMMAND_SET_VOLUME)) client.setStreamVolume(level)
+          else session.setVolume(level)
+        } catch (_: Exception) {
+          return false
+        }
+      }
+      "mute" -> {
+        val muted = value > 0.5
+        try {
+          if (status.isMediaCommandSupported(MediaStatus.COMMAND_TOGGLE_MUTE)) client.setStreamMute(muted)
+          else session.setMute(muted)
+        } catch (_: Exception) {
+          return false
+        }
+      }
+      "stop" -> client.stop()
       else -> return false
     }
     return true
   }
 
-  fun cast(activity: Activity, url: String, title: String): Map<String, Any> {
+  fun cast(activity: Activity, url: String, title: String, positionMs: Double, rate: Double): Map<String, Any> {
     val mime = mimeType(url) ?: return mapOf("started" to false, "reason" to "unsupported")
     // Without Play Services, CastContext would block the main thread for
     // several seconds before failing: answer straight away instead.
@@ -95,12 +139,13 @@ object PKCast {
     } catch (error: Exception) {
       return mapOf("started" to false, "reason" to "unavailable")
     }
+    val job = Pending(url, mime, title, positionMs.toLong().coerceAtLeast(0), rate.takeIf { it > 0 } ?: 1.0)
     val session = context.sessionManager.currentCastSession
     if (session != null && session.isConnected) {
-      load(session, Pending(url, mime, title))
+      load(session, job)
       return mapOf("started" to true, "reason" to "connected")
     }
-    pending = Pending(url, mime, title)
+    pending = job
     ensureListener(context)
     // The chooser lists the Cast devices; the session listener loads the media
     // as soon as the receiver connects.
@@ -144,7 +189,11 @@ object PKCast {
       .setContentType(job.mime)
       .setMetadata(metadata)
       .build()
-    client.load(media, MediaLoadOptions.Builder().setAutoplay(true).build())
+    client.load(media, MediaLoadOptions.Builder()
+      .setAutoplay(true)
+      .setPlayPosition(job.positionMs)
+      .setPlaybackRate(job.rate.coerceIn(0.5, 2.0))
+      .build())
   }
 
   private fun mimeType(url: String): String? {

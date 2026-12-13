@@ -30,10 +30,26 @@ class PKWebModule {
   closeVideo(): Promise<void> {
     return Promise.resolve()
   }
-  castVideo(_url: string, _title: string): Promise<CastResult> {
+  castVideo(_url: string, _title: string, _positionMs: number, _rate: number): Promise<CastResult> {
     return Promise.resolve({ started: false, reason: 'unavailable' })
   }
-  castStatus(): Promise<{ connected: boolean; loaded?: boolean; title?: string; url?: string; playing?: boolean; position?: number; duration?: number; seekable?: boolean; rateSupported?: boolean; rate?: number }> {
+  castStatus(): Promise<{
+    connected: boolean
+    loaded?: boolean
+    device?: string
+    title?: string
+    url?: string
+    playing?: boolean
+    position?: number
+    duration?: number
+    seekable?: boolean
+    rateSupported?: boolean
+    rate?: number
+    volume?: number
+    muted?: boolean
+    volumeSupported?: boolean
+    muteSupported?: boolean
+  }> {
     return Promise.resolve({ connected: false })
   }
   castControl(_action: string, _value: number): Promise<boolean> {

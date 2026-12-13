@@ -112,9 +112,11 @@ class PKWebModule : Module() {
     }
 
     // The detected stream goes to the Cast device; the phone keeps its own player.
-    AsyncFunction("castVideo") Coroutine { url: String, title: String ->
+    // A stream chosen while casting replaces the media on the same receiver and
+    // resumes at the same position, which is how the remote changes quality.
+    AsyncFunction("castVideo") Coroutine { url: String, title: String, positionMs: Double, rate: Double ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
-      onMain { PKCast.cast(activity, url, title) }
+      onMain { PKCast.cast(activity, url, title, positionMs, rate) }
     }
 
     AsyncFunction("castStatus") Coroutine { ->
