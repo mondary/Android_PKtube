@@ -33,6 +33,12 @@ class PKWebModule {
   castVideo(_url: string, _title: string): Promise<CastResult> {
     return Promise.resolve({ started: false, reason: 'unavailable' })
   }
+  castStatus(): Promise<{ connected: boolean; loaded?: boolean; title?: string; url?: string; playing?: boolean; position?: number; duration?: number; seekable?: boolean; rateSupported?: boolean; rate?: number }> {
+    return Promise.resolve({ connected: false })
+  }
+  castControl(_action: string, _value: number): Promise<boolean> {
+    return Promise.resolve(false)
+  }
   setFullscreenBars(_hidden: boolean): Promise<void> {
     return Promise.resolve()
   }

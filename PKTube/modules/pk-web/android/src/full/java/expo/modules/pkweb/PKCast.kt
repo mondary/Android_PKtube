@@ -7,6 +7,7 @@ import com.google.android.gms.cast.CastMediaControlIntent
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadOptions
 import com.google.android.gms.cast.MediaMetadata
+import com.google.android.gms.cast.MediaStatus
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastOptions
 import com.google.android.gms.cast.framework.CastSession
@@ -39,6 +40,48 @@ object PKCast {
 
   private var pending: Pending? = null
   private var listener: SessionManagerListener<CastSession>? = null
+
+  private fun client(activity: Activity) = try {
+    if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity) != ConnectionResult.SUCCESS) null
+    else CastContext.getSharedInstance(activity).sessionManager.currentCastSession
+      ?.takeIf { it.isConnected }?.remoteMediaClient
+  } catch (_: Exception) { null }
+
+  fun status(activity: Activity): Map<String, Any> {
+    val client = client(activity) ?: return mapOf("connected" to false)
+    val status = client.mediaStatus
+    return mapOf(
+      "connected" to true,
+      "loaded" to (status?.mediaInfo != null),
+      "title" to (status?.mediaInfo?.metadata?.getString(MediaMetadata.KEY_TITLE) ?: ""),
+      "url" to (status?.mediaInfo?.contentId ?: ""),
+      "playing" to (status?.playerState == MediaStatus.PLAYER_STATE_PLAYING),
+      "position" to client.approximateStreamPosition,
+      "duration" to client.streamDuration.coerceAtLeast(0),
+      "seekable" to (status?.isMediaCommandSupported(MediaStatus.COMMAND_SEEK) == true),
+      "rateSupported" to (status?.isMediaCommandSupported(MediaStatus.COMMAND_PLAYBACK_RATE) == true),
+      "rate" to (status?.playbackRate ?: 1.0),
+    )
+  }
+
+  fun control(activity: Activity, action: String, value: Double): Boolean {
+    val client = client(activity) ?: return false
+    val status = client.mediaStatus ?: return false
+    when (action) {
+      "play" -> client.play()
+      "pause" -> client.pause()
+      "seek" -> {
+        if (!status.isMediaCommandSupported(MediaStatus.COMMAND_SEEK)) return false
+        client.seek(value.toLong().coerceIn(0, client.streamDuration.coerceAtLeast(0)))
+      }
+      "rate" -> {
+        if (!status.isMediaCommandSupported(MediaStatus.COMMAND_PLAYBACK_RATE) || value !in 0.5..2.0) return false
+        client.setPlaybackRate(value)
+      }
+      else -> return false
+    }
+    return true
+  }
 
   fun cast(activity: Activity, url: String, title: String): Map<String, Any> {
     val mime = mimeType(url) ?: return mapOf("started" to false, "reason" to "unsupported")

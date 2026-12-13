@@ -8,4 +8,7 @@ object PKCast {
 
   fun cast(activity: Activity, url: String, title: String): Map<String, Any> =
     mapOf("started" to false, "reason" to "unavailable")
+
+  fun status(activity: Activity): Map<String, Any> = mapOf("connected" to false)
+  fun control(activity: Activity, action: String, value: Double): Boolean = false
 }

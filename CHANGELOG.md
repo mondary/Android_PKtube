@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.156] - 2026-12-13
+
+### Added
+
+- Les onglets de PK Vidéocaster signalent les médias en cours de lecture.
+- Télécommande Cast sur le téléphone : lecture, pause, sauts de 10 secondes et vitesse lorsque le récepteur la permet. La qualité reste gérée par le récepteur et le flux.
+
 ## [2026.12.155] - 2026-12-13
 
 ### Added

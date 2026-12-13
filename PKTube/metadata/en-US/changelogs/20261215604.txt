@@ -1,0 +1,1 @@
+Playing tabs are now marked in PK Vidéocaster. The Cast remote offers playback, 10-second skips and speed when supported by the receiver.

@@ -117,6 +117,15 @@ class PKWebModule : Module() {
       onMain { PKCast.cast(activity, url, title) }
     }
 
+    AsyncFunction("castStatus") Coroutine { ->
+      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
+      onMain { PKCast.status(activity) }
+    }
+    AsyncFunction("castControl") Coroutine { action: String, value: Double ->
+      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
+      onMain { PKCast.control(activity, action, value) }
+    }
+
     // A page player in fullscreen gets the whole screen: no status or
     // navigation bar, a swipe brings them back.
     AsyncFunction("setFullscreenBars") Coroutine { hidden: Boolean ->

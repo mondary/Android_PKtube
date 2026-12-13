@@ -486,6 +486,28 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const [address, setAddress] = useState(target)
   const [streamsOpen, setStreamsOpen] = useState(false)
   const [tabsOpen, setTabsOpen] = useState(false)
+  const [castRemoteOpen, setCastRemoteOpen] = useState(false)
+  const [castScrub, setCastScrub] = useState<number | null>(null)
+  const [castStatus, setCastStatus] = useState<Awaited<ReturnType<typeof PKWebModule.castStatus>>>({ connected: false })
+  const waitingForCast = useRef('')
+  useEffect(() => {
+    if (!castSupported || !open) return
+    let alive = true
+    const refresh = () => {
+      void PKWebModule.castStatus().then(status => {
+        if (!alive) return
+        setCastStatus(status)
+        if (status.connected && status.loaded && status.url === waitingForCast.current && waitingForCast.current) {
+          waitingForCast.current = ''
+          setStreamsOpen(false)
+          setCastRemoteOpen(true)
+        }
+      }).catch(() => undefined)
+    }
+    refresh()
+    const timer = setInterval(refresh, 1500)
+    return () => { alive = false; clearInterval(timer) }
+  }, [castSupported, open])
   const [previews, setPreviews] = useState<Record<string, string>>({})
   const [manualPlayer, setManualPlayer] = useState<{ tab: string; id: string }>()
   // Every page player of every tab, by port. Only one that plays, or that PKTube
@@ -518,6 +540,13 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const ytMini = playerMode === 'mini' && !!playerUrl
 
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0]
+  const tabIsPlaying = (tab: BrowserTab) =>
+    Object.values(audible).some(item => item.tab === tab.id && item.playing) ||
+    (!!castStatus.connected && !!castStatus.playing && !!castStatus.url && !!tab.detectedVideos?.some(video => video.url === castStatus.url))
+  // Service tabs normally stay out of the browser overview, except while they
+  // play: otherwise there is no way to find the source of the sound.
+  const browserTabIds = new Set(browserTabs(tabs).map(tab => tab.id))
+  const visibleTabs = tabs.filter(tab => browserTabIds.has(tab.id) || tabIsPlaying(tab))
   // The start page is the tab that has no address yet. Deriving it from the
   // tab keeps it right whatever a modal does to the shared flags.
   // When opened by a link, the initial blank tab exists for one render before
@@ -1000,7 +1029,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
         text: t('web.closeAllTabs'),
         style: 'destructive',
         onPress: () => {
-          for (const tab of browserTabs(tabsRef.current)) closeTab(tab.id)
+          for (const tab of visibleTabs) closeTab(tab.id)
           setTabsOpen(false)
         },
       },
@@ -1469,9 +1498,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             onPress={() => ui$.webExtensionsOpen.set(true)}
             accessibilityLabel={t('web.extensions')}
           />}
-          <Pressable onPress={showTabs} accessibilityRole="button" accessibilityLabel={t('web.openTabs', { count: browserTabs(tabs).length })}
+          <Pressable onPress={showTabs} accessibilityRole="button" accessibilityLabel={t('web.openTabs', { count: visibleTabs.length })}
             className="h-11 w-11 items-center justify-center">
-            <NouText className={`min-w-6 rounded-md border border-zinc-500 text-center text-sm font-bold ${home ? 'text-white' : ''}`}>{browserTabs(tabs).length}</NouText>
+            <NouText className={`min-w-6 rounded-md border border-zinc-500 text-center text-sm font-bold ${home ? 'text-white' : ''}`}>{visibleTabs.length}</NouText>
           </Pressable>
         </View>
       )}
@@ -1499,9 +1528,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
         <View className="flex-1 bg-white dark:bg-zinc-950" style={{ paddingTop: insets.top }}>
           <View className="flex-row items-center px-2">
             <MaterialButton name="arrow-back" accessibilityLabel={t('web.back')} onPress={() => setTabsOpen(false)} />
-            <NouText className="flex-1 text-lg font-bold">{t('web.openTabs', { count: browserTabs(tabs).length })}</NouText>
+            <NouText className="flex-1 text-lg font-bold">{t('web.openTabs', { count: visibleTabs.length })}</NouText>
             <MaterialButton name="add" onPress={addTab} accessibilityLabel={t('web.newTab')} />
-            {browserTabs(tabs).length > 1 && (
+            {visibleTabs.length > 1 && (
               <MaterialButton
                 name="delete-sweep"
                 color={scheme === 'dark' ? '#f87171' : '#dc2626'}
@@ -1511,18 +1540,19 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             )}
           </View>
           <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', padding: 6 }}>
-            {browserTabs(tabs).map(tab => {
+            {visibleTabs.map(tab => {
               const label = tab.state.title || (tab.url === 'about:blank' ? 'PK Vidéocaster' : tab.url)
+              const isPlaying = tabIsPlaying(tab)
               return <View key={tab.id} style={{ width: '50%', padding: 5 }}>
                 <View
-                  className={`overflow-hidden rounded-xl border ${tab.id === activeId ? 'border-indigo-500' : 'border-zinc-400'}`}
+                  className={`overflow-hidden rounded-xl border ${tab.id === activeId || isPlaying ? 'border-indigo-500' : 'border-zinc-400'}`}
                   style={{ aspectRatio: 16 / 10, width: '100%', backgroundColor: '#e4e4e7' }}
                 >
                   <Pressable
                     style={{ flex: 1 }}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: tab.id === activeId }}
-                    accessibilityLabel={label}
+                    accessibilityLabel={isPlaying ? `${label} · ${t('web.tabPlaying')}` : label}
                     onPress={() => selectTab(tab)}
                   >
                     {previews[tab.id] ? (
@@ -1530,6 +1560,12 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                     ) : (
                       <View style={StyleSheet.absoluteFill} className="items-center justify-center bg-zinc-100 dark:bg-zinc-800">
                         <MaterialIcons name="web" color="#777" size={30} />
+                      </View>
+                    )}
+                    {isPlaying && (
+                      <View className="absolute left-1 top-1 flex-row items-center rounded-full bg-indigo-700 px-2 py-1">
+                        <MaterialIcons name="volume-up" size={16} color="white" />
+                        <NouText className="ml-1 text-[10px] font-bold text-white">{t('web.tabPlaying')}</NouText>
                       </View>
                     )}
                     <View className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1">
@@ -1563,12 +1599,45 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           </ScrollView>
         </View>
       </Modal>
+      <Modal visible={castRemoteOpen} transparent animationType="slide" onRequestClose={() => setCastRemoteOpen(false)}>
+        <View className="flex-1 justify-end bg-black/50">
+          <View className="rounded-t-3xl bg-white p-5 dark:bg-zinc-900" style={{ paddingBottom: insets.bottom + 16 }}>
+            <View className="flex-row items-center">
+              <NouText className="flex-1 text-lg font-bold">{t('web.castRemote')}</NouText>
+              <MaterialButton name="close" accessibilityLabel={t('web.close')} onPress={() => setCastRemoteOpen(false)} />
+            </View>
+            <NouText numberOfLines={2} className="py-2">{castStatus.title || t('web.castWaiting')}</NouText>
+            {!castStatus.connected && <NouText>{t('web.castDisconnected')}</NouText>}
+            {castStatus.connected && castStatus.loaded && <>
+              <NouText className="text-center">{clock(castScrub ?? (castStatus.position || 0) / 1000)} / {clock((castStatus.duration || 0) / 1000)}</NouText>
+              {castStatus.seekable && !!castStatus.duration && <View className="my-2 flex-row rounded-lg bg-zinc-800 px-3">
+                <SeekBar current={castScrub ?? (castStatus.position || 0) / 1000} duration={castStatus.duration / 1000} onScrub={(value, committed) => {
+                  setCastScrub(committed ? null : value)
+                  if (committed) void PKWebModule.castControl('seek', value * 1000)
+                }} />
+              </View>}
+              <View className="flex-row items-center justify-center">
+                <MaterialButton name="replay-10" accessibilityLabel={t('web.castBack')} disabled={!castStatus.seekable} onPress={() => void PKWebModule.castControl('seek', (castStatus.position || 0) - 10000)} />
+                <MaterialButton name={castStatus.playing ? 'pause' : 'play-arrow'} accessibilityLabel={castStatus.playing ? t('menus.pause', 'Pause') : t('menus.play', 'Play')} onPress={() => void PKWebModule.castControl(castStatus.playing ? 'pause' : 'play', 0)} />
+                <MaterialButton name="forward-10" accessibilityLabel={t('web.castForward')} disabled={!castStatus.seekable} onPress={() => void PKWebModule.castControl('seek', (castStatus.position || 0) + 10000)} />
+              </View>
+              {castStatus.rateSupported && <View className="flex-row flex-wrap justify-center gap-2 py-2">
+                {[0.5, 1, 1.25, 1.5, 2].map(speed => <Pressable key={speed} accessibilityRole="button" accessibilityState={{ selected: castStatus.rate === speed }} onPress={() => void PKWebModule.castControl('rate', speed)} className={`rounded-full px-3 py-2 ${castStatus.rate === speed ? 'bg-indigo-600' : 'bg-zinc-500'}`}>
+                  <NouText className="text-white">{speed}×</NouText>
+                </Pressable>)}
+              </View>}
+              <NouText className="pt-2 text-xs text-zinc-500">{t('web.castRemoteLimits')}</NouText>
+            </>}
+          </View>
+        </View>
+      </Modal>
       <Modal visible={streamsOpen} transparent statusBarTranslucent={fullscreen} navigationBarTranslucent={fullscreen}
         animationType="slide" onRequestClose={() => setStreamsOpen(false)}>
         <View className="flex-1 justify-end bg-black/50">
           <View className="max-h-[70%] rounded-t-3xl bg-white p-4 dark:bg-zinc-900" style={{ paddingBottom: insets.bottom + 12 }}>
             <View className="flex-row items-center">
-               <NouText className="flex-1 text-lg font-bold">{t('web.streamsCount', { count })}</NouText>
+                <NouText className="flex-1 text-lg font-bold">{t('web.streamsCount', { count })}</NouText>
+              {castStatus.connected && <MaterialButton name="cast-connected" accessibilityLabel={t('web.castRemote')} onPress={() => { setStreamsOpen(false); setCastRemoteOpen(true) }} />}
               <MaterialButton name="close" onPress={() => setStreamsOpen(false)} accessibilityLabel={t('web.close')} />
             </View>
             {/* The sheet takes the height of its list, capped at 70% of the screen. */}
@@ -1621,7 +1690,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                     <Pressable
                       onPress={() => {
                         claimPlayback({ kind: 'cast', id: video.url })
-                        void castWebStream(video)
+                        waitingForCast.current = video.url
+                        void castWebStream(video).then(result => { if (!result.started && waitingForCast.current === video.url) waitingForCast.current = '' })
                       }}
                       hitSlop={8}
                       className="ml-2 h-10 w-10 items-center justify-center rounded-full bg-zinc-100 active:bg-zinc-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
