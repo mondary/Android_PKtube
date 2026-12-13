@@ -26,6 +26,8 @@ import {
 
 export type FavoriteSite = { name: string; url: string }
 
+const PAPADUSTREAM: FavoriteSite = { name: 'PapaduStream', url: 'https://papadustreami.quest/' }
+
 // The streaming sites the browser home starts with. Services themselves live
 // in the floating menu; these are shortcuts the user asked to keep.
 export const STREAM_SITES: FavoriteSite[] = [
@@ -39,6 +41,7 @@ export const STREAM_SITES: FavoriteSite[] = [
   { name: 'Senpai Stream', url: 'https://senpai-stream.center/' },
   { name: 'Senpai Wiki', url: 'https://senpai-wiki.com/' },
   { name: 'Zagziv', url: 'https://zagziv.com/' },
+  PAPADUSTREAM,
 ]
 
 export const defaultFavoriteSites: FavoriteSite[] = STREAM_SITES
@@ -103,6 +106,8 @@ export interface SettingsSnapshot {
   pkStreamSitesV1: boolean
   // 2026.12.64 adds the streaming sites the user asked for, same one-time rule.
   pkStreamSitesV2: boolean
+  // 2026.12.155 adds PapaduStream once; a site removed later stays removed.
+  pkStreamSitesV3: boolean
   // Pages saved from the PK Vidéocaster address bar.
   webBookmarks: FavoriteSite[]
   webServices: OptionalWebService[]
@@ -436,6 +441,21 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
       ...STREAM_SITES.filter((site) => !hosts.has(new URL(site.url).hostname.replace(/^www\./, ''))),
     ]
   }
+  // 2026.12.155: PapaduStream joins once, and only it: a site the user
+  // removed after an earlier migration stays removed.
+  if (!(data as { pkStreamSitesV3?: boolean }).pkStreamSitesV3) {
+    const stores = data as unknown as Store
+    stores.pkStreamSitesV3 = true
+    const current = Array.isArray(data.favoriteSites) ? data.favoriteSites : []
+    const present = current.some((site) => {
+      try {
+        return new URL(site.url).hostname.replace(/^www\./, '') === 'papadustreami.quest'
+      } catch {
+        return false
+      }
+    })
+    stores.favoriteSites = present ? current : [...current, PAPADUSTREAM]
+  }
   const store = data as unknown as Store
   store.webFabPosition = {
     x: clampFraction(store.webFabPosition?.x, 1),
@@ -523,6 +543,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   pkHomeSitesV1: true,
   pkStreamSitesV1: true,
   pkStreamSitesV2: true,
+  pkStreamSitesV3: true,
   pkMediaButtonsV1: true,
   hideMixPlaylist: Boolean(value?.hideMixPlaylist),
   keepHistory: typeof value?.keepHistory === 'boolean' ? value.keepHistory : true,
@@ -667,6 +688,7 @@ export const settings$ = observable<Store>({
   pkHomeSitesV1: true,
   pkStreamSitesV1: true,
   pkStreamSitesV2: true,
+  pkStreamSitesV3: true,
   pkMediaButtonsV1: true,
   favoriteSites: defaultFavoriteSites,
   webBookmarks: [],

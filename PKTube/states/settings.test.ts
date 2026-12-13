@@ -75,15 +75,36 @@ describe('settings', () => {
     for (const url of ['senpai-stream.center', 'coflix.mom', 'senpai-wiki.com', 'fstream.info']) {
       expect(urls.some((item) => item.includes(url))).toBe(true)
     }
+    expect(urls.some((item) => item.includes('papadustreami.quest'))).toBe(true)
     expect((migrated!.favoriteSites ?? [])[0]).toEqual(mine)
     expect(migrated!.pkStreamSitesV2).toBe(true)
+    expect(migrated!.pkStreamSitesV3).toBe(true)
     // With the flag stored, a removed site stays removed.
     const kept = normalizeSettings({
       favoriteSites: [mine],
       pkStreamSitesV1: true,
       pkStreamSitesV2: true,
+      pkStreamSitesV3: true,
     } as unknown as Partial<SettingsSnapshot>)
     expect(kept!.favoriteSites).toEqual([mine])
+  })
+
+  it('adds PapaduStream once without bringing back a site removed earlier', () => {
+    const mine = { name: 'Mon site', url: 'https://mon.site/' }
+    const migrated = normalizeSettings({
+      favoriteSites: [mine],
+      pkStreamSitesV1: true,
+      pkStreamSitesV2: true,
+    } as unknown as Partial<SettingsSnapshot>)
+    expect(migrated!.favoriteSites).toEqual([mine, { name: 'PapaduStream', url: 'https://papadustreami.quest/' }])
+    expect(migrated!.pkStreamSitesV3).toBe(true)
+    // A www variant already in the list is not duplicated.
+    const variant = normalizeSettings({
+      favoriteSites: [{ name: 'Papadu', url: 'https://www.papadustreami.quest/films' }],
+      pkStreamSitesV1: true,
+      pkStreamSitesV2: true,
+    } as unknown as Partial<SettingsSnapshot>)
+    expect(variant!.favoriteSites).toHaveLength(1)
   })
 
   it('defaults desktop sidebar autohide setting off in snapshots', () => {

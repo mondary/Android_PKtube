@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.155] - 2026-12-13
+
+### Added
+
+- **PapaduStream** rejoint les sites de l'accueil de PK Vidéocaster (`papadustreami.quest`), une seule fois pour les installations existantes ; un site supprimé ensuite reste supprimé.
+
 ## [2026.12.154] - 2026-12-12
 
 ### Fixed

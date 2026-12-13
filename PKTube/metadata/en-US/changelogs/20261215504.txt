@@ -1,0 +1,1 @@
+- PapaduStream (papadustreami.quest) joins the PK Vidéocaster home shortcuts, once for existing installs; a site removed afterwards stays removed.
