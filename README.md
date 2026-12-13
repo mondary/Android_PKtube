@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.158** · Android · arm64
+Version **2026.12.159** · Android · arm64
 
 Dans PK Vidéocaster, les onglets en lecture sont signalés. La télécommande Cast permet de lire, mettre en pause, naviguer de 10 secondes, régler le volume, changer la vitesse et choisir parmi les flux détectés sans repartir du début.
 

@@ -287,6 +287,13 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
     !showMenuButton('tools') &&
     (!isIos || 'downloadVideo' in NouTubeViewModule) &&
     pageType?.type === 'watch'
+  // YouTube's own receiver app cannot be launched by this Cast setup (one
+  // default receiver for the whole app), so the visible cast button hands the
+  // video to Web Video Caster, which casts YouTube itself.
+  const showCastButton =
+    isAndroid &&
+    !!NouTubeViewModule.castWithWebVideoCaster &&
+    (pageType?.type === 'watch' || pageType?.type === 'shorts' || pageType?.type === 'live')
   const openDownload = () => {
     if (pageType?.type === 'watch') {
       ui$.toolsModalUrl.set(activePageUrl)
@@ -356,6 +363,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
     1 +
     Number(isWeb) +
     trailingPlaybackButtonIds.length +
+    Number(showCastButton) +
     Number(showShareButton) +
     Number(showDownloadButton) +
     Number(showStarButton)
@@ -663,6 +671,16 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
           .map((id) => (
             <Fragment key={id}>{playbackButtons[id]()}</Fragment>
           ))}
+        {nIf(
+          showCastButton,
+          <MaterialButton
+            name="cast"
+            color={headerControlColor}
+            accessibilityRole="button"
+            accessibilityLabel={t('web.cast')}
+            onPress={() => void castToTv()}
+          />,
+        )}
         {nIf(
           showShareButton,
           <MaterialButton

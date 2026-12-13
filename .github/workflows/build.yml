@@ -1,9 +1,9 @@
 name: Build APK
 
+# Releases are built, signed and published locally (see AGENTS.md): the
+# repository keystore matches the published APKs, so a tag must not spin a
+# second build that would overwrite the release. This stays as a manual fallback.
 on:
-  push:
-    tags:
-      - v*
   workflow_dispatch:
 
 jobs:

@@ -1,5 +1,19 @@
 # Changelog PKTube
 
+## [2026.12.159] - 2026-12-13
+
+### Added
+
+- Bouton Cast dans la barre YouTube, à côté de Partager et Télécharger, sur les vidéos et les Shorts : il confie la vidéo à Web Video Caster, qui caste YouTube vers la télévision (installation proposée s’il manque).
+
+### Changed
+
+- Sous « Vérifier les mises à jour », le journal n’affiche plus que les notes de la dernière version ; « Voir tout l’historique » ouvre la liste complète.
+
+### Build
+
+- Les releases sont construites, signées et publiées en local avec le keystore du dépôt ; le workflow GitHub ne se déclenche plus sur un tag.
+
 ## [2026.12.158] - 2026-12-13
 
 ### Added

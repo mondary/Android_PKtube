@@ -308,9 +308,9 @@ export const SettingsTree = forwardRef<
                 </Pressable>,
               )}
             </View>
-            {/* What the update button promises: the latest notes, right under it. */}
+            {/* What the update button promises: the newest notes, right under it. */}
             <SettingsSection label={t('changelog.label')}>
-              <SettingsChangelogContent limit={3} />
+              <SettingsChangelogContent limit={1} />
               <View className={surfaceCls}>
                 <SettingsNavRow
                   title={t('changelog.seeAll')}

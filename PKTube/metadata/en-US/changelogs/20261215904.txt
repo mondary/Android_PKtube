@@ -1,0 +1,4 @@
+<ul>
+<li>Bouton Cast dans la barre YouTube, à côté de Partager et Télécharger, sur les vidéos et les Shorts : la vidéo part vers Web Video Caster, qui caste YouTube sur la télévision (installation proposée s’il manque).</li>
+<li>Le journal sous « Vérifier les mises à jour » n’affiche plus que les notes de la dernière version ; « Voir tout l’historique » ouvre la liste complète.</li>
+</ul>
