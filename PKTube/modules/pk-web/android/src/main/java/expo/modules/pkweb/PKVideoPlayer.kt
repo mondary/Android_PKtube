@@ -430,6 +430,26 @@ object PKVideoPlayer {
       seekHud.removeCallbacks(hideSeek)
       seekHud.postDelayed(hideSeek, 800)
     }
+    // The hold-to-2× badge stays up for as long as the finger is down, so it
+    // sits in the top-right corner instead of over the middle of the film.
+    val speedBadge = TextView(activity).apply {
+      setTextColor(Color.WHITE)
+      textSize = 14f
+      typeface = Typeface.DEFAULT_BOLD
+      setPadding(14.dp(), 7.dp(), 14.dp(), 7.dp())
+      background = GradientDrawable().apply {
+        cornerRadius = 14 * density
+        setColor(0x99000000.toInt())
+      }
+      visibility = View.GONE
+    }
+    root.addView(
+      speedBadge,
+      FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+        topMargin = 18.dp()
+        marginEnd = 18.dp()
+      },
+    )
     val hideHud = Runnable {
       hud.visibility = View.GONE
       sideHud.visibility = View.GONE
@@ -1112,9 +1132,8 @@ object PKVideoPlayer {
         speedBeforeHold = speed
         speed = 2f
         player.setPlaybackSpeed(2f)
-        seekHud.removeCallbacks(hideSeek)
-        seekHud.text = "2×"
-        seekHud.visibility = View.VISIBLE
+        speedBadge.text = "2×"
+        speedBadge.visibility = View.VISIBLE
         true
       }
     }
@@ -1123,8 +1142,7 @@ object PKVideoPlayer {
         speedBeforeHold = null
         speed = previous
         player.setPlaybackSpeed(previous)
-        seekHud.removeCallbacks(hideSeek)
-        seekHud.visibility = View.GONE
+        speedBadge.visibility = View.GONE
         rebuild()
       }
     }
@@ -1245,6 +1263,7 @@ object PKVideoPlayer {
         hud.visibility = View.GONE
         sideHud.visibility = View.GONE
         seekHud.visibility = View.GONE
+        speedBadge.visibility = View.GONE
         view.useController = false
         hideMiniBar()
         miniTouch.visibility = View.GONE
@@ -1288,6 +1307,7 @@ object PKVideoPlayer {
           hud.visibility = View.GONE
           sideHud.visibility = View.GONE
           seekHud.visibility = View.GONE
+          speedBadge.visibility = View.GONE
           view.useController = false
           applyLayout()
         }
@@ -1343,6 +1363,7 @@ object PKVideoPlayer {
         hud.visibility = View.GONE
         sideHud.visibility = View.GONE
         seekHud.visibility = View.GONE
+        speedBadge.visibility = View.GONE
         topBar.animate().cancel()
         topBar.visibility = View.GONE
         if (value) {

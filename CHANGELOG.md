@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.166] - 2026-12-14
+
+### Changed
+
+- Lecteur PK Vidéocaster : l'indicateur « 2× » du long press s'affiche en haut à droite en petit, et non plus au milieu de l'image. Il reste affiché tant que le doigt tient.
+
 ## [2026.12.165] - 2026-12-14
 
 ### Fixed

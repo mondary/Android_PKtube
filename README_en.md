@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.165** · Android · arm64
+Version **2026.12.166** · Android · arm64
 
 Casting finds televisions on the network, with a device picker and a full-screen remote inside the app, without third-party apps or Google Play Services. Depending on the receiver and stream, the remote offers play/pause, 10-second skips, seeking, volume, speed and stream selection.
 

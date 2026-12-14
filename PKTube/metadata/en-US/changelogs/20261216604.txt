@@ -1,0 +1,3 @@
+<ul>
+<li>PK Vidéocaster player: the hold-to-2× badge now sits small in the top-right corner instead of over the middle of the picture. It stays while the finger is down.</li>
+</ul>

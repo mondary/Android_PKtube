@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.165** · Android · arm64
+Version **2026.12.166** · Android · arm64
 
 La diffusion Cast cherche elle-même les télévisions du réseau, avec un sélecteur et une télécommande plein écran dans l’application, sans application tierce ni Google Play Services. Selon les capacités du récepteur et du flux, elle propose lecture/pause, sauts de 10 secondes, progression, volume, vitesse et choix de flux.
 
