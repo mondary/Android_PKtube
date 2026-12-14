@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AppState, Modal, PanResponder, Pressable, ScrollView, View, useColorScheme } from 'react-native'
+import { ActivityIndicator, AppState, Modal, PanResponder, Pressable, ScrollView, View, useColorScheme } from 'react-native'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
@@ -218,6 +218,12 @@ export function CastRemoteModal() {
             <NouText className="text-xs text-zinc-500">{status.device}</NouText>
           )}
           <NouText numberOfLines={2} className="py-2">{status.title || t('web.castWaiting')}</NouText>
+          {status.connected && status.buffering && (
+            <View className="flex-row items-center gap-2 pb-2">
+              <ActivityIndicator size="small" color="#818cf8" />
+              <NouText className="text-xs text-zinc-500">{t('web.castBuffering')}</NouText>
+            </View>
+          )}
           {!status.connected && <NouText>{t('web.castDisconnected')}</NouText>}
           {!!status.error && (
             <NouText className="pb-2 text-xs text-red-500">
@@ -279,6 +285,9 @@ export function CastRemoteModal() {
                   onPress={() => void PKWebModule.castControl('seek', (status.position || 0) + 10000)}
                 />
               </View>
+              {!status.rateSupported && status.mode !== 'youtube' && (
+                <NouText className="pt-2 text-center text-xs text-zinc-500">{t('web.castNoRate')}</NouText>
+              )}
               {status.rateSupported && (
                 <View className="flex-row flex-wrap justify-center gap-2 py-2">
                   {[0.5, 1, 1.25, 1.5, 2].map((speed) => (

@@ -72,6 +72,8 @@ export type CastStatus = {
   url?: string
   /** The video sent to YouTube's receiver, before the receiver reports its own media status. */
   videoId?: string
+  /** The receiver is filling its buffer: the remote shows a spinner instead of a frozen time. */
+  buffering?: boolean
   /** Which step of the last attempt gave up (connect, launch, screen, lounge, dial, load). */
   error?: string
   playing?: boolean

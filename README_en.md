@@ -2,9 +2,9 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.162** · Android · arm64
+Version **2026.12.163** · Android · arm64
 
-Casting now finds the televisions of the network itself — Cast receivers and sets without one (VIDAA, Tizen) — with a device picker and a Cast remote inside the app, with no third-party app and no Google Play Services. In PK Vidéocaster, playing tabs are marked and the Cast remote provides play, pause, 10-second skips, TV volume, playback speed and a quality picker that keeps the current position.
+Casting now finds the televisions of the network itself — Cast receivers and sets without one (VIDAA, Tizen) — with a device picker and a Cast remote inside the app, with no third-party app and no Google Play Services. Streams that need their page's referer or cookies go through a small local server on the phone, so the TV reads them as the browser does. In PK Vidéocaster, playing tabs are marked and the Cast remote provides play, pause, 10-second skips, TV volume, playback speed and a quality picker that keeps the current position.
 
 PKTube is an Android app for YouTube and YouTube Music.
 

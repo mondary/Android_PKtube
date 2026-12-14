@@ -46,7 +46,7 @@ function reportCastResult(result: CastResult, deviceName = '') {
 
 /** Sends a detected stream to the Default Media Receiver of [deviceId]; the phone player is untouched. */
 export async function castWebStream(
-  video: { url: string; title: string },
+  video: { url: string; title: string; referer?: string; userAgent?: string; cookies?: string },
   options: { positionMs?: number; rate?: number; deviceId?: string } = {},
 ): Promise<CastResult> {
   if (!(await ensureLocalNetworkPermission())) {
@@ -60,6 +60,9 @@ export async function castWebStream(
       title: video.title,
       positionMs: Math.max(0, options.positionMs ?? 0),
       rate: options.rate ?? 1,
+      referer: video.referer ?? '',
+      userAgent: video.userAgent ?? '',
+      cookies: video.cookies ?? '',
     })
     cast$.pickerOpen.set(true)
     return { started: false, reason: 'unavailable' }
@@ -72,6 +75,9 @@ export async function castWebStream(
     Math.max(0, options.positionMs ?? 0),
     options.rate ?? 1,
     options.deviceId,
+    video.referer ?? '',
+    video.userAgent ?? '',
+    video.cookies ?? '',
   )
   if (!result.started) clearCastWait(video.url)
   reportCastResult(result, deviceName)
@@ -133,7 +139,7 @@ export async function castPendingTo(deviceId: string): Promise<CastResult> {
     )
   }
   return castWebStream(
-    { url: pending.url, title: pending.title },
+    { url: pending.url, title: pending.title, referer: pending.referer, userAgent: pending.userAgent, cookies: pending.cookies },
     { positionMs: pending.positionMs, rate: pending.rate, deviceId },
   )
 }

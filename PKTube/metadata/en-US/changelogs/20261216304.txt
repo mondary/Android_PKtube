@@ -1,0 +1,6 @@
+<ul>
+<li>YouTube ne reste plus sur un écran noir : la connexion virtuelle au transport de l’application est maintenant ouverte après le lancement du récepteur, sans quoi YouTube n’envoie jamais son identifiant d’écran et la vidéo n’arrive pas.</li>
+<li>Les flux de PK Vidéocaster ne sont plus refusés d’office : la première réponse du récepteur dit toujours « inactif » avant de démarrer, elle était prise pour un échec. PKTube attend désormais la lecture, la mise en mémoire tampon ou un vrai refus.</li>
+<li>Les flux qui exigent le referer, l’agent ou les cookies de la page (et HLS, qui exige CORS) passent par un petit serveur local sur le téléphone : la TV reçoit un flux complet, variantes, segments, clés et plages d’octets comprises.</li>
+<li>Télécommande Cast : état « mise en mémoire sur la TV », vitesse de lecture réelle quand le récepteur l’annonce, et mention explicite quand la TV ne propose pas la vitesse.</li>
+</ul>

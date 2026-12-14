@@ -42,7 +42,16 @@ declare class PKWebModule {
   castDevices(): Promise<CastDevice[]>
   /** Starts or stops the mDNS and SSDP search. */
   castScan(start: boolean): Promise<void>
-  castVideo(url: string, title: string, positionMs: number, rate: number, deviceId?: string): Promise<CastResult>
+  castVideo(
+    url: string,
+    title: string,
+    positionMs: number,
+    rate: number,
+    deviceId?: string,
+    referer?: string,
+    userAgent?: string,
+    cookies?: string,
+  ): Promise<CastResult>
   /** Sends a YouTube video to YouTube's own receiver (CASTV2) or application (DIAL) of the device. */
   castYouTube(videoId: string, title: string, positionSec: number, listId: string, deviceId?: string): Promise<CastResult>
   castStatus(): Promise<CastStatus>

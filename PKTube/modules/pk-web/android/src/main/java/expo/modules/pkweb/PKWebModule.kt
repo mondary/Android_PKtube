@@ -114,9 +114,11 @@ class PKWebModule : Module() {
     // Casting, without any Google Cast SDK: PKTube finds the receivers itself.
     AsyncFunction("castDevices") Coroutine { -> PKCast.devices(appContext) }
     AsyncFunction("castScan") Coroutine { start: Boolean -> PKCast.scan(appContext, start) }
-    // A stream goes to the Default Media Receiver of the chosen device.
-    AsyncFunction("castVideo") Coroutine { url: String, title: String, positionMs: Double, rate: Double, deviceId: String ->
-      withContext(Dispatchers.IO) { PKCast.cast(context(), deviceId, url, title, positionMs, rate) }
+    // A stream goes to the Default Media Receiver of the chosen device. The
+    // page's Referer, user agent and cookies travel with it: the local proxy
+    // replays them, which a receiver cannot do on its own.
+    AsyncFunction("castVideo") Coroutine { url: String, title: String, positionMs: Double, rate: Double, deviceId: String, referer: String, userAgent: String, cookies: String ->
+      withContext(Dispatchers.IO) { PKCast.cast(context(), deviceId, url, title, positionMs, rate, referer, userAgent, cookies) }
     }
     // A YouTube video goes to YouTube's own receiver, over CASTV2 or DIAL.
     AsyncFunction("castYouTube") Coroutine { videoId: String, title: String, positionSec: Double, listId: String, deviceId: String ->

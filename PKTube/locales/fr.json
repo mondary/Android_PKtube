@@ -794,6 +794,8 @@
     "castCurrentVideo": "Diffuser cette vidéo sur la TV",
     "castYouTubeFailed": "Impossible de lancer la vidéo sur la télévision. Réessayez.",
     "castDevices": "Appareils détectés",
+    "castBuffering": "Mise en mémoire sur la TV…",
+    "castNoRate": "Cette TV ne propose pas le réglage de vitesse.",
     "castDevice": "la télévision",
     "castStartedOn": "Lancement sur {{device}}…",
     "castPickerHintYouTube": "La vidéo part sur l’application YouTube de l’appareil choisi, à la position en cours.",

@@ -46,7 +46,16 @@ class PKWebModule {
   castScan(_start: boolean): Promise<void> {
     return Promise.resolve()
   }
-  castVideo(_url: string, _title: string, _positionMs: number, _rate: number, _deviceId?: string): Promise<CastResult> {
+  castVideo(
+    _url: string,
+    _title: string,
+    _positionMs: number,
+    _rate: number,
+    _deviceId?: string,
+    _referer?: string,
+    _userAgent?: string,
+    _cookies?: string,
+  ): Promise<CastResult> {
     return Promise.resolve({ started: false, reason: 'unavailable' })
   }
   castYouTube(

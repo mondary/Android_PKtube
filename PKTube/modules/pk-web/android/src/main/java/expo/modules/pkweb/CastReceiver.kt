@@ -37,6 +37,18 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
     const val DEFAULT_MEDIA_APP_ID = "CC1AD845"
     const val YOUTUBE_MDX_NAMESPACE = "urn:x-cast:com.google.youtube.mdx"
     val YOUTUBE_APPS = setOf(YOUTUBE_APP_ID, YOUTUBE_TV_APP_ID)
+    // Media command bits of a MEDIA_STATUS "supportedMediaCommands".
+    const val COMMAND_PAUSE = 1
+    const val COMMAND_SEEK = 2
+    const val COMMAND_STREAM_VOLUME = 4
+    const val COMMAND_STREAM_MUTE = 8
+    const val COMMAND_PLAYBACK_RATE = 16384
+
+    fun supports(status: JSONObject?, command: Int): Boolean {
+      val entry = status?.optJSONArray("status")?.optJSONObject(0) ?: return false
+      val mask = entry.optInt("supportedMediaCommands", 0)
+      return mask and command == command
+    }
 
     fun isYouTubeApp(appId: String?) = appId in YOUTUBE_APPS
 
@@ -127,16 +139,32 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
       ?.let { parse(it.payload) }
   }
 
+  /**
+   * Opens the virtual connection to an application. A receiver ignores the
+   * media and MDX messages of a transport it has not been connected to.
+   */
+  fun connectTo(app: CastApp) {
+    val socket = socket ?: return
+    socket.send(CastProto.CONNECTION_NS, """{"type":"CONNECT"}""", app.transportId)
+    Thread.sleep(250)
+  }
+
   /** Launches [appId] unless it already runs, and answers the running application. */
   fun launch(appId: String, timeoutMs: Long = 25_000): CastApp? {
     val socket = socket ?: return null
-    appsOf(status()).firstOrNull { sameApp(appId, it.appId) }?.let { return it }
+    appsOf(status()).firstOrNull { sameApp(appId, it.appId) }?.let { existing ->
+      connectTo(existing)
+      return existing
+    }
     socket.send(CastProto.RECEIVER_NS, CastProto.json("LAUNCH", requestId.incrementAndGet(), "appId" to appId))
     val deadline = System.currentTimeMillis() + timeoutMs
     while (System.currentTimeMillis() < deadline) {
       Thread.sleep(400)
       val app = appsOf(status()).firstOrNull { sameApp(appId, it.appId) }
-      if (app != null) return app
+      if (app != null) {
+        connectTo(app)
+        return app
+      }
     }
     return null
   }

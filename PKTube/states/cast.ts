@@ -23,7 +23,16 @@ export const cast$ = observable<{
   /** What the picker is for: a YouTube video, or a PK Vidéocaster stream. */
   pending:
     | { kind: 'youtube'; videoId: string; title: string; positionSec: number; listId: string }
-    | { kind: 'stream'; url: string; title: string; positionMs: number; rate: number }
+    | {
+        kind: 'stream'
+        url: string
+        title: string
+        positionMs: number
+        rate: number
+        referer: string
+        userAgent: string
+        cookies: string
+      }
     | null
   /** An error reported by a cast attempt, shown once by the picker or the remote. */
   lastError: string

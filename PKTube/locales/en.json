@@ -801,6 +801,8 @@
     "castCurrentVideo": "Cast this video to TV",
     "castYouTubeFailed": "Couldn't start the video on the TV. Try again.",
     "castDevices": "Detected devices",
+    "castBuffering": "Buffering on the TV…",
+    "castNoRate": "This TV does not offer playback speed.",
     "castDevice": "the TV",
     "castStartedOn": "Starting on {{device}}…",
     "castPickerHintYouTube": "The video starts in the YouTube app of the chosen device, at the current position.",

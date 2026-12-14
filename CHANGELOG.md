@@ -1,5 +1,17 @@
 # Changelog PKTube
 
+## [2026.12.163] - 2026-12-14
+
+### Fixed
+
+- YouTube ne reste plus sur un écran noir : la connexion virtuelle au transport de l’application est désormais ouverte après le lancement du récepteur, sans quoi YouTube n’envoie jamais son identifiant d’écran et la vidéo n’arrive pas.
+- Les flux de PK Vidéocaster ne sont plus refusés d’office : la première réponse du récepteur dit toujours « inactif » avant de démarrer, elle était prise pour un échec. PKTube attend maintenant la lecture, la mise en mémoire tampon ou un vrai refus.
+- Les flux qui exigent le referer, l’agent ou les cookies de la page (et HLS, qui exige CORS) passent par un petit serveur local sur le téléphone : la TV reçoit un flux complet, variantes, segments, clés et plages d’octets compris.
+
+### Added
+
+- Télécommande Cast : état « mise en mémoire sur la TV », vitesse de lecture réelle quand le récepteur l’annonce, et mention explicite quand la TV ne propose pas la vitesse.
+
 ## [2026.12.162] - 2026-12-14
 
 ### Fixed

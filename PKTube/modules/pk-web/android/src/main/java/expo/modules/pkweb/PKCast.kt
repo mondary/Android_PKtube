@@ -116,9 +116,10 @@ object PKCast {
     val hasMedia = mode == "media" && media != null
     val mediaEntry = media?.optJSONArray("status")?.optJSONObject(0)
     val playerState = mediaEntry?.optString("playerState").orEmpty()
+    val buffering = playerState == "BUFFERING"
     val loaded = when (mode) {
       "youtube" -> dispatched
-      "media" -> hasMedia && playerState != "IDLE"
+      "media" -> hasMedia
       else -> false
     }
     val isPlaying = if (hasMedia) playerState == "PLAYING" else (mode == "youtube" || mode == "dial") && playing
@@ -132,10 +133,15 @@ object PKCast {
     } else 0L
     val durationMs = if (hasMedia) ((mediaEntry?.optJSONObject("media")?.optDouble("duration", 0.0) ?: 0.0) * 1000.0).toLong()
     else ((nowPlaying?.duration ?: 0.0) * 1000.0).toLong()
+    // What the receiver says it can do, rather than what we hope it can.
+    val seekable = if (hasMedia) CastReceiver.supports(media, CastReceiver.COMMAND_SEEK) || durationMs > 0
+    else (mode == "youtube" || mode == "dial") && dispatched && durationMs > 0L
+    val rateSupported = hasMedia && CastReceiver.supports(media, CastReceiver.COMMAND_PLAYBACK_RATE)
     return mapOf(
       "connected" to connected,
       "mode" to (if (mode == "dial") "youtube" else mode),
       "loaded" to loaded,
+      "buffering" to buffering,
       "device" to (current?.name ?: ""),
       "deviceId" to (current?.id ?: ""),
       "title" to (mediaEntry?.optJSONObject("media")?.optJSONObject("metadata")?.optString("title")?.ifBlank { null } ?: title),
@@ -145,8 +151,8 @@ object PKCast {
       "playing" to isPlaying,
       "position" to positionMs,
       "duration" to durationMs,
-      "seekable" to (if (hasMedia) true else (mode == "youtube" || mode == "dial") && dispatched && durationMs > 0L),
-      "rateSupported" to false,
+      "seekable" to seekable,
+      "rateSupported" to rateSupported,
       "rate" to (mediaEntry?.optDouble("playbackRate", 1.0) ?: 1.0),
       "volume" to (volume?.first ?: mediaEntry?.optJSONObject("volume")?.optDouble("level", 1.0) ?: 1.0),
       "muted" to (volume?.second ?: mediaEntry?.optJSONObject("volume")?.optBoolean("muted", false) ?: false),
@@ -244,6 +250,10 @@ object PKCast {
         "play" -> CastProto.json("PLAY", id, "mediaSessionId" to sessionId)
         "pause" -> CastProto.json("PAUSE", id, "mediaSessionId" to sessionId)
         "seek" -> CastProto.json("SEEK", id, "mediaSessionId" to sessionId, "currentTime" to value / 1000.0, "resumeState" to "PLAYBACK_START")
+        "rate" -> {
+          if (value !in 0.5..2.0) return false
+          CastProto.json("SET_PLAYBACK_RATE", id, "mediaSessionId" to sessionId, "playbackRate" to value)
+        }
         "stop" -> CastProto.json("STOP_MEDIA", id, "mediaSessionId" to sessionId)
         else -> return false
       }
@@ -257,9 +267,24 @@ object PKCast {
 
   private fun nextId(): Int = idCounter.incrementAndGet()
 
-  /** Sends a PK Vidéocaster stream to the Default Media Receiver of [deviceId]. */
-  fun cast(context: Context, deviceId: String, url: String, title: String, positionMs: Double, rate: Double): Map<String, Any> {
-    val mime = mimeType(url) ?: return mapOf("started" to false, "reason" to "unsupported")
+  /**
+   * Sends a PK Vidéocaster stream to the Default Media Receiver of [deviceId].
+   * A source that wants its page's Referer, user agent or cookies is served
+   * through [CastProxy]: the receiver never sends those by itself, and HLS
+   * also needs CORS there.
+   */
+  fun cast(
+    context: Context,
+    deviceId: String,
+    url: String,
+    title: String,
+    positionMs: Double,
+    rate: Double,
+    referer: String,
+    userAgent: String,
+    cookies: String,
+  ): Map<String, Any> {
+    if (mimeType(url) == null) return mapOf("started" to false, "reason" to "unsupported")
     val target = main.sync { discovery(context).devices().firstOrNull { it.id == deviceId } }
       ?: return fail("nodevice")
     if (!target.supportsCast) return fail("nocast")
@@ -272,6 +297,10 @@ object PKCast {
     mode = "media"
     this.title = title
     holdWifi()
+    val published = if (referer.isNotBlank() || cookies.isNotBlank() || userAgent.isNotBlank()) {
+      CastProxy.publish(url, referer, userAgent, cookies, preferIpv6 = target.host is java.net.Inet6Address)
+    } else url
+    val mime = mimeType(url) ?: "video/mp4"
     return try {
       if (!created.connect(CONNECT_TIMEOUT_MS)) return fail("connect")
       val launched = created.launch(CastReceiver.DEFAULT_MEDIA_APP_ID) ?: return fail("launch")
@@ -280,7 +309,7 @@ object PKCast {
       listenForReceiver(created)
       created.onDisconnected = { if (device === target && mode == "media") main.sync<Unit> { clearSession() } }
       val media = JSONObject()
-        .put("contentId", url)
+        .put("contentId", published)
         .put("contentType", mime)
         .put("streamType", "BUFFERED")
         .put("metadata", JSONObject().put("metadataType", 0).put("title", title))
@@ -290,21 +319,49 @@ object PKCast {
         .put("currentTime", positionMs.coerceAtLeast(0.0) / 1000.0)
         .put("playbackRate", rate.coerceIn(0.5, 2.0))
         .put("media", media)
-      val reply = created.request(
-        CastProto.MEDIA_NS, load.toString(), launched.transportId, 30_000,
-      ) { json, _ ->
-        json.optString("type") == "MEDIA_STATUS" && json.optJSONArray("status")?.optJSONObject(0)?.has("playerState") == true
-      }
-      val entry = reply?.let { JSONObject(it.payload).optJSONArray("status")?.optJSONObject(0) }
-      if (entry == null || entry.optString("playerState") == "IDLE") return fail("load")
-      mediaStatus = JSONObject(reply!!.payload)
-      mediaStatusAt = System.currentTimeMillis()
+      created.sendMessage(CastProto.MEDIA_NS, load.toString(), launched.transportId)
+      // The first answer to a LOAD quotes the request and still says IDLE: the
+      // receiver then buffers and plays, or reports its reason for giving up.
+      if (!awaitPlayback(created, launched)) return fail("load")
       startMediaPolling(created, launched)
       mapOf("started" to true, "reason" to "connected")
     } catch (error: Exception) {
       Log.w(TAG, "cast failed", error)
       fail("load")
     }
+  }
+
+  /** Watches the media status of a fresh LOAD until it plays, buffers or gives up. */
+  private fun awaitPlayback(created: CastReceiver, launched: CastApp, timeoutMs: Long = 25_000): Boolean {
+    val deadline = System.currentTimeMillis() + timeoutMs
+    var entry: JSONObject? = null
+    while (System.currentTimeMillis() < deadline) {
+      val status = created.request(CastProto.MEDIA_NS, """{"type":"GET_STATUS"}""", launched.transportId, 4_000) { json, _ ->
+        json.optString("type") == "MEDIA_STATUS"
+      }?.let { JSONObject(it.payload) }
+      entry = status?.optJSONArray("status")?.optJSONObject(0) ?: entry
+      if (status != null) {
+        mediaStatus = status
+        mediaStatusAt = System.currentTimeMillis()
+      }
+      when (entry?.optString("playerState")) {
+        "PLAYING", "PAUSED" -> return true
+        "BUFFERING" -> return true
+        "IDLE" -> {
+          val reason = entry.optString("idleReason")
+          if (reason.equals("ERROR", true) || reason.equals("CANCELLED", true) || reason.equals("INTERRUPTED", true)) {
+            return false
+          }
+          // A fresh session still reports IDLE until the first segment arrives.
+          if (entry.optString("media", "").contains("contentId") && reason.isNotBlank()) return false
+        }
+      }
+      Thread.sleep(700)
+    }
+    // No answer at all is a receiver that never took the LOAD.
+    val state = entry?.optString("playerState").orEmpty()
+    return entry != null && (state == "PLAYING" || state == "BUFFERING" || state == "PAUSED" ||
+      (state == "IDLE" && entry.optString("idleReason").isBlank()))
   }
 
   private fun listenForReceiver(created: CastReceiver) {
@@ -405,6 +462,9 @@ object PKCast {
     playing = true
     listenForMedia(created)
     startMediaPolling(created, launched)
+    // YouTube's app answers the media namespace unevenly; its Lounge session is
+    // the reliable source of position and duration.
+    startLoungePolling()
     return mapOf("started" to true, "reason" to "connected")
   }
 
@@ -467,7 +527,7 @@ object PKCast {
     val target = device
     pollTask = workers.scheduleWithFixedDelay({
       val screenId = loungeScreenId
-      if (!polling || mode != "dial" || device !== target || screenId == null) return@scheduleWithFixedDelay
+      if (!polling || (mode != "dial" && mode != "youtube") || device !== target || screenId == null) return@scheduleWithFixedDelay
       val state = runCatching { lounge.nowPlaying(screenId) }.getOrNull() ?: return@scheduleWithFixedDelay
       nowPlaying = state
       nowPlayingAt = System.currentTimeMillis()

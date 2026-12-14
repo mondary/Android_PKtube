@@ -2,9 +2,9 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.162** · Android · arm64
+Version **2026.12.163** · Android · arm64
 
-La diffusion Cast cherche elle-même les télévisions du réseau — récepteurs Cast comme télés sans récepteur (VIDAA, Tizen) — avec un sélecteur d’appareils et une télécommande dans l’application, sans aucune application tierce ni Google Play Services. Dans PK Vidéocaster, les onglets en lecture sont signalés et la télécommande Cast permet de lire, mettre en pause, naviguer de 10 secondes, régler le volume, changer la vitesse et choisir parmi les flux détectés sans repartir du début.
+La diffusion Cast cherche elle-même les télévisions du réseau — récepteurs Cast comme télés sans récepteur (VIDAA, Tizen) — avec un sélecteur d’appareils et une télécommande dans l’application, sans aucune application tierce ni Google Play Services. Les flux qui exigent le referer ou les cookies de leur page passent par un serveur local sur le téléphone, pour que la TV les lise comme le navigateur. Dans PK Vidéocaster, les onglets en lecture sont signalés et la télécommande Cast permet de lire, mettre en pause, naviguer de 10 secondes, régler le volume, changer la vitesse et choisir parmi les flux détectés sans repartir du début.
 
 PKTube est une application Android pour YouTube et YouTube Music.
 
