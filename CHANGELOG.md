@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.160] - 2026-12-14
+
+### Fixed
+
+- Le bouton Cast de YouTube et YouTube Music utilise désormais directement le Chromecast intégré de PKTube (sélecteur d’appareils Cast natif et télécommande Cast dans l’application, avec lecture/pause, navigation, volume TV et arrêt de la diffusion), sans jamais lancer Web Video Caster ni aucune autre application tierce.
+
 ## [2026.12.159] - 2026-12-13
 
 ### Added

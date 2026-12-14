@@ -1,4 +1,4 @@
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, useColorScheme, useWindowDimensions, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, useColorScheme, useWindowDimensions, View } from 'react-native'
 import { useValue } from '@legendapp/state/react'
 import { settings$ } from '@/states/settings'
 import { colors } from '@/lib/colors'
@@ -6,7 +6,9 @@ import { NouMenu } from '../menu/NouMenu'
 import { TabContextMenu } from '../menu/TabContextMenu'
 import { clsx, isAndroid, isIos, isWeb, nIf } from '@/lib/utils'
 import NouTubeViewModule from '@/modules/nou-tube-view'
+import PKWebModule from '@/modules/pk-web'
 import { ui$, updateUrl } from '@/states/ui'
+import { cast$ } from '@/states/cast'
 import { bookmarks$ } from '@/states/bookmarks'
 import { getPageType, getVideoId } from '@/lib/page'
 import { getTimecode } from '@/lib/share-link'
@@ -14,9 +16,8 @@ import { evalWebviewJson } from '@/lib/webview-json'
 import { toggleStar } from '@/lib/bookmarks'
 import { queue$ } from '@/states/queue'
 import { share } from '@/lib/share'
-import { openWebBrowser } from '@/lib/web'
+import { castActiveYouTubeVideo, openWebBrowser } from '@/lib/web'
 import { openServiceHome } from '@/lib/service-home'
-import { showToast } from '@/lib/toast'
 import { MaterialButton, MaterialCommunityButton } from '../button/IconButtons'
 import { library$ } from '@/states/library'
 import { getBookmarkKey, normalizeUrl } from '@/lib/url'
@@ -237,21 +238,17 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
     ui$.shareModalUrls.set({ pageUrl: activePageUrl, videoUrl, position })
   }
 
-  const castToTv = async () => {
-    try {
-      if (await NouTubeViewModule.castWithWebVideoCaster?.(activePageUrl)) return
-      Alert.alert(t('menus.castWebVideoCaster'), t('menus.castInstallHint'), [
-        { text: t('buttons.cancel'), style: 'cancel' },
-        {
-          text: 'Google Play',
-          onPress: () => void Linking.openURL(
-            'https://play.google.com/store/apps/details?id=com.instantbits.cast.webvideo',
-          ).catch(() => showToast(t('menus.castUnavailable'))),
-        },
-      ])
-    } catch {
-      showToast(t('menus.castUnavailable'))
+  const castSupported = isAndroid && PKWebModule.castSupported === true
+  const castStatus = useValue(cast$.status)
+
+  // Cast: YouTube's receiver takes the video through the app's own Cast SDK.
+  // A connected device reopens the remote instead of starting a second cast.
+  const castToTv = () => {
+    if (castStatus.connected) {
+      cast$.remoteOpen.set(true)
+      return
     }
+    void castActiveYouTubeVideo(getNoutube(), activePageUrl)
   }
 
   const onToggleStar = () => {
@@ -287,13 +284,14 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
     !showMenuButton('tools') &&
     (!isIos || 'downloadVideo' in NouTubeViewModule) &&
     pageType?.type === 'watch'
-  // YouTube's own receiver app cannot be launched by this Cast setup (one
-  // default receiver for the whole app), so the visible cast button hands the
-  // video to Web Video Caster, which casts YouTube itself.
+  // YouTube's own receiver plays the video, so the button shows on video pages;
+  // once a device is connected it stays on every page so the remote stays reachable.
   const showCastButton =
-    isAndroid &&
-    !!NouTubeViewModule.castWithWebVideoCaster &&
-    (pageType?.type === 'watch' || pageType?.type === 'shorts' || pageType?.type === 'live')
+    castSupported &&
+    (!!castStatus.connected ||
+      pageType?.type === 'watch' ||
+      pageType?.type === 'shorts' ||
+      pageType?.type === 'live')
   const openDownload = () => {
     if (pageType?.type === 'watch') {
       ui$.toolsModalUrl.set(activePageUrl)
@@ -674,11 +672,11 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
         {nIf(
           showCastButton,
           <MaterialButton
-            name="cast"
-            color={headerControlColor}
+            name={castStatus.connected ? 'cast-connected' : 'cast'}
+            color={castStatus.connected ? tw('indigo-400') : headerControlColor}
             accessibilityRole="button"
-            accessibilityLabel={t('web.cast')}
-            onPress={() => void castToTv()}
+            accessibilityLabel={castStatus.connected ? t('web.castRemote') : t('web.cast')}
+            onPress={castToTv}
           />,
         )}
         {nIf(
@@ -861,14 +859,6 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
               systemImage: 'square.and.arrow.up',
               handler: () => void onShare(),
             },
-            ...(isAndroid && NouTubeViewModule.castWithWebVideoCaster &&
-              (pageType?.type === 'watch' || pageType?.type === 'shorts')
-              ? [{
-                  label: t('menus.castWebVideoCaster'),
-                  icon: <MaterialIcons name="cast" size={18} color={headerControlColor} />,
-                  handler: () => void castToTv(),
-                }]
-              : []),
             ...(isIos && !('downloadVideo' in NouTubeViewModule)
               ? []
               : [

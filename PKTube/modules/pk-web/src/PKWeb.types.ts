@@ -43,8 +43,32 @@ export type VideoPlayerResult = {
 
 export type CastResult = {
   started: boolean
-  /** chooser: the device picker is open; connected: the media was sent. */
+  /** chooser: the device picker is open; connected: the media was sent; unsupported: nothing to cast. */
   reason: 'connected' | 'chooser' | 'unsupported' | 'unavailable'
+}
+
+export type CastStatus = {
+  connected: boolean
+  /** youtube: YouTube's receiver plays a video of the app; media: a stream on the default receiver. */
+  mode?: 'youtube' | 'media'
+  loaded?: boolean
+  device?: string
+  title?: string
+  url?: string
+  /** The video sent to YouTube's receiver, before the receiver reports its own media status. */
+  videoId?: string
+  /** "lounge" when YouTube refused to start the video. */
+  error?: string
+  playing?: boolean
+  position?: number
+  duration?: number
+  seekable?: boolean
+  rateSupported?: boolean
+  rate?: number
+  volume?: number
+  muted?: boolean
+  volumeSupported?: boolean
+  muteSupported?: boolean
 }
 
 export type InstalledExtension = {

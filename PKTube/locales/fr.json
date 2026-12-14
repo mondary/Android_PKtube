@@ -41,9 +41,6 @@
     "artists": "Artistes"
   },
   "menus": {
-    "castWebVideoCaster": "Diffuser avec Web Video Caster",
-    "castInstallHint": "Installez Web Video Caster pour envoyer le lien de la vidéo vers votre téléviseur.",
-    "castUnavailable": "Impossible d’ouvrir Web Video Caster.",
     "edit": "Modifier",
     "remove": "Supprimer",
     "reload": "Recharger",
@@ -794,6 +791,8 @@
     "castMute": "Couper le son de la TV",
     "castUnmute": "Rétablir le son de la TV",
     "castRemoteLimits": "La vitesse dépend du récepteur. La qualité se choisit parmi les flux détectés.",
+    "castCurrentVideo": "Diffuser cette vidéo sur la TV",
+    "castYouTubeFailed": "Impossible de lancer la vidéo sur la télévision. Réessayez.",
     "castHint": "L’icône Chromecast envoie le flux sur un appareil Cast.",
     "exitFullscreen": "Quitter le plein écran",
     "resumeTitle": "Reprendre la lecture",

@@ -119,6 +119,13 @@ class PKWebModule : Module() {
       onMain { PKCast.cast(activity, url, title, positionMs, rate) }
     }
 
+    // Casts a YouTube video directly via Google Cast's YouTube receiver and
+    // Lounge handshake, without handing off to a third-party app.
+    AsyncFunction("castYouTube") Coroutine { videoId: String, title: String, positionSec: Double, listId: String ->
+      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
+      onMain { PKCast.castYouTube(activity, videoId, title, positionSec, listId) }
+    }
+
     AsyncFunction("castStatus") Coroutine { ->
       val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
       onMain { PKCast.status(activity) }

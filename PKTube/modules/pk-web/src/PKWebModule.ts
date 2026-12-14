@@ -1,4 +1,6 @@
-import type { CastResult, ExtensionUpdate, InstalledExtension, VideoPlayerResult, VideoSource } from './PKWeb.types'
+import type { CastResult, CastStatus, ExtensionUpdate, InstalledExtension, VideoPlayerResult, VideoSource } from './PKWeb.types'
+
+export type { CastStatus }
 
 const unavailable = (name: string) => Promise.reject(new Error(`${name} is only available on Android`))
 
@@ -33,23 +35,10 @@ class PKWebModule {
   castVideo(_url: string, _title: string, _positionMs: number, _rate: number): Promise<CastResult> {
     return Promise.resolve({ started: false, reason: 'unavailable' })
   }
-  castStatus(): Promise<{
-    connected: boolean
-    loaded?: boolean
-    device?: string
-    title?: string
-    url?: string
-    playing?: boolean
-    position?: number
-    duration?: number
-    seekable?: boolean
-    rateSupported?: boolean
-    rate?: number
-    volume?: number
-    muted?: boolean
-    volumeSupported?: boolean
-    muteSupported?: boolean
-  }> {
+  castYouTube(_videoId: string, _title: string, _positionSec: number, _listId: string): Promise<CastResult> {
+    return Promise.resolve({ started: false, reason: 'unavailable' })
+  }
+  castStatus(): Promise<CastStatus> {
     return Promise.resolve({ connected: false })
   }
   castControl(_action: string, _value: number): Promise<boolean> {

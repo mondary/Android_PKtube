@@ -1,7 +1,6 @@
 package expo.modules.noutubeview
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -524,21 +523,6 @@ class NouTubeViewModule : Module() {
     Function("getDiscordStatus") {
       mapOf("loggedIn" to NouDiscord.isLoggedIn())
     }
-
-    AsyncFunction("castWithWebVideoCaster") { url: String ->
-      val id = youtubeVideoId(Uri.parse(url)) ?: throw IllegalArgumentException("Expected a YouTube video")
-      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity is unavailable")
-      val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(Uri.parse("https://www.youtube.com/watch?v=$id"), "video/*")
-        setPackage("com.instantbits.cast.webvideo")
-      }
-      try {
-        activity.startActivity(intent)
-        true
-      } catch (_: ActivityNotFoundException) {
-        false
-      }
-    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
 
     // The page owns the local history and bookmarks; Android Auto reads the
     // snapshot kept by the media browser service (see NouMediaLibrary).

@@ -2,9 +2,9 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.159** · Android · arm64
+Version **2026.12.160** · Android · arm64
 
-Dans PK Vidéocaster, les onglets en lecture sont signalés. La télécommande Cast permet de lire, mettre en pause, naviguer de 10 secondes, régler le volume, changer la vitesse et choisir parmi les flux détectés sans repartir du début.
+Le bouton Cast dans YouTube et YouTube Music utilise directement le Chromecast intégré de PKTube, avec choix d’appareil et télécommande dans l’application, sans aucune application tierce. Dans PK Vidéocaster, les onglets en lecture sont signalés et la télécommande Cast permet de lire, mettre en pause, naviguer de 10 secondes, régler le volume, changer la vitesse et choisir parmi les flux détectés sans repartir du début.
 
 PKTube est une application Android pour YouTube et YouTube Music.
 
@@ -35,7 +35,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - **SponsorBlock** est installé au premier usage du navigateur pour passer les séquences sponsorisées ; uBlock Origin bloque les publicités. Le gestionnaire d’extensions s’ouvre aussi depuis les réglages, section Outils.
 - Les champs de connexion compatibles utilisent le service d’autoremplissage Android. Si le fournisseur refuse le navigateur intégré, **Extensions → Ouvrir dans le navigateur système** permet de continuer dans une session séparée.
 - Android Auto : recherche YouTube et lecture audio. Connectez votre compte YouTube dans PKTube pour accéder à **À regarder plus tard**, à vos playlists et à votre historique YouTube. Les playlists s’enchaînent même si l’autoplay général est désactivé ; les commandes **Précédent**, **Suivant**, **J’aime** et vitesse cyclique sont disponibles sur l’écran de la voiture, sans bouton de vitesse en double. Le son se met en pause pendant une annonce ou un appel, et reprend ensuite. Une vidéo lancée depuis la voiture joue sur la page YouTube du téléphone quand l’application est encore ouverte, pour que le son sorte par le même chemin.
-- Diffusion TV : ouvrez **⋮ → Diffuser avec Web Video Caster** sur une vidéo pour transmettre son lien à l’application Android Web Video Caster.
+- Diffusion TV : touchez le bouton **Cast** dans la barre YouTube ou YouTube Music pour diffuser la vidéo directement sur un appareil Chromecast depuis PKTube (sans application tierce), avec télécommande intégrée (lecture/pause, progression, volume TV, arrêt et diffusion de la vidéo ouverte).
 - Partage d’une vidéo à la position en cours : la feuille de partage ajoute un lien au timecode (par exemple 12:34), qui rouvre YouTube exactement à ce moment, en plus du lien normal.
 
 ## Captures

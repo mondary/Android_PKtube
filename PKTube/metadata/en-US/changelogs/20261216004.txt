@@ -1,0 +1,3 @@
+<ul>
+<li>Le bouton Cast de YouTube et YouTube Music passe désormais directement par le Chromecast intégré de PKTube : choix de l’appareil Cast et télécommande (lecture/pause, progression, volume TV, arrêt, changement de vidéo) directement dans l’application, sans lancer Web Video Caster ni aucune application tierce.</li>
+</ul>

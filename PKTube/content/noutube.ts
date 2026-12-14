@@ -243,7 +243,14 @@ export function initNouTube() {
     abandonPictureInPicture,
     shortsHidden: window.NouTubeHideShorts !== false,
     play: () => getPlayer()?.playVideo(),
-    pause: () => getPlayer()?.pauseVideo(),
+    pause: () => {
+      getPlayer()?.pauseVideo?.()
+      if (location.pathname.startsWith('/shorts/')) {
+        const shorts = document.getElementById('shorts-player') as any
+        shorts?.pauseVideo?.()
+        ;(shorts?.querySelector?.('video') as HTMLVideoElement | null)?.pause?.()
+      }
+    },
     prev: skipToPrevious,
     next,
     // What next falls back to once the app found nothing left in the queue.
@@ -252,20 +259,26 @@ export function initNouTube() {
     seekBy: (delta: number) => getPlayer()?.seekBy(delta),
     seekTo: (seconds: number) => getPlayer()?.seekTo(seconds),
     getVideoUrl: () => getPlayer()?.getVideoUrl?.() || '',
-    // The share sheet needs both values from one place: the player URL stops
-    // naming the playing video once the user browses away with the mini player,
-    // and the position is the moment the link should reopen on.
+    // The share sheet and Cast button need URL, timestamp and title from one
+    // place: the player URL stops naming the playing video once the user browses
+    // away with the mini player, and Shorts run inside `#shorts-player`.
     getShareInfo: () => {
-      const player = getPlayer()
+      const player: any = location.pathname.startsWith('/shorts/')
+        ? document.getElementById('shorts-player') || getPlayer()
+        : getPlayer()
       let url = ''
       let current = 0
+      let title = ''
       try {
         url = player?.getVideoUrl?.() || ''
       } catch {}
       try {
         current = Number(player?.getCurrentTime?.()) || 0
       } catch {}
-      return { url, current }
+      try {
+        title = player?.getVideoData?.()?.title || document.title?.replace(/ - YouTube( Music)?$/, '') || ''
+      } catch {}
+      return { url, current, title }
     },
     getPlaybackRate: () => getPlayer()?.getPlaybackRate?.(),
     setPlaybackRate: (rate: number) => getPlayer()?.setPlaybackRate?.(rate),

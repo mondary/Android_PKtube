@@ -6,6 +6,7 @@ import { useValue } from '@legendapp/state/react'
 import PKWebModule, { PKWebView, type PKWebViewRef, type PKWebState } from '@/modules/pk-web'
 import NouTubeViewModule from '@/modules/nou-tube-view'
 import { ui$, updateUrl } from '@/states/ui'
+import { cast$ } from '@/states/cast'
 import { settings$ } from '@/states/settings'
 import { ensureWebHistory, removeWebStreamRecord, webHistory$, webResume$ } from '@/states/web-history'
 import { retryNativeViewCall } from '@/lib/native-view-call'
@@ -486,31 +487,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const [address, setAddress] = useState(target)
   const [streamsOpen, setStreamsOpen] = useState(false)
   const [tabsOpen, setTabsOpen] = useState(false)
-  const [castRemoteOpen, setCastRemoteOpen] = useState(false)
-  const [castScrub, setCastScrub] = useState<number | null>(null)
-  const [castVolume, setCastVolume] = useState<number | null>(null)
-  const [castStatus, setCastStatus] = useState<Awaited<ReturnType<typeof PKWebModule.castStatus>>>({ connected: false })
-  const waitingForCast = useRef('')
+  const castStatus = useValue(cast$.status)
+  const castRemoteOpen = useValue(cast$.remoteOpen)
   useEffect(() => {
-    if (!castSupported || !open) return
-    let alive = true
-    const refresh = () => {
-      void PKWebModule.castStatus().then(status => {
-        if (!alive) return
-        setCastStatus(status)
-        if (status.connected && status.loaded && status.url === waitingForCast.current && waitingForCast.current) {
-          waitingForCast.current = ''
-          setStreamsOpen(false)
-          setCastRemoteOpen(true)
-        }
-      }).catch(() => undefined)
-    }
-    refresh()
-    const timer = setInterval(refresh, 1500)
-    return () => { alive = false; clearInterval(timer) }
-  }, [castSupported, open])
-  useEffect(() => {
-    if (castRemoteOpen) setCastVolume(null)
+    if (castRemoteOpen) setStreamsOpen(false)
   }, [castRemoteOpen])
   const [previews, setPreviews] = useState<Record<string, string>>({})
   const [manualPlayer, setManualPlayer] = useState<{ tab: string; id: string }>()
@@ -1506,7 +1486,10 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
             <MaterialButton
               name="cast-connected"
               color={scheme === 'dark' ? '#c7d2fe' : '#3730a3'}
-              onPress={() => setCastRemoteOpen(true)}
+              onPress={() => {
+                cast$.streams.set(castStreams)
+                cast$.remoteOpen.set(true)
+              }}
               accessibilityLabel={t('web.castRemote')}
             />
           ) : null}
@@ -1617,117 +1600,13 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           </ScrollView>
         </View>
       </Modal>
-      <Modal visible={castRemoteOpen} transparent animationType="slide" onRequestClose={() => setCastRemoteOpen(false)}>
-        <View className="flex-1 justify-end bg-black/50">
-          <View className="rounded-t-3xl bg-white p-5 dark:bg-zinc-900" style={{ paddingBottom: insets.bottom + 16 }}>
-            <View className="flex-row items-center">
-              <NouText className="flex-1 text-lg font-bold">{t('web.castRemote')}</NouText>
-              <MaterialButton name="close" accessibilityLabel={t('web.close')} onPress={() => setCastRemoteOpen(false)} />
-            </View>
-            {!!castStatus.device && (
-              <NouText className="text-xs text-zinc-500">{castStatus.device}</NouText>
-            )}
-            <NouText numberOfLines={2} className="py-2">{castStatus.title || t('web.castWaiting')}</NouText>
-            {!castStatus.connected && <NouText>{t('web.castDisconnected')}</NouText>}
-            {castStatus.connected && castStatus.loaded && <>
-              <NouText className="text-center">{clock(castScrub ?? (castStatus.position || 0) / 1000)} / {clock((castStatus.duration || 0) / 1000)}</NouText>
-              {castStatus.seekable && !!castStatus.duration && <View className="my-2 flex-row rounded-lg bg-zinc-800 px-3">
-                <SeekBar current={castScrub ?? (castStatus.position || 0) / 1000} duration={castStatus.duration / 1000} onScrub={(value, committed) => {
-                  setCastScrub(committed ? null : value)
-                  if (committed) void PKWebModule.castControl('seek', value * 1000)
-                }} />
-              </View>}
-              <View className="flex-row items-center justify-center">
-                <MaterialButton name="replay-10" accessibilityLabel={t('web.castBack')} disabled={!castStatus.seekable} onPress={() => void PKWebModule.castControl('seek', (castStatus.position || 0) - 10000)} />
-                <MaterialButton name={castStatus.playing ? 'pause' : 'play-arrow'} accessibilityLabel={castStatus.playing ? t('menus.pause', 'Pause') : t('menus.play', 'Play')} onPress={() => void PKWebModule.castControl(castStatus.playing ? 'pause' : 'play', 0)} />
-                <MaterialButton name="forward-10" accessibilityLabel={t('web.castForward')} disabled={!castStatus.seekable} onPress={() => void PKWebModule.castControl('seek', (castStatus.position || 0) + 10000)} />
-              </View>
-              {(castStatus.volumeSupported || castStatus.muteSupported) && (
-                <View className="mt-2 flex-row items-center gap-2 rounded-lg bg-zinc-100 px-3 py-1 dark:bg-zinc-800">
-                  <Pressable
-                    onPress={() => void PKWebModule.castControl('mute', castStatus.muted ? 0 : 1)}
-                    disabled={!castStatus.muteSupported}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={t(castStatus.muted ? 'web.castUnmute' : 'web.castMute')}
-                  >
-                    <MaterialIcons name={castStatus.muted ? 'volume-off' : 'volume-up'} size={20} color={scheme === 'dark' ? '#e4e4e7' : '#3f3f46'} />
-                  </Pressable>
-                  {castStatus.volumeSupported && (
-                    <ValueSlider
-                      value={castVolume ?? castStatus.volume ?? 1}
-                      onChange={(value) => {
-                        setCastVolume(value)
-                        void PKWebModule.castControl('volume', value)
-                      }}
-                      label={t('web.castVolume')}
-                    />
-                  )}
-                  <NouText className="w-9 text-right text-xs text-zinc-500">{Math.round((castVolume ?? castStatus.volume ?? 1) * 100)} %</NouText>
-                </View>
-              )}
-              {castStatus.rateSupported && <View className="flex-row flex-wrap justify-center gap-2 py-2">
-                {[0.5, 1, 1.25, 1.5, 2].map(speed => <Pressable key={speed} accessibilityRole="button" accessibilityState={{ selected: castStatus.rate === speed }} onPress={() => void PKWebModule.castControl('rate', speed)} className={`rounded-full px-3 py-2 ${castStatus.rate === speed ? 'bg-indigo-600' : 'bg-zinc-500'}`}>
-                  <NouText className="text-white">{speed}×</NouText>
-                </Pressable>)}
-              </View>}
-              {castStreams.length > 1 && (
-                <View className="pt-2">
-                  <NouText className="pb-1 text-xs font-semibold text-zinc-500">{t('web.castQuality')}</NouText>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-                    {castStreams.map(video => {
-                      const active = castStatus.url === video.url
-                      return (
-                        <Pressable
-                          key={video.url}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
-                          onPress={() => {
-                            waitingForCast.current = video.url
-                            void castWebStream(video, {
-                              positionMs: castStatus.position || 0,
-                              rate: castStatus.rate || 1,
-                            }).then(result => {
-                              if (!result.started && waitingForCast.current === video.url) waitingForCast.current = ''
-                            })
-                          }}
-                          className={`rounded-full px-3 py-2 ${active ? 'bg-indigo-600' : 'bg-zinc-200 dark:bg-zinc-800'}`}
-                        >
-                          <NouText className={`text-xs font-semibold ${active ? 'text-white' : ''}`}>
-                            {video.label || streamLabel(video.url) || streamKind(video.url)}
-                          </NouText>
-                        </Pressable>
-                      )
-                    })}
-                  </ScrollView>
-                </View>
-              )}
-              <View className="mt-3 flex-row items-center justify-center">
-                <Pressable
-                  onPress={() => {
-                    void PKWebModule.castControl('disconnect', 0)
-                    setCastRemoteOpen(false)
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('web.castDisconnect')}
-                  className="flex-row items-center gap-2 rounded-full bg-zinc-200 px-4 py-2 active:bg-zinc-300 dark:bg-zinc-800 dark:active:bg-zinc-700"
-                >
-                  <MaterialIcons name="cast" size={18} color={scheme === 'dark' ? '#e4e4e7' : '#3f3f46'} />
-                  <NouText className="text-sm">{t('web.castDisconnect')}</NouText>
-                </Pressable>
-              </View>
-              <NouText className="pt-2 text-xs text-zinc-500">{t('web.castRemoteLimits')}</NouText>
-            </>}
-          </View>
-        </View>
-      </Modal>
       <Modal visible={streamsOpen} transparent statusBarTranslucent={fullscreen} navigationBarTranslucent={fullscreen}
         animationType="slide" onRequestClose={() => setStreamsOpen(false)}>
         <View className="flex-1 justify-end bg-black/50">
           <View className="max-h-[70%] rounded-t-3xl bg-white p-4 dark:bg-zinc-900" style={{ paddingBottom: insets.bottom + 12 }}>
             <View className="flex-row items-center">
                 <NouText className="flex-1 text-lg font-bold">{t('web.streamsCount', { count })}</NouText>
-              {castStatus.connected && <MaterialButton name="cast-connected" accessibilityLabel={t('web.castRemote')} onPress={() => { setStreamsOpen(false); setCastRemoteOpen(true) }} />}
+              {castStatus.connected && <MaterialButton name="cast-connected" accessibilityLabel={t('web.castRemote')} onPress={() => { setStreamsOpen(false); cast$.streams.set(castStreams); cast$.remoteOpen.set(true) }} />}
               <MaterialButton name="close" onPress={() => setStreamsOpen(false)} accessibilityLabel={t('web.close')} />
             </View>
             {/* The sheet takes the height of its list, capped at 70% of the screen. */}
@@ -1780,8 +1659,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                     <Pressable
                       onPress={() => {
                         claimPlayback({ kind: 'cast', id: video.url })
-                        waitingForCast.current = video.url
-                        void castWebStream(video).then(result => { if (!result.started && waitingForCast.current === video.url) waitingForCast.current = '' })
+                        cast$.streams.set(detectedVideos)
+                        void castWebStream(video)
                       }}
                       hitSlop={8}
                       className="ml-2 h-10 w-10 items-center justify-center rounded-full bg-zinc-100 active:bg-zinc-200 dark:bg-zinc-800 dark:active:bg-zinc-700"

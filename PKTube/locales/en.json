@@ -52,9 +52,6 @@
     "artists": "Artists"
   },
   "menus": {
-    "castWebVideoCaster": "Cast with Web Video Caster",
-    "castInstallHint": "Install Web Video Caster to send the video link to your TV.",
-    "castUnavailable": "Couldn't open Web Video Caster.",
     "openInNewTab": "Open in New Tab",
     "edit": "Edit",
     "moveTo": "Move to…",
@@ -801,6 +798,8 @@
     "castMute": "Mute the TV",
     "castUnmute": "Unmute the TV",
     "castRemoteLimits": "Speed depends on the receiver. Quality is chosen from the detected streams.",
+    "castCurrentVideo": "Cast this video to TV",
+    "castYouTubeFailed": "Couldn't start the video on the TV. Try again.",
     "castHint": "The Chromecast icon sends the stream to a Cast device.",
     "exitFullscreen": "Exit full screen",
     "resumeTitle": "Resume watching",

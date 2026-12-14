@@ -1,6 +1,8 @@
 import { requireNativeModule } from 'expo'
 
-import type { CastResult, ExtensionUpdate, InstalledExtension, VideoPlayerResult, VideoSource } from './PKWeb.types'
+import type { CastResult, CastStatus, ExtensionUpdate, InstalledExtension, VideoPlayerResult, VideoSource } from './PKWeb.types'
+
+export type { CastStatus }
 
 type PlayerEvent = { remove?: () => void }
 
@@ -29,6 +31,8 @@ declare class PKWebModule {
   /** Closes the Android player, corner player included. */
   closeVideo(): Promise<void>
   castVideo(url: string, title: string, positionMs: number, rate: number): Promise<CastResult>
+  /** Sends a YouTube video to YouTube's own Cast receiver; no other app is involved. */
+  castYouTube(videoId: string, title: string, positionSec: number, listId: string): Promise<CastResult>
   castStatus(): Promise<CastStatus>
   castControl(action: string, value: number): Promise<boolean>
   setFullscreenBars(hidden: boolean): Promise<void>
@@ -44,24 +48,6 @@ declare class PKWebModule {
   updateExtensions(): Promise<ExtensionUpdate[]>
   /** "playerProgress" or "playerMiniPosition", while the Android player is open. */
   addListener(eventName: string, listener: (payload: any) => void): PlayerEvent
-}
-
-export type CastStatus = {
-  connected: boolean
-  loaded?: boolean
-  device?: string
-  title?: string
-  url?: string
-  playing?: boolean
-  position?: number
-  duration?: number
-  seekable?: boolean
-  rateSupported?: boolean
-  rate?: number
-  volume?: number
-  muted?: boolean
-  volumeSupported?: boolean
-  muteSupported?: boolean
 }
 
 export default requireNativeModule<PKWebModule>('PKWeb')
