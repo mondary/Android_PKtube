@@ -10,8 +10,8 @@ android {
         applicationId = "com.mondary.pktubetv"
         minSdk = 24
         targetSdk = 36
-        versionCode = 202612160
-        versionName = "2026.12.160"
+        versionCode = 202612161
+        versionName = "2026.12.161"
     }
 
     buildTypes {

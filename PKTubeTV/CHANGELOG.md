@@ -1,5 +1,11 @@
 # Changelog PKTube TV
 
+## [2026.12.161] - 2026-12-14
+
+### Improved
+
+- Mise à jour intégrée sur Android TV : vérification silencieuse dès l’accueil (le bouton affiche directement la nouvelle version disponible), reprise automatique de l’installation après autorisation des sources inconnues, secours sans quota sur le flux Atom GitHub et affichage de la version installée.
+
 ## [2026.12.160] - 2026-12-13
 
 ### Added

@@ -36,6 +36,8 @@ class MainActivity : Activity() {
   private var castPlayback: CastPlayback? = null
   private var castReady = false
   private var casting = false
+  private val updater by lazy { TvUpdater(this) }
+  private var availableUpdate: TvUpdater.UpdateInfo? = null
 
   // A television browser identity: YouTube serves its 10-foot player to it.
   private val tvUserAgent =
@@ -59,6 +61,11 @@ class MainActivity : Activity() {
   override fun onStart() {
     super.onStart()
     if (castReady) runCatching { CastReceiverContext.getInstance().start() }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    updater.resumePendingInstall()
   }
 
   override fun onStop() {
@@ -148,7 +155,19 @@ class MainActivity : Activity() {
     }, LinearLayout.LayoutParams(
       ViewGroup.LayoutParams.WRAP_CONTENT,
       ViewGroup.LayoutParams.WRAP_CONTENT,
-    ).apply { bottomMargin = dp(40) })
+    ).apply { bottomMargin = dp(8) })
+
+    val version = updater.currentVersionName()
+    if (version.isNotBlank()) {
+      column.addView(TextView(this).apply {
+        text = "v$version"
+        setTextColor(0xFFA1A1AA.toInt())
+        textSize = 16f
+      }, LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+      ).apply { bottomMargin = dp(32) })
+    }
 
     val row = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL
@@ -159,9 +178,17 @@ class MainActivity : Activity() {
     row.addView(homeButton(getString(R.string.open_videocaster)) { openVideocaster() })
 
     column.addView(row)
-    column.addView(homeButton("Vérifier les mises à jour") { TvUpdater(this).check() }.apply {
+    val updateButton = homeButton(
+      availableUpdate?.let { "Mettre à jour vers v${it.version}" } ?: "Vérifier les mises à jour",
+    ) {
+      val ready = availableUpdate
+      if (ready != null) updater.promptInstall(ready) else updater.check(silent = false) { found ->
+        availableUpdate = found
+      }
+    }.apply {
       textSize = 18f
-    }, LinearLayout.LayoutParams(
+    }
+    column.addView(updateButton, LinearLayout.LayoutParams(
       ViewGroup.LayoutParams.WRAP_CONTENT,
       ViewGroup.LayoutParams.WRAP_CONTENT,
     ).apply { topMargin = dp(24) })
@@ -171,6 +198,10 @@ class MainActivity : Activity() {
     ))
 
     row.getChildAt(0).requestFocus()
+    updater.check(silent = true) { found ->
+      availableUpdate = found
+      updateButton.text = "Mettre à jour vers v${found.version}"
+    }
   }
 
   private fun homeButton(label: String, onClick: () -> Unit): Button = Button(this).apply {

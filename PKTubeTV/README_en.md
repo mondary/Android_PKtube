@@ -13,7 +13,9 @@ cd ../PKTubeTV
 
 The output is `app/build/outputs/apk/debug/app-debug.apk`. It is signed with a local development key and is not a published release.
 
-The home screen has a **Check for updates** button. It searches the project's GitHub releases for APKs named `PKTube-TV-<version>-arm64.apk`. Android asks for confirmation before installing and may request permission to install from PKTube TV. The installed version and the downloaded APK must have the same signature.
+TV releases follow the `tv-v<version>` channel: `../PKTube/android/gradlew -p . assembleRelease`, then `zipalign` and `apksigner` with the development keystore (`~/.android/debug.keystore`, alias `androiddebugkey`, password `android`), which must stay the one of the APK installed on the box. The APK is published as `PKTube-TV-<version>-arm64.apk` in the `tv-v<version>` GitHub release.
+
+The home screen checks for updates **silently every time it opens**: as soon as a newer version exists, the button becomes **Update to X.Y.Z**, downloads the `PKTube-TV-<version>-arm64.apk` published on GitHub, checks the package, version and signature, then starts the Android TV installer (one confirmation with the remote). The permission to install unknown apps is asked once, and the installation resumes when returning from settings. No more transferring the file or installing it from a file manager.
 
 **Limitations:** YouTube ad filtering is experimental, requires document-start script support in Android System WebView and does not guarantee an ad-free experience. The Cast Connect receiver and its native player are experimental. Receiving requires a Google Cast ID associated with the TV package, sender-side configuration and device registration for a sideloaded APK; it has not yet been validated. Remote navigation on websites is not guaranteed. Stream detection and phone favourites sync are not implemented yet. Playback and controls need verification on an Android TV device.
 
