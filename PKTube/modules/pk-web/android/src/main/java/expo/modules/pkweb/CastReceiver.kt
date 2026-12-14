@@ -42,7 +42,7 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
     const val COMMAND_SEEK = 2
     const val COMMAND_STREAM_VOLUME = 4
     const val COMMAND_STREAM_MUTE = 8
-    const val COMMAND_PLAYBACK_RATE = 16384
+    const val COMMAND_PLAYBACK_RATE = 8192
 
     fun supports(status: JSONObject?, command: Int): Boolean {
       val entry = status?.optJSONArray("status")?.optJSONObject(0) ?: return false

@@ -57,8 +57,8 @@ internal class YouTubeLounge {
     /** currentTime and duration (seconds) of the video the screen plays, from a bind reply. */
     fun parseNowPlaying(body: String): Pair<Double, Double>? {
       val json = NOW_PLAYING_RE.find(body)?.groupValues?.get(1) ?: return null
-      val current = Regex("\"currentTime\"\\s*:\\s*([0-9.]+)").find(json)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
-      val duration = Regex("\"duration\"\\s*:\\s*([0-9.]+)").find(json)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+      val current = Regex("\"currentTime\"\\s*:\\s*\"?([0-9.]+)").find(json)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
+      val duration = Regex("\"duration\"\\s*:\\s*\"?([0-9.]+)").find(json)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
       return current to duration
     }
 

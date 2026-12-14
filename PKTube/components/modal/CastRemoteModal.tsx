@@ -207,9 +207,9 @@ export function CastRemoteModal() {
   const close = () => cast$.remoteOpen.set(false)
 
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-      <View className="flex-1 justify-end bg-black/50">
-        <View className="rounded-t-3xl bg-white p-5 dark:bg-zinc-900" style={{ paddingBottom: insets.bottom + 16 }}>
+    <Modal visible={open} animationType="slide" onRequestClose={close}>
+      <View className="flex-1 bg-white dark:bg-zinc-900" style={{ paddingTop: insets.top }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, paddingBottom: insets.bottom + 24 }}>
           <View className="flex-row items-center">
             <NouText className="flex-1 text-lg font-bold">{t('web.castRemote')}</NouText>
             <MaterialButton name="close" accessibilityLabel={t('web.close')} onPress={close} />
@@ -217,7 +217,12 @@ export function CastRemoteModal() {
           {!!status.device && (
             <NouText className="text-xs text-zinc-500">{status.device}</NouText>
           )}
-          <NouText numberOfLines={2} className="py-2">{status.title || t('web.castWaiting')}</NouText>
+          <View className="my-8 items-center justify-center">
+            <View className="mb-5 h-32 w-32 items-center justify-center rounded-3xl bg-indigo-100 dark:bg-indigo-950">
+              <MaterialIcons name="cast" size={56} color="#818cf8" />
+            </View>
+            <NouText numberOfLines={3} className="text-center text-xl font-bold">{status.title || t('web.castWaiting')}</NouText>
+          </View>
           {status.connected && status.buffering && (
             <View className="flex-row items-center gap-2 pb-2">
               <ActivityIndicator size="small" color="#818cf8" />
@@ -244,7 +249,7 @@ export function CastRemoteModal() {
               <NouText className="text-sm font-semibold text-white">{t('web.castCurrentVideo')}</NouText>
             </Pressable>
           )}
-          {status.connected && status.loaded && (
+          {status.connected && (
             <>
               {!!status.duration && (
                 <NouText className="text-center">
@@ -267,12 +272,13 @@ export function CastRemoteModal() {
                 <MaterialButton
                   name="replay-10"
                   accessibilityLabel={t('web.castBack')}
-                  disabled={!status.seekable}
+                  disabled={!status.loaded || !status.seekable}
                   onPress={() => void PKWebModule.castControl('seek', Math.max(0, (status.position || 0) - 10000))}
                 />
                 <MaterialButton
                   name={status.playing ? 'pause' : 'play-arrow'}
                   accessibilityLabel={status.playing ? t('menus.pause', 'Pause') : t('menus.play', 'Play')}
+                  disabled={!status.loaded}
                   onPress={() => {
                     void PKWebModule.castControl(status.playing ? 'pause' : 'play', 0)
                       .then(() => refreshCastStatus())
@@ -281,11 +287,11 @@ export function CastRemoteModal() {
                 <MaterialButton
                   name="forward-10"
                   accessibilityLabel={t('web.castForward')}
-                  disabled={!status.seekable}
+                  disabled={!status.loaded || !status.seekable}
                   onPress={() => void PKWebModule.castControl('seek', (status.position || 0) + 10000)}
                 />
               </View>
-              {!status.rateSupported && status.mode !== 'youtube' && (
+              {!status.rateSupported && (
                 <NouText className="pt-2 text-center text-xs text-zinc-500">{t('web.castNoRate')}</NouText>
               )}
               {status.rateSupported && (
@@ -386,7 +392,7 @@ export function CastRemoteModal() {
           {status.connected && status.loaded && status.mode !== 'youtube' && (
             <NouText className="pt-2 text-xs text-zinc-500">{t('web.castRemoteLimits')}</NouText>
           )}
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   )

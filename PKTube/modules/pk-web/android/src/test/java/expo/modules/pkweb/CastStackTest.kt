@@ -73,16 +73,18 @@ class CastReceiverTest {
   @Test
   fun readsTheMediaCommandsAReceiverAnnounces() {
     // What the Freebox Player POP's Default Media Receiver answered: pause, seek,
-    // stream volume and mute, but no playback rate.
+    // stream volume, mute and playback rate.
     val status = JSONObject(
       """{"type":"MEDIA_STATUS","status":[{"playerState":"PLAYING","supportedMediaCommands":274447}]}""",
     )
     assertTrue(CastReceiver.supports(status, CastReceiver.COMMAND_PAUSE))
     assertTrue(CastReceiver.supports(status, CastReceiver.COMMAND_SEEK))
     assertTrue(CastReceiver.supports(status, CastReceiver.COMMAND_STREAM_VOLUME))
-    assertFalse(CastReceiver.supports(status, CastReceiver.COMMAND_PLAYBACK_RATE))
+    assertTrue(CastReceiver.supports(status, CastReceiver.COMMAND_PLAYBACK_RATE))
+    val likeOnly = JSONObject("""{"status":[{"supportedMediaCommands":16384}]}""")
+    assertFalse(CastReceiver.supports(likeOnly, CastReceiver.COMMAND_PLAYBACK_RATE))
     val rateCapable = JSONObject(
-      """{"type":"MEDIA_STATUS","status":[{"supportedMediaCommands":290831}]}""",
+      """{"type":"MEDIA_STATUS","status":[{"supportedMediaCommands":8192}]}""",
     )
     assertTrue(CastReceiver.supports(rateCapable, CastReceiver.COMMAND_PLAYBACK_RATE))
     assertFalse(CastReceiver.supports(null, CastReceiver.COMMAND_SEEK))

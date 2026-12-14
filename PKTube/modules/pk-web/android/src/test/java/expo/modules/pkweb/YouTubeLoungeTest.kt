@@ -82,6 +82,9 @@ class YouTubeLoungeTest {
     val state = YouTubeLounge.parseNowPlaying(body)
     assertEquals(42.5, state!!.first, 0.0)
     assertEquals(0.0, state.second, 0.0)
+    val quoted = YouTubeLounge.parseNowPlaying("""[[2,["nowPlaying",{"currentTime":"42.5","duration":"120"}]]]""")
+    assertEquals(42.5, quoted!!.first, 0.0)
+    assertEquals(120.0, quoted.second, 0.0)
     assertNull(YouTubeLounge.parseNowPlaying("""[[0,["c","SID"]]]"""))
   }
 }

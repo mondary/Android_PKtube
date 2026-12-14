@@ -59,6 +59,8 @@ internal class CastSocket : Closeable {
       val ssl = factory.createSocket(plain, host.hostAddress, port, true) as SSLSocket
       ssl.soTimeout = timeoutMs
       ssl.startHandshake()
+      // The timeout is for connecting, not for an otherwise healthy idle session.
+      ssl.soTimeout = 0
       return CastSocket(ssl)
     }
   }

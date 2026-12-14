@@ -1,5 +1,12 @@
 # Changelog PKTube TV
 
+## [2026.12.162] - 2026-12-14
+
+### Improved
+
+- Filtrage expérimental des données YouTube TV lors de leur lecture JSON, en complément du filtrage réseau.
+- Tente aussi d'activer le filtrage sur les WebView sans injection au début du document. Dans ce cas, les premières requêtes peuvent déjà être passées ; l'efficacité sur la Freebox reste à vérifier.
+
 ## [2026.12.161] - 2026-12-14
 
 ### Improved

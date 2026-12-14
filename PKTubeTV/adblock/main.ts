@@ -2,8 +2,10 @@
 // The no-ad request rewrite is deliberately not enabled: it can break playback.
 import { intercept } from '../../PKTube/content/intercept'
 import { installAdSkipFallback } from '../../PKTube/content/ad-skip-fallback'
+import { installTvJsonFilter } from './tv-json'
 
 try {
+  installTvJsonFilter()
   intercept()
 } catch (error) {
   console.warn('PKTube TV: YouTube response filter unavailable', error)

@@ -1,0 +1,5 @@
+<ul>
+<li>Full-screen Cast remote with more accessible playback and volume controls.</li>
+<li>Correct playback-speed capability detection and improved Cast connection stability.</li>
+<li>Playback controls depend on the receiver and stream capabilities.</li>
+</ul>

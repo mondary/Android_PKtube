@@ -118,7 +118,7 @@ object PKCast {
     val playerState = mediaEntry?.optString("playerState").orEmpty()
     val buffering = playerState == "BUFFERING"
     val loaded = when (mode) {
-      "youtube" -> dispatched
+      "youtube", "dial" -> dispatched
       "media" -> hasMedia
       else -> false
     }
@@ -134,7 +134,7 @@ object PKCast {
     val durationMs = if (hasMedia) ((mediaEntry?.optJSONObject("media")?.optDouble("duration", 0.0) ?: 0.0) * 1000.0).toLong()
     else ((nowPlaying?.duration ?: 0.0) * 1000.0).toLong()
     // What the receiver says it can do, rather than what we hope it can.
-    val seekable = if (hasMedia) CastReceiver.supports(media, CastReceiver.COMMAND_SEEK) || durationMs > 0
+    val seekable = if (hasMedia) CastReceiver.supports(media, CastReceiver.COMMAND_SEEK)
     else (mode == "youtube" || mode == "dial") && dispatched && durationMs > 0L
     val rateSupported = hasMedia && CastReceiver.supports(media, CastReceiver.COMMAND_PLAYBACK_RATE)
     return mapOf(
@@ -251,7 +251,7 @@ object PKCast {
         "pause" -> CastProto.json("PAUSE", id, "mediaSessionId" to sessionId)
         "seek" -> CastProto.json("SEEK", id, "mediaSessionId" to sessionId, "currentTime" to value / 1000.0, "resumeState" to "PLAYBACK_START")
         "rate" -> {
-          if (value !in 0.5..2.0) return false
+          if (value !in 0.5..2.0 || !CastReceiver.supports(mediaStatus, CastReceiver.COMMAND_PLAYBACK_RATE)) return false
           CastProto.json("SET_PLAYBACK_RATE", id, "mediaSessionId" to sessionId, "playbackRate" to value)
         }
         "stop" -> CastProto.json("STOP_MEDIA", id, "mediaSessionId" to sessionId)

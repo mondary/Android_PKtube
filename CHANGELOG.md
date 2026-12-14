@@ -1,5 +1,17 @@
 # Changelog PKTube
 
+## [2026.12.164] - 2026-12-14
+
+### Changed
+
+- Télécommande Cast en plein écran, avec commandes de lecture et volume plus accessibles.
+- PKTube TV 2026.12.162 : filtrage expérimental supplémentaire des données JSON et repli si la WebView ne permet pas l'injection au début du document.
+
+### Fixed
+
+- Détection de la commande de vitesse selon le masque Cast officiel, maintien de la connexion inactive et lecture des positions YouTube numériques ou textuelles.
+- Affichage des commandes en mode DIAL ; les commandes indisponibles restent désactivées.
+
 ## [2026.12.163] - 2026-12-14
 
 ### Fixed

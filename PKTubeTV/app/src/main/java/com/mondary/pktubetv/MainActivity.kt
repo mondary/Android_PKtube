@@ -280,13 +280,26 @@ class MainActivity : Activity() {
       settings.cacheMode = WebSettings.LOAD_DEFAULT
       // Run before YouTube's own scripts, and only on YouTube origins. Other
       // sites, including Vidéocaster pages, must remain untouched.
-      if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-        val script = assets.open("youtube-adblock.js").bufferedReader().use { it.readText() }
+      val adblockScript = assets.open("youtube-adblock.js").bufferedReader().use { it.readText() }
+      val documentStartSupported = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+      if (documentStartSupported) {
         WebViewCompat.addDocumentStartJavaScript(
-          this, script, setOf("https://youtube.com", "https://*.youtube.com"),
+          this, adblockScript, setOf("https://youtube.com", "https://*.youtube.com"),
         )
       }
       webViewClient = object : WebViewClient() {
+        override fun onPageFinished(view: WebView, pageUrl: String?) {
+          super.onPageFinished(view, pageUrl)
+          val uri = runCatching { android.net.Uri.parse(pageUrl) }.getOrNull()
+          val host = uri?.host?.lowercase().orEmpty()
+          if (!documentStartSupported && uri?.scheme == "https" &&
+            (host == "youtube.com" || host.endsWith(".youtube.com"))) {
+            // Late injection cannot intercept requests already made, but still
+            // enables filtering of subsequent navigations when supported.
+            view.evaluateJavascript(adblockScript, null)
+          }
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
           val target = request.url
           // Keep the web inside; only genuinely external schemes leave the app.

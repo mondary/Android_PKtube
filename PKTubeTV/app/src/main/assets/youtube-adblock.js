@@ -1424,8 +1424,28 @@ function installAdSkipFallback() {
   check();
 }
 
+// ../PKTubeTV/adblock/tv-json.ts
+function installTvJsonFilter(json = JSON) {
+  const original = json.parse;
+  json.parse = function(text, reviver) {
+    const result = original.call(this, text, reviver);
+    if (!result || typeof result !== "object" || Array.isArray(result))
+      return result;
+    try {
+      if ("adPlacements" in result || "adSlots" in result || "playerAds" in result) {
+        filterPlayerResponse(result, { blockAds: true });
+      }
+      if (result.contents?.tvBrowseRenderer || result.continuationContents) {
+        filterListResponse(result, undefined, { blockAds: true });
+      }
+    } catch {}
+    return result;
+  };
+}
+
 // ../PKTubeTV/adblock/main.ts
 try {
+  installTvJsonFilter();
   intercept();
 } catch (error) {
   console.warn("PKTube TV: YouTube response filter unavailable", error);
