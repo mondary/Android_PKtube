@@ -42,6 +42,8 @@ android {
 
 dependencies {
   testImplementation 'junit:junit:4.13.2'
+  // The Android stubs throw on org.json; unit tests need the real implementation.
+  testImplementation 'org.json:json:20240303'
   implementation "androidx.media3:media3-exoplayer:1.8.0"
   implementation "androidx.media3:media3-datasource:1.8.0"
   implementation "androidx.media3:media3-exoplayer-hls:1.8.0"
@@ -55,6 +57,6 @@ dependencies {
     exclude group: "org.jetbrains.kotlin"
   }
   implementation 'androidx.appcompat:appcompat:1.7.0'
-  // Chromecast: full flavour only, the FOSS build has no Google Play Services.
-  fullImplementation "com.google.android.gms:play-services-cast-framework:22.3.1"
+  // Casting speaks CASTV2 and DIAL directly, with no Google Play Services: it
+  // works in the FOSS build as well as the full one.
 }

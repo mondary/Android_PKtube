@@ -2,42 +2,29 @@ import { ConfigPlugin } from '@expo/config-plugins'
 import { withAndroidManifest } from '@expo/config-plugins/build/plugins/android-plugins.js'
 
 /**
- * PKTube Chromecast plumbing:
- * - the Cast SDK's OptionsProvider, without which CastContext refuses to start
- *   and the chooser never lists a device
- * - the local network permission Android 16 asks for before mDNS discovery
+ * PKTube casting plumbing. PKTube talks to the receivers itself (CASTV2 over
+ * TLS, DIAL over HTTP, discovery through NsdManager and SSDP), so no Cast SDK
+ * options provider is needed; what the network code needs is:
+ * - the local network permission Android 16 asks for before any LAN access
+ * - the multicast permission, for the SSDP search that finds DIAL televisions
  */
 const withCastManifest: ConfigPlugin = (config) =>
   withAndroidManifest(config, (config) => {
     const manifest = config.modResults.manifest
-
+    const wanted = [
+      'android.permission.ACCESS_LOCAL_NETWORK',
+      'android.permission.CHANGE_WIFI_MULTICAST_STATE',
+      'android.permission.ACCESS_WIFI_STATE',
+    ]
     manifest['uses-permission'] = manifest['uses-permission'] ?? []
-    const hasLocalNetwork = manifest['uses-permission'].some(
-      (entry: any) => entry.$?.['android:name'] === 'android.permission.ACCESS_LOCAL_NETWORK',
-    )
-    if (!hasLocalNetwork) {
-      manifest['uses-permission'].push({
-        $: { 'android:name': 'android.permission.ACCESS_LOCAL_NETWORK' },
-      })
-    }
-
-    const application = manifest.application?.[0]
-    if (application) {
-      application['meta-data'] = application['meta-data'] ?? []
-      const key = 'com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME'
-      const hasProvider = application['meta-data'].some(
-        (entry: any) => entry.$?.['android:name'] === key,
+    for (const name of wanted) {
+      const has = manifest['uses-permission'].some(
+        (entry: any) => entry.$?.['android:name'] === name,
       )
-      if (!hasProvider) {
-        application['meta-data'].push({
-          $: {
-            'android:name': key,
-            'android:value': 'expo.modules.pkweb.PKCastOptionsProvider',
-          },
-        })
+      if (!has) {
+        manifest['uses-permission'].push({ $: { 'android:name': name } })
       }
     }
-
     return config
   })
 

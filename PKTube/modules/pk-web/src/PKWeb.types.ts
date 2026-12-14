@@ -43,8 +43,21 @@ export type VideoPlayerResult = {
 
 export type CastResult = {
   started: boolean
-  /** chooser: the device picker is open; connected: the media was sent; unsupported: nothing to cast. */
-  reason: 'connected' | 'chooser' | 'unsupported' | 'unavailable'
+  /** connected: the receiver took the media; unsupported: nothing to cast; failed: see error. */
+  reason: 'connected' | 'unsupported' | 'unavailable' | 'failed'
+  /** Which step of the chain gave up (connect, launch, screen, lounge, dial, load, nodevice, nocast). */
+  error?: string
+}
+
+export type CastDevice = {
+  id: string
+  name: string
+  model: string
+  manufacturer: string
+  /** Speaks CASTV2: plays PK Vidéocaster streams and YouTube's receiver. */
+  cast: boolean
+  /** YouTube over DIAL: televisions without a Cast receiver (VIDAA, Tizen, webOS). */
+  dial: boolean
 }
 
 export type CastStatus = {
@@ -53,11 +66,13 @@ export type CastStatus = {
   mode?: 'youtube' | 'media'
   loaded?: boolean
   device?: string
+  /** The device in use, so another video can go to it without the picker. */
+  deviceId?: string
   title?: string
   url?: string
   /** The video sent to YouTube's receiver, before the receiver reports its own media status. */
   videoId?: string
-  /** "lounge" when YouTube refused to start the video. */
+  /** Which step of the last attempt gave up (connect, launch, screen, lounge, dial, load). */
   error?: string
   playing?: boolean
   position?: number

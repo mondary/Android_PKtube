@@ -111,28 +111,23 @@ class PKWebModule : Module() {
       onMain { PKVideoPlayer.closeActive() }
     }
 
-    // The detected stream goes to the Cast device; the phone keeps its own player.
-    // A stream chosen while casting replaces the media on the same receiver and
-    // resumes at the same position, which is how the remote changes quality.
-    AsyncFunction("castVideo") Coroutine { url: String, title: String, positionMs: Double, rate: Double ->
-      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
-      onMain { PKCast.cast(activity, url, title, positionMs, rate) }
+    // Casting, without any Google Cast SDK: PKTube finds the receivers itself.
+    AsyncFunction("castDevices") Coroutine { -> PKCast.devices(appContext) }
+    AsyncFunction("castScan") Coroutine { start: Boolean -> PKCast.scan(appContext, start) }
+    // A stream goes to the Default Media Receiver of the chosen device.
+    AsyncFunction("castVideo") Coroutine { url: String, title: String, positionMs: Double, rate: Double, deviceId: String ->
+      withContext(Dispatchers.IO) { PKCast.cast(context(), deviceId, url, title, positionMs, rate) }
     }
-
-    // Casts a YouTube video directly via Google Cast's YouTube receiver and
-    // Lounge handshake, without handing off to a third-party app.
-    AsyncFunction("castYouTube") Coroutine { videoId: String, title: String, positionSec: Double, listId: String ->
-      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
-      onMain { PKCast.castYouTube(activity, videoId, title, positionSec, listId) }
+    // A YouTube video goes to YouTube's own receiver, over CASTV2 or DIAL.
+    AsyncFunction("castYouTube") Coroutine { videoId: String, title: String, positionSec: Double, listId: String, deviceId: String ->
+      withContext(Dispatchers.IO) { PKCast.castYouTube(context(), deviceId, videoId, title, positionSec, listId) }
     }
 
     AsyncFunction("castStatus") Coroutine { ->
-      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
-      onMain { PKCast.status(activity) }
+      PKCast.status()
     }
     AsyncFunction("castControl") Coroutine { action: String, value: Double ->
-      val activity = appContext.currentActivity ?: throw IllegalStateException("Activity unavailable")
-      onMain { PKCast.control(activity, action, value) }
+      onMain { PKCast.control(action, value) }
     }
 
     // A page player in fullscreen gets the whole screen: no status or

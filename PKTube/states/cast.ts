@@ -1,5 +1,5 @@
 import { observable } from '@legendapp/state'
-import PKWebModule, { type CastStatus } from '@/modules/pk-web'
+import PKWebModule, { type CastDevice, type CastStatus } from '@/modules/pk-web'
 
 export type CastStreamOption = {
   url: string
@@ -7,20 +7,36 @@ export type CastStreamOption = {
   label?: string
 }
 
-const WAIT_TIMEOUT_MS = 60_000
+export type CastDeviceOption = CastDevice
+
+const WAIT_TIMEOUT_MS = 90_000
 
 export const cast$ = observable<{
   status: CastStatus
   remoteOpen: boolean
+  /** What the last cast asked for, so polling knows when the remote may open. */
   waitingFor: string
   waitingSince: number
   streams: CastStreamOption[]
+  devices: CastDeviceOption[]
+  pickerOpen: boolean
+  /** What the picker is for: a YouTube video, or a PK Vidéocaster stream. */
+  pending:
+    | { kind: 'youtube'; videoId: string; title: string; positionSec: number; listId: string }
+    | { kind: 'stream'; url: string; title: string; positionMs: number; rate: number }
+    | null
+  /** An error reported by a cast attempt, shown once by the picker or the remote. */
+  lastError: string
 }>({
   status: { connected: false },
   remoteOpen: false,
   waitingFor: '',
   waitingSince: 0,
   streams: [],
+  devices: [],
+  pickerOpen: false,
+  pending: null,
+  lastError: '',
 })
 
 /** Marks a cast request in flight so polling wakes up and opens the remote once connected. */
@@ -36,6 +52,27 @@ export function clearCastWait(expected?: string) {
   cast$.waitingSince.set(0)
 }
 
+/** Starts (or stops) the mDNS and SSDP search while the device picker is open. */
+export async function setCastScanning(scanning: boolean) {
+  if (PKWebModule.castSupported !== true) return
+  try {
+    await PKWebModule.castScan(scanning)
+  } catch {
+    // Without the local network permission the scan simply finds nothing.
+  }
+}
+
+export async function refreshCastDevices(): Promise<CastDeviceOption[]> {
+  if (PKWebModule.castSupported !== true) return []
+  try {
+    const devices = await PKWebModule.castDevices()
+    cast$.devices.set(devices)
+    return devices
+  } catch {
+    return cast$.devices.peek()
+  }
+}
+
 export async function refreshCastStatus(): Promise<CastStatus> {
   if (PKWebModule.castSupported !== true) return { connected: false }
   try {
@@ -45,7 +82,7 @@ export async function refreshCastStatus(): Promise<CastStatus> {
     if (waiting) {
       const matched = waiting.startsWith('youtube:')
         ? Boolean(status.connected && status.mode === 'youtube')
-        : Boolean(status.connected && status.loaded && status.url === waiting)
+        : Boolean(status.connected && status.mode === 'media' && status.loaded)
       if (matched) {
         clearCastWait()
         cast$.remoteOpen.set(true)

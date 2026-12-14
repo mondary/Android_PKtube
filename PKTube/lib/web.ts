@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { PermissionsAndroid, Platform } from 'react-native'
 import i18next from 'i18next'
-import PKWebModule, { type CastResult, type VideoPlayerResult, type VideoSource } from '@/modules/pk-web'
+import PKWebModule, { type CastResult, type CastStatus, type VideoPlayerResult, type VideoSource } from '@/modules/pk-web'
 import NouTubeViewModule from '@/modules/nou-tube-view'
 import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
@@ -10,10 +10,9 @@ import { isResumable, streamRecordKey, type WebStreamRecord } from './web-histor
 import { streamGroup, streamLabel } from './web-streams'
 import { streamSaverOrder } from './stream-download'
 import { saveWebStreamRecord, webResume$, type PendingWebResume } from '@/states/web-history'
-import { armCastWait, cast$, clearCastWait } from '@/states/cast'
-import { claimPlayback } from './playback-coordinator'
 import { evalWebviewJson } from './webview-json'
 import { resolveYouTubeCastInput, type YouTubePlayerCastInfo } from './youtube-cast'
+import { castYouTubeVideo } from './cast'
 import { isAndroid } from './utils'
 import { showToast } from './toast'
 
@@ -256,74 +255,13 @@ export async function downloadWebStream(video: {
   showToast(i18next.t('web.downloadComplete'))
 }
 
-async function ensureLocalNetworkPermission(): Promise<boolean> {
-  // Android 16 gates mDNS discovery behind the local network permission.
-  if (Platform.OS !== 'android' || Number(Platform.Version) < 36) return true
-  const request = PermissionsAndroid.request as unknown as (permission: string) => Promise<string>
-  const granted = await request('android.permission.ACCESS_LOCAL_NETWORK').catch(() => PermissionsAndroid.RESULTS.DENIED)
-  if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-    showToast(i18next.t('web.castLocalNetwork'))
-    return false
-  }
-  return true
-}
+export { castErrorKey, castWebStream, castYouTubeVideo } from './cast'
 
-function reportCastResult(result: CastResult) {
-  if (result.started) {
-    showToast(i18next.t(result.reason === 'chooser' ? 'web.castChooseDevice' : 'web.castStarted'))
-  } else if (result.reason === 'unsupported') {
-    showToast(i18next.t('web.castUnsupported'))
-  } else {
-    showToast(i18next.t('web.castUnavailable'))
-  }
-}
-
-/** Sends a detected stream to a Cast device; the phone player is untouched. */
-export async function castWebStream(
-  video: { url: string; title: string },
-  options: { positionMs?: number; rate?: number } = {},
-): Promise<CastResult> {
-  if (!(await ensureLocalNetworkPermission())) {
-    return { started: false, reason: 'unavailable' }
-  }
-  armCastWait(video.url)
-  const result = await PKWebModule.castVideo(
-    video.url,
-    video.title,
-    Math.max(0, options.positionMs ?? 0),
-    options.rate ?? 1,
-  )
-  if (!result.started) clearCastWait(video.url)
-  reportCastResult(result)
-  return result
-}
-
-/** Sends a YouTube video directly to a Chromecast device via PKTube's Cast SDK. */
-export async function castYouTubeVideo(video: {
-  videoId: string
-  title?: string
-  positionSec?: number
-  listId?: string
-}): Promise<CastResult> {
-  if (!(await ensureLocalNetworkPermission())) {
-    return { started: false, reason: 'unavailable' }
-  }
-  const waitKey = `youtube:${video.videoId}`
-  cast$.streams.set([])
-  armCastWait(waitKey)
-  const result = await PKWebModule.castYouTube(
-    video.videoId,
-    video.title ?? '',
-    Math.max(0, Math.floor(video.positionSec ?? 0)),
-    video.listId ?? '',
-  )
-  if (!result.started) clearCastWait(waitKey)
-  reportCastResult(result)
-  return result
-}
-
-/** Reads the active YouTube video from the WebView, pauses local playback, and casts it natively. */
-export async function castActiveYouTubeVideo(webview: any, pageUrl: string): Promise<CastResult> {
+/**
+ * Reads the active YouTube video from the WebView and casts it natively:
+ * at once on [deviceId], or through the device picker when none is given.
+ */
+export async function castActiveYouTubeVideo(webview: any, pageUrl: string, deviceId?: string): Promise<CastResult> {
   let info: YouTubePlayerCastInfo | null = null
   try {
     info = await evalWebviewJson<YouTubePlayerCastInfo>(
@@ -338,13 +276,7 @@ export async function castActiveYouTubeVideo(webview: any, pageUrl: string): Pro
     showToast(i18next.t('web.castUnsupported'))
     return { started: false, reason: 'unsupported' }
   }
-  claimPlayback({ kind: 'cast', id: target.videoId })
-  try {
-    await webview?.executeJavaScript?.('window.NouTube?.pause?.()')
-  } catch {
-    // local pause is best-effort
-  }
-  return castYouTubeVideo(target)
+  return castYouTubeVideo(target, deviceId)
 }
 
 /** YouTube pages belong to the app's own player, not the Gecko browser. */

@@ -2,9 +2,9 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.160** · Android · arm64
+Version **2026.12.162** · Android · arm64
 
-The Cast button in YouTube and YouTube Music now uses PKTube's built-in Chromecast support directly, with device picker and Cast remote inside the app and no third-party app. In PK Vidéocaster, playing tabs are marked and the Cast remote provides play, pause, 10-second skips, TV volume, playback speed and a quality picker that keeps the current position.
+Casting now finds the televisions of the network itself — Cast receivers and sets without one (VIDAA, Tizen) — with a device picker and a Cast remote inside the app, with no third-party app and no Google Play Services. In PK Vidéocaster, playing tabs are marked and the Cast remote provides play, pause, 10-second skips, TV volume, playback speed and a quality picker that keeps the current position.
 
 PKTube is an Android app for YouTube and YouTube Music.
 
@@ -26,7 +26,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - **One mini player shared by YouTube and browser videos**: a YouTube video keeps playing in a corner while you open another service, and a browser video keeps playing there when you return to YouTube. One at a time: the other pauses. Tap the mini player to expand it, tap its cross to close it. PK Vidéocaster tabs are kept between sessions.
 - In fullscreen, PK controls appear automatically over the site player and fold away to reveal the site's controls. They offer play/pause, speed (up to 2×), picture fit, brightness, volume and access to detected streams.
 - Hold a playing video to temporarily switch to 2×; release to restore its previous speed. Works in YouTube, Vidéocaster and the stream player.
-- Open a compatible direct stream in the Android player to switch sources without leaving the player, or tap the **Chromecast** icon in the stream sheet to send it to a Cast device. Use the player buttons to choose speed, **zoom** (0–100%) and quality. Double-tap on the left or right to skip back or forward 10 s. **Data saver** uses the lowest bitrate offered by the source. The player keeps several minutes ahead (configurable up to 30 min), can keep downloaded data on disk and pre-downloads the rest of a started video. The progress bar shows the sections already loaded. Swipe on either side for brightness and volume: the zones (side, width, or none) are set in **Settings → PK options** with a player preview.
+- Open a compatible direct stream in the Android player to switch sources without leaving the player, or tap the **Chromecast** icon in the stream sheet to send it to the Cast device of your choice. Use the player buttons to choose speed, **zoom** (0–100%) and quality. Double-tap on the left or right to skip back or forward 10 s. **Data saver** uses the lowest bitrate offered by the source. The player keeps several minutes ahead (configurable up to 30 min), can keep downloaded data on disk and pre-downloads the rest of a started video. The progress bar shows the sections already loaded. Swipe on either side for brightness and volume: the zones (side, width, or none) are set in **Settings → PK options** with a player preview.
 - The stream player gestures are configurable: sensitivity from **÷4 to ×4** and gauges either as a **centre square** or **side gauges like YouTube**.
 - In **Settings → PK options**, choose between a cycling speed button and all speeds, and show or hide resolution and zoom in the stream player.
 - The stream player keeps **two picture-in-pictures** apart: the **mini player** shrinks it into a corner of the app, so Vidéocaster can keep being browsed while it plays (tap the video for play/pause, expand or close), while the system icon leaves it above the other apps, home screen included. In fullscreen on a site, the **Exit full screen** button returns to the page. The Vidéocaster home offers to **resume a film** where it stopped and lists the **recent streams**; the stream sheet finds the ones already seen on a page after a reload. If the Android player fails, PKTube attempts to resume in the site player; some sites require manual interaction.
@@ -35,7 +35,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - **SponsorBlock** is installed the first time the browser is used to skip sponsored segments; uBlock Origin blocks ads. The add-on manager also opens from settings, in the Tools section.
 - Supported sign-in fields use Android autofill. If a provider rejects the embedded browser, **Extensions → Open in system browser** lets you continue in a separate session.
 - Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history. Playlists continue to the next video even when YouTube's general autoplay is off; **Previous**, **Next**, **Like** and a single cycling speed button are available on the car screen. The sound pauses for a prompt or a call, then resumes. A video started from the car plays on the phone YouTube page while the app is still open, so its sound takes the same route.
-- TV casting: tap the **Cast** button in the YouTube or YouTube Music toolbar to cast the video directly to a Chromecast device from PKTube (no third-party app), with an in-app Cast remote (play/pause, seek, TV volume, stop and cast current video).
+- TV casting: the **Cast** button in the YouTube toolbar lists the devices found on the network — Cast receivers, Android TV boxes, and televisions without a Cast receiver (Hisense VIDAA, Tizen, webOS) that get YouTube over DIAL. The video starts at the current position, with an in-app remote (play/pause, seek, TV volume, stop, cast the open video). No third-party app and no Google Play Services.
 - Share a video at the current position: the share sheet adds a timestamped link (for example 12:34) that reopens YouTube at that exact moment, next to the normal link.
 
 ## Screenshots

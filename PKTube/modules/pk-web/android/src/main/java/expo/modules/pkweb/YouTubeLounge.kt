@@ -1,5 +1,6 @@
 package expo.modules.pkweb
 
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -8,7 +9,8 @@ import java.util.UUID
 /**
  * Minimal client for YouTube's Lounge HTTP protocol, used once a Cast session
  * to the YouTube receiver (`233637DE`) hands back its `screenId` on the
- * `urn:x-cast:com.google.youtube.mdx` channel.
+ * `urn:x-cast:com.google.youtube.mdx` channel, or a DIAL television publishes
+ * it in its application state.
  */
 internal class YouTubeLounge {
   companion object {
@@ -28,6 +30,7 @@ internal class YouTubeLounge {
     private val EXPIRATION_RE = Regex("\"expiration\"\\s*:\\s*\"?(\\d+)\"?")
     private val SID_RE = Regex("\"c\"\\s*,\\s*\"([^\"]+)\"")
     private val GSESSION_RE = Regex("\"S\"\\s*,\\s*\"([^\"]+)\"")
+    private val NOW_PLAYING_RE = Regex("\"nowPlaying\"\\s*,\\s*(\\{[^\\]]*\\})")
 
     fun isValidVideoId(videoId: String): Boolean = VIDEO_ID_RE.matches(videoId.trim())
 
@@ -49,6 +52,14 @@ internal class YouTubeLounge {
       val sid = SID_RE.find(body)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: return null
       val gsession = GSESSION_RE.find(body)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: return null
       return sid to gsession
+    }
+
+    /** currentTime and duration (seconds) of the video the screen plays, from a bind reply. */
+    fun parseNowPlaying(body: String): Pair<Double, Double>? {
+      val json = NOW_PLAYING_RE.find(body)?.groupValues?.get(1) ?: return null
+      val current = Regex("\"currentTime\"\\s*:\\s*([0-9.]+)").find(json)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
+      val duration = Regex("\"duration\"\\s*:\\s*([0-9.]+)").find(json)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+      return current to duration
     }
 
     fun buildSetPlaylistForm(videoId: String, positionSec: Double, listId: String = ""): String {
@@ -82,6 +93,9 @@ internal class YouTubeLounge {
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
   }
+
+  /** Where the screen is, as far as YouTube's servers know. */
+  class NowPlaying(val currentTime: Double, val duration: Double)
 
   private val clientId = "pktube" + UUID.randomUUID().toString().replace("-", "").take(20)
   private val lock = Any()
@@ -120,6 +134,28 @@ internal class YouTubeLounge {
     }
   }
 
+  /** Rebinds, which answers with the screen's current position. */
+  fun nowPlaying(screenId: String): NowPlaying? {
+    synchronized(lock) {
+      val token = ensureTokenLocked(screenId, forceRefresh = false) ?: return null
+      val (_, response) = post(bindUrl(token, 1), ByteArray(0), token)
+      val parsed = parseBindSession(response) ?: return null
+      sid = parsed.first
+      gsessionId = parsed.second
+      rid = 1
+      return parseNowPlaying(response)?.let { NowPlaying(it.first, it.second) }
+    }
+  }
+
+  private fun bindUrl(token: String, ridValue: Int): String = "$BIND_URL?CVER=1&RID=$ridValue&VER=8" +
+    "&app=youtube-desktop" +
+    "&device=REMOTE_CONTROL" +
+    "&id=${encode(clientId)}" +
+    "&name=PKTube" +
+    "&pairing_type=cast" +
+    "&mdx-version=3" +
+    "&loungeIdToken=${encode(token)}"
+
   private fun postCommandLocked(screenId: String, formBody: String, freshBind: Boolean): Boolean {
     var forceToken = false
     for (attempt in 0 until 2) {
@@ -137,12 +173,7 @@ internal class YouTubeLounge {
         "&SID=${encode(currentSid)}" +
         "&gsessionid=${encode(currentGsession)}" +
         "&loungeIdToken=${encode(token)}"
-      val (code, _) = post(
-        url = url,
-        body = formBody.toByteArray(Charsets.UTF_8),
-        contentType = "application/x-www-form-urlencoded",
-        loungeToken = token,
-      )
+      val (code, _) = post(url, formBody.toByteArray(Charsets.UTF_8), token)
       if (code in 200..299) return true
       // Expired SID/gsessionid or revoked token: re-bind (and refresh token on 401/403) once.
       sid = null
@@ -161,12 +192,7 @@ internal class YouTubeLounge {
     if (validCached) return loungeToken
 
     val body = "screen_ids=${encode(screenId)}".toByteArray(Charsets.UTF_8)
-    val (code, response) = post(
-      url = TOKEN_URL,
-      body = body,
-      contentType = "application/x-www-form-urlencoded",
-      loungeToken = null,
-    )
+    val (code, response) = post(TOKEN_URL, body, null)
     if (code !in 200..299) return null
     val (token, expiration) = parseLoungeToken(response) ?: return null
     cachedScreenId = screenId
@@ -179,20 +205,7 @@ internal class YouTubeLounge {
 
   private fun bindLocked(token: String): Boolean {
     rid = 1
-    val url = "$BIND_URL?CVER=1&RID=1&VER=8" +
-      "&app=youtube-desktop" +
-      "&device=REMOTE_CONTROL" +
-      "&id=${encode(clientId)}" +
-      "&name=PKTube" +
-      "&pairing_type=cast" +
-      "&mdx-version=3" +
-      "&loungeIdToken=${encode(token)}"
-    val (code, response) = post(
-      url = url,
-      body = ByteArray(0),
-      contentType = "application/x-www-form-urlencoded",
-      loungeToken = token,
-    )
+    val (code, response) = post(bindUrl(token, 1), ByteArray(0), token)
     if (code !in 200..299) return false
     val (parsedSid, parsedGsession) = parseBindSession(response) ?: return false
     sid = parsedSid
@@ -200,12 +213,7 @@ internal class YouTubeLounge {
     return true
   }
 
-  private fun post(
-    url: String,
-    body: ByteArray,
-    contentType: String,
-    loungeToken: String?,
-  ): Pair<Int, String> {
+  private fun post(url: String, body: ByteArray, loungeToken: String?): Pair<Int, String> {
     val connection = (URL(url).openConnection() as HttpURLConnection).apply {
       requestMethod = "POST"
       doOutput = true
@@ -213,7 +221,7 @@ internal class YouTubeLounge {
       readTimeout = READ_TIMEOUT_MS
       setRequestProperty("Origin", ORIGIN)
       setRequestProperty("User-Agent", USER_AGENT)
-      setRequestProperty("Content-Type", contentType)
+      setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
       if (!loungeToken.isNullOrBlank()) {
         setRequestProperty("X-YouTube-LoungeId-Token", loungeToken)
       }

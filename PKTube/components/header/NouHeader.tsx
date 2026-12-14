@@ -8,7 +8,7 @@ import { clsx, isAndroid, isIos, isWeb, nIf } from '@/lib/utils'
 import NouTubeViewModule from '@/modules/nou-tube-view'
 import PKWebModule from '@/modules/pk-web'
 import { ui$, updateUrl } from '@/states/ui'
-import { cast$ } from '@/states/cast'
+import { cast$, refreshCastStatus } from '@/states/cast'
 import { bookmarks$ } from '@/states/bookmarks'
 import { getPageType, getVideoId } from '@/lib/page'
 import { getTimecode } from '@/lib/share-link'
@@ -240,9 +240,19 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
 
   const castSupported = isAndroid && PKWebModule.castSupported === true
   const castStatus = useValue(cast$.status)
+  const castPickerOpen = useValue(cast$.pickerOpen)
 
-  // Cast: YouTube's receiver takes the video through the app's own Cast SDK.
-  // A connected device reopens the remote instead of starting a second cast.
+  // The cast button's state follows a running cast: a connected receiver opens
+  // its remote, anything else opens the device picker for the current video.
+  useEffect(() => {
+    if (!castSupported) return
+    void refreshCastStatus()
+    const timer = setInterval(() => void refreshCastStatus(), 4000)
+    return () => clearInterval(timer)
+  }, [castSupported])
+
+  // Cast: the television takes the video through PKTube's own Cast stack.
+  // A connected device reopens the remote instead of asking again.
   const castToTv = () => {
     if (castStatus.connected) {
       cast$.remoteOpen.set(true)
@@ -288,6 +298,7 @@ export const NouHeader: React.FC<{ getNoutube: () => any }> = ({ getNoutube }) =
   // once a device is connected it stays on every page so the remote stays reachable.
   const showCastButton =
     castSupported &&
+    !castPickerOpen &&
     (!!castStatus.connected ||
       pageType?.type === 'watch' ||
       pageType?.type === 'shorts' ||

@@ -8,6 +8,7 @@ import PKWebModule from '@/modules/pk-web'
 import { cast$, refreshCastStatus } from '@/states/cast'
 import { ui$ } from '@/states/ui'
 import { castActiveYouTubeVideo, castWebStream } from '@/lib/web'
+import { castErrorKey } from '@/lib/cast'
 import { streamLabel } from '@/lib/web-streams'
 import { useActivePageUrl } from '@/lib/hooks/useActivePageUrl'
 import { extractYouTubeCastTarget } from '@/lib/youtube-cast'
@@ -218,16 +219,16 @@ export function CastRemoteModal() {
           )}
           <NouText numberOfLines={2} className="py-2">{status.title || t('web.castWaiting')}</NouText>
           {!status.connected && <NouText>{t('web.castDisconnected')}</NouText>}
-          {status.connected && status.mode === 'youtube' && !!status.error && (
-            <NouText className="pb-2 text-xs text-red-500">{t('web.castYouTubeFailed')}</NouText>
+          {!!status.error && (
+            <NouText className="pb-2 text-xs text-red-500">
+              {t(castErrorKey(status.error), { device: status.device })}
+            </NouText>
           )}
           {canCastCurrentYouTube && (
             <Pressable
               onPress={() => {
-                // Switching from a default-receiver session opens the native
-                // chooser dialog, which must not land behind this modal.
-                if (status.mode !== 'youtube') close()
-                void castActiveYouTubeVideo(ui$.webview.peek(), activePageUrl)
+                // The video goes to the device already in use.
+                void castActiveYouTubeVideo(ui$.webview.peek(), activePageUrl, status.deviceId)
               }}
               accessibilityRole="button"
               accessibilityLabel={t('web.castCurrentVideo')}
@@ -308,6 +309,7 @@ export function CastRemoteModal() {
                             void castWebStream(video, {
                               positionMs: status.position || 0,
                               rate: status.rate || 1,
+                              deviceId: status.deviceId,
                             })
                           }}
                           className={`rounded-full px-3 py-2 ${active ? 'bg-indigo-600' : 'bg-zinc-200 dark:bg-zinc-800'}`}

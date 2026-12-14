@@ -1658,7 +1658,6 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                   {castSupported ? (
                     <Pressable
                       onPress={() => {
-                        claimPlayback({ kind: 'cast', id: video.url })
                         cast$.streams.set(detectedVideos)
                         void castWebStream(video)
                       }}

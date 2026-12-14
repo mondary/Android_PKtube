@@ -1,13 +1,21 @@
 import { requireNativeModule } from 'expo'
 
-import type { CastResult, CastStatus, ExtensionUpdate, InstalledExtension, VideoPlayerResult, VideoSource } from './PKWeb.types'
+import type {
+  CastDevice,
+  CastResult,
+  CastStatus,
+  ExtensionUpdate,
+  InstalledExtension,
+  VideoPlayerResult,
+  VideoSource,
+} from './PKWeb.types'
 
-export type { CastStatus }
+export type { CastDevice, CastStatus }
 
 type PlayerEvent = { remove?: () => void }
 
 declare class PKWebModule {
-  /** False in the FOSS build, which ships without Google Play Services. */
+  /** False only where the platform has no network sockets at all. */
   castSupported: boolean
   playVideo(
     sources: VideoSource[],
@@ -30,9 +38,13 @@ declare class PKWebModule {
   ): Promise<VideoPlayerResult>
   /** Closes the Android player, corner player included. */
   closeVideo(): Promise<void>
-  castVideo(url: string, title: string, positionMs: number, rate: number): Promise<CastResult>
-  /** Sends a YouTube video to YouTube's own Cast receiver; no other app is involved. */
-  castYouTube(videoId: string, title: string, positionSec: number, listId: string): Promise<CastResult>
+  /** The receivers found so far on the local network. */
+  castDevices(): Promise<CastDevice[]>
+  /** Starts or stops the mDNS and SSDP search. */
+  castScan(start: boolean): Promise<void>
+  castVideo(url: string, title: string, positionMs: number, rate: number, deviceId?: string): Promise<CastResult>
+  /** Sends a YouTube video to YouTube's own receiver (CASTV2) or application (DIAL) of the device. */
+  castYouTube(videoId: string, title: string, positionSec: number, listId: string, deviceId?: string): Promise<CastResult>
   castStatus(): Promise<CastStatus>
   castControl(action: string, value: number): Promise<boolean>
   setFullscreenBars(hidden: boolean): Promise<void>

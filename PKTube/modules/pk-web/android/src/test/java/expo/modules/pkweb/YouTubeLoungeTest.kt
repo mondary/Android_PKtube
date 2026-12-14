@@ -74,4 +74,14 @@ class YouTubeLoungeTest {
     assertFalse(YouTubeLounge.isValidVideoId(""))
     assertFalse(YouTubeLounge.isValidVideoId("https://youtube.com/watch?v=dQw4w9WgXcQ"))
   }
+
+  @Test
+  fun readsNowPlayingFromABindReply() {
+    val body = """[[0,["c","SID"]],[1,["S","GS"]],[2,["nowPlaying",{"videoId":"dQw4w9WgXcQ","currentTime":42.5,"state":"playing"}]],
+      [3,["playlistModified",{"videoIds":"a,b"}]]]"""
+    val state = YouTubeLounge.parseNowPlaying(body)
+    assertEquals(42.5, state!!.first, 0.0)
+    assertEquals(0.0, state.second, 0.0)
+    assertNull(YouTubeLounge.parseNowPlaying("""[[0,["c","SID"]]]"""))
+  }
 }

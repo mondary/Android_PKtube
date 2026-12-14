@@ -1,5 +1,17 @@
 # Changelog PKTube
 
+## [2026.12.162] - 2026-12-14
+
+### Fixed
+
+- La diffusion Cast trouve enfin les appareils du réseau : PKTube recherche les télévisions lui-même (mDNS pour les récepteurs Cast, SSDP/DIAL pour les télés sans récepteur comme les Hisense VIDAA) au lieu de dépendre des services Google, qui n’en voyaient aucune. Un sélecteur d’appareils maison remplace le sélecteur Google, et la recherche continue tant qu’il est ouvert.
+- Les flux PK Vidéocaster se diffusent sur le récepteur média par défaut et les vidéos YouTube sur le récepteur YouTube, chacun sur l’appareil choisi ; la télécommande reste sur la vidéo en cours même si l’on change de page.
+
+### Changed
+
+- La diffusion ne dépend plus des Google Play Services : elle fonctionne aussi dans la version FOSS. Sur une télévision sans récepteur Cast, YouTube est lancé par DIAL et piloté par Lounge.
+- Messages de diffusion explicites : appareil introuvable, injoignable, YouTube absent, vidéo refusée ou flux illisible, au lieu d’un échec muet.
+
 ## [2026.12.160] - 2026-12-14
 
 ### Fixed
