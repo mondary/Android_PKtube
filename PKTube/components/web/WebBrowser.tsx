@@ -645,6 +645,13 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   // picture, like the YouTube player already does.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
+      // Back from the media notification: the app opens on the page that
+      // plays, full size, exactly like the YouTube notification does.
+      if (state === 'active' && ui$.webOpen.peek() && ui$.webMini.peek()) {
+        const promote = ui$.promoteAudible.peek() as (() => void) | undefined
+        promote?.()
+        ui$.webMini.set(false)
+      }
       if (state !== 'background' || !ui$.webOpen.peek() || !settings$.pictureInPicture.peek()) return
       // The Android player pins the window itself when the user leaves.
       if (isNativeStreamOpen()) return

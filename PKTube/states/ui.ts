@@ -84,6 +84,7 @@ interface Store {
   // Media that plays in the browser's tabs, so a sounding background page can
   // always be identified and stopped from the small bubble.
   audibleSources: { key: string; label: string; playing: boolean; current: number; duration: number }[]
+  /** `focus` brings the playing tab back (the chip and the media notification). */
   audibleCommand: { key: string; action: 'pause' | 'play' | 'focus' } | null
   // Set by the browser page: before shrinking to the corner, promote the tab
   // whose media plays so the mini shows what actually sounds.

@@ -349,6 +349,24 @@
           video.currentTime = Math.min(Math.max(0, value), duration || value)
           sendState(true)
         }
+        // A relative jump: the notification's ±10 s and the headset's rewind.
+        if (action === 'seekby') {
+          const duration = Number.isFinite(video.duration) ? video.duration : 0
+          video.currentTime = Math.min(Math.max(0, (video.currentTime || 0) + value), duration || Infinity)
+          sendState(true)
+        }
+        // Previous and next belong to the page. A site that registers a Media
+        // Session handler is the only one that can change episode, and the
+        // browser gives no way to call that handler from outside: the best
+        // honest fallback is the page's own previous/next control, which many
+        // players expose as a labelled button. Nothing is pressed blindly.
+        if (action === 'previoustrack' || action === 'nexttrack') {
+          const word = action === 'nexttrack' ? /^(next|suivant|following|episode suivant)\b/i : /^(previous|prev|précédent|precedent|episode precedent)\b/i
+          const controls = document.querySelectorAll('button,[role="button"],a')
+          const label = (element) => `${element.getAttribute('aria-label') || ''} ${element.getAttribute('title') || ''} ${element.textContent || ''}`.trim()
+          const match = Array.from(controls).find((element) => word.test(label(element)) && element.getClientRects().length > 0)
+          if (match) match.click()
+        }
         if (action === 'speed') video.playbackRate = value
         if (action === 'volume') {
           video.muted = value === 0

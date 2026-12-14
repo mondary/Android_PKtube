@@ -1,5 +1,16 @@
 # Changelog PKTube
 
+## [2026.12.165] - 2026-12-14
+
+### Fixed
+
+- Notification Android de PK Vidéocaster : toucher la carte revient à la page qui lit, en pleine taille, au lieu de ramener à l'accueil de l'application.
+- La carte affiche la position et la durée réelles du lecteur du site.
+
+### Added
+
+- Notification de PK Vidéocaster : précédent, suivant, reculer et avancer de 10 secondes, comme les notifications YouTube. Précédent et suivant appuient le bouton correspondant du site quand il en existe un ; sinon ils ne font rien.
+
 ## [2026.12.164] - 2026-12-14
 
 ### Changed

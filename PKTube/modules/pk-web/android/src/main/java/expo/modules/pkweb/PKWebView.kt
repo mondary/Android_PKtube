@@ -109,6 +109,7 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   private val mediaRequestBase = System.identityHashCode(this)
   private var mediaTitle = ""
   private var mediaPlaying = false
+  private val seekStepSeconds = 10.0
 
   private val mediaReceiver = object : BroadcastReceiver() {
     override fun onReceive(receiverContext: Context?, intent: Intent?) {
@@ -124,6 +125,11 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
           media?.pause()
           showMediaNotification(paused = true)
         }
+        "rewind" -> seekMedia(-seekStepSeconds)
+        "forward" -> seekMedia(seekStepSeconds)
+        // Previous and next belong to the page: it decides what they mean.
+        "previous" -> navigateMedia("previoustrack")
+        "next" -> navigateMedia("nexttrack")
         "stop" -> {
           mediaPlaying = false
           mediaStopped = true
@@ -154,44 +160,42 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
         )
       }
       val name = mediaTitle.ifBlank { title.ifBlank { "PK Vidéocaster" } }
-      mediaSession?.setMetadata(
-        MediaMetadataCompat.Builder()
-          .putString(MediaMetadataCompat.METADATA_KEY_TITLE, name)
-          .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "PKTube")
-          .build(),
-      )
+      val metadata = MediaMetadataCompat.Builder()
+        .putString(MediaMetadataCompat.METADATA_KEY_TITLE, name)
+        .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "PKTube")
+      if (mediaDurationMs > 0) metadata.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, mediaDurationMs)
+      mediaSession?.setMetadata(metadata.build())
       mediaSession?.setPlaybackState(
         PlaybackStateCompat.Builder()
           .setActions(
-            PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_STOP,
+            PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_STOP or
+              PlaybackStateCompat.ACTION_PLAY_PAUSE or PlaybackStateCompat.ACTION_SEEK_TO or
+              PlaybackStateCompat.ACTION_REWIND or PlaybackStateCompat.ACTION_FAST_FORWARD,
           )
           .setState(
             if (paused) PlaybackStateCompat.STATE_PAUSED else PlaybackStateCompat.STATE_PLAYING,
-            PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN,
+            // A real position lets the system card draw its seek bar.
+            mediaPositionMs,
             1f,
           )
           .build(),
       )
-      val openIntent = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)
-        ?.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      fun control(action: String, offset: Int): PendingIntent {
+        val intent = Intent(mediaAction).setPackage(appContext.packageName).putExtra("action", action)
+        return PendingIntent.getBroadcast(
+          appContext,
+          mediaRequestBase + offset,
+          intent,
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+      }
+      // Tapping the card brings the app back; the page that plays reports
+      // itself on resume, and the app shows that tab.
       val openPending = PendingIntent.getActivity(
         appContext,
         mediaRequestBase,
-        openIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
-      val toggleIntent = Intent(mediaAction).setPackage(appContext.packageName).putExtra("action", if (paused) "play" else "pause")
-      val togglePending = PendingIntent.getBroadcast(
-        appContext,
-        mediaRequestBase + 1,
-        toggleIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
-      val stopIntent = Intent(mediaAction).setPackage(appContext.packageName).putExtra("action", "stop")
-      val stopPending = PendingIntent.getBroadcast(
-        appContext,
-        mediaRequestBase + 2,
-        stopIntent,
+        appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)
+          ?.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
       val notification = androidx.core.app.NotificationCompat.Builder(appContext, MEDIA_CHANNEL_ID)
@@ -203,12 +207,20 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
         .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
         .setOnlyAlertOnce(true)
         .setShowWhen(false)
-        .addAction(android.R.drawable.ic_media_pause, if (paused) "Lecture" else "Pause", togglePending)
-        .addAction(android.R.drawable.ic_delete, "Stop", stopPending)
+        .addAction(android.R.drawable.ic_media_previous, "Précédent", control("previous", 3))
+        .addAction(android.R.drawable.ic_media_rew, "Reculer de 10 s", control("rewind", 6))
+        .addAction(
+          if (paused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause,
+          if (paused) "Lecture" else "Pause",
+          control(if (paused) "play" else "pause", 1),
+        )
+        .addAction(android.R.drawable.ic_media_ff, "Avancer de 10 s", control("forward", 7))
+        .addAction(android.R.drawable.ic_media_next, "Suivant", control("next", 4))
+        .addAction(android.R.drawable.ic_delete, "Stop", control("stop", 2))
         .setStyle(
           MediaStyle()
             .setMediaSession(mediaSession?.sessionToken)
-            .setShowActionsInCompactView(0, 1),
+            .setShowActionsInCompactView(0, 2, 4),
         )
         .build()
       manager.notify(mediaNotificationTag, MEDIA_NOTIFICATION_ID, notification)
@@ -234,6 +246,8 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
   private var mediaSession: MediaSessionCompat? = null
   private var mediaPlayerId = ""
   private val playerTitles = mutableMapOf<String, String>()
+  private var mediaPositionMs = 0L
+  private var mediaDurationMs = 0L
 
   private fun ensureMediaSession() {
     if (mediaSession != null) return
@@ -242,9 +256,29 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
       override fun onPlay() = toggleMedia(true)
       override fun onPause() = toggleMedia(false)
       override fun onStop() = stopMedia()
+      // Android 13+ draws the shade's controls from the session, so the
+      // headset keys and the system buttons land here too.
+      override fun onSkipToPrevious() = navigateMedia("previoustrack")
+      override fun onSkipToNext() = navigateMedia("nexttrack")
+      override fun onRewind() = seekMedia(-seekStepSeconds)
+      override fun onFastForward() = seekMedia(seekStepSeconds)
     })
     session.isActive = true
     mediaSession = session
+  }
+
+  /** Moves the video the notification is about; unknown to a live stream. */
+  private fun seekMedia(deltaSeconds: Double) {
+    // Only a video the detector attached knows how to jump: a page driven by
+    // its own Media Session alone has no id to talk to.
+    if (mediaPlayerId.isBlank()) return
+    Gecko.controlVideo(session, mediaPlayerId, "seekby", deltaSeconds)
+    showMediaNotification(paused = !mediaPlaying)
+  }
+
+  /** Hands previous/next to the page: it decides whether they change episode or do nothing. */
+  private fun navigateMedia(action: String) {
+    if (mediaPlayerId.isNotBlank()) Gecko.controlVideo(session, mediaPlayerId, action, 0.0)
   }
 
   private fun toggleMedia(play: Boolean) {
@@ -281,6 +315,13 @@ class PKWebView(context: Context, appContext: AppContext) : ExpoView(context, ap
         if (id == mediaPlayerId && mediaPlaying) {
           mediaTitle = value
           showMediaNotification()
+        }
+      }
+      // Where the playing video is, so the system card shows a real position.
+      "site-state" -> if (id == mediaPlayerId) {
+        runCatching { org.json.JSONObject(value) }.getOrNull()?.let { state ->
+          mediaPositionMs = (state.optDouble("current", 0.0) * 1000).toLong()
+          mediaDurationMs = (state.optDouble("duration", 0.0) * 1000).toLong()
         }
       }
       "site-audible" -> {

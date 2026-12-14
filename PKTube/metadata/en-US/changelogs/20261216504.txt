@@ -1,0 +1,5 @@
+<ul>
+<li>PK Vidéocaster notification: tapping the card returns to the playing page at full size instead of the app's home.</li>
+<li>The card shows the site player's real position and duration.</li>
+<li>Previous, next, rewind and forward 10 seconds on the notification, like YouTube's. Previous and next press the site's matching button when it has one; otherwise they do nothing.</li>
+</ul>
