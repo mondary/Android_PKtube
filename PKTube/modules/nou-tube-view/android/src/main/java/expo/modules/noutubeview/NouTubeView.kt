@@ -331,41 +331,51 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   private val onLoad by EventDispatcher()
   internal val onMessage by EventDispatcher()
 
-  /**
-   * YouTube wraps every outbound link in /redirect?q=... (descriptions,
-   * comments) or /attribution_link?u=... (target="_blank"). Following the
-   * wrapper inside the WebView lands on the "leave YouTube?" interstitial,
-   * where a tap does nothing; the destination is what the link meant.
-   */
-  private fun youtubeLinkDestination(url: String): String? {
-    val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return null
+  private fun Uri.isWebLink(): Boolean =
+    (scheme == "http" || scheme == "https") && !host.isNullOrBlank()
+
+  // Give Android the original destination rather than YouTube's interstitial.
+  private fun youtubeLinkDestination(uri: Uri): Uri? {
+    if (!uri.isWebLink()) return null
     val host = uri.host?.lowercase() ?: return null
     if (host != "youtube.com" && !host.endsWith(".youtube.com")) return null
     val target = when (uri.path) {
-      "/redirect" -> uri.getQueryParameter("q")
+      "/redirect" -> uri.getQueryParameter("q")?.takeUnless { it.isBlank() } ?: uri.getQueryParameter("url")
       "/attribution_link" -> uri.getQueryParameter("u")?.let {
-        if (it.startsWith("http://") || it.startsWith("https://")) it else "https://www.youtube.com$it"
+        if (it.startsWith("/") && !it.startsWith("//")) "https://www.youtube.com$it" else it
       }
       else -> null
-    }?.trim()
-    return target?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+    }?.trim() ?: return null
+    return Uri.parse(target).normalizeScheme().takeIf { it.isWebLink() }
   }
 
-  private fun staysInYouTube(uri: Uri): Boolean =
-    uri.host in VIEW_HOSTS ||
-      (uri.host?.startsWith("accounts.google.") == true) ||
-      (uri.host?.startsWith("gds.google.") == true) ||
-      (uri.host?.endsWith(".youtube.com") == true)
+  private fun staysInYouTube(uri: Uri): Boolean {
+    val host = uri.host?.lowercase() ?: return false
+    return host in VIEW_HOSTS || host.endsWith(".youtube.com") ||
+      host.startsWith("accounts.google.") || host.startsWith("gds.google.")
+  }
 
-  private fun openYouTubeLink(view: WebView, url: String): Boolean {
-    val destination = youtubeLinkDestination(url) ?: return false
-    val target = runCatching { Uri.parse(destination) }.getOrNull()
-    if (target != null && staysInYouTube(target)) {
-      view.loadUrl(destination)
-    } else {
-      emit("open-url", mapOf<String, Any>("url" to destination))
+  // Called on the WebView bridge thread. Tell the page synchronously whether
+  // it can cancel the click, and hand the actual launch to the UI thread.
+  internal fun handleExternalLinkClick(url: String): Boolean {
+    val uri = Uri.parse(url).normalizeScheme()
+    val destination = youtubeLinkDestination(uri) ?: uri
+    if (!destination.isWebLink() || staysInYouTube(destination)) return false
+    return webView.post { openExternalUrl(destination, userInitiated = true) }
+  }
+
+  private fun openExternalUrl(uri: Uri, userInitiated: Boolean) {
+    val activity = currentActivity
+    if (userInitiated && uri.isWebLink() && isShown && activity?.hasWindowFocus() == true) {
+      val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+      try {
+        activity.startActivity(Intent.createChooser(intent, null))
+        return
+      } catch (_: ActivityNotFoundException) {
+        // Fall back to the in-app browser when the OS cannot open the chooser.
+      }
     }
-    return true
+    emit("open-url", mapOf<String, Any>("url" to uri.toString()))
   }
 
   private var scriptOnStart = ""
@@ -866,24 +876,21 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
             return null
           }
 
-          override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-            val uri = Uri.parse(url)
+          override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (!request.isForMainFrame) return false
+            val uri = request.url
             if (uri.scheme == "vnd.youtube.music") {
               emit("yt-music-desktop", mapOf<String, Any>())
               return true
             }
-            // Open the link's destination directly, without YouTube's
-            // "leave YouTube?" interstitial.
-            if (openYouTubeLink(view, url)) {
-              return true
-            }
-            if (staysInYouTube(uri)) {
-              return false
+            val destination = youtubeLinkDestination(uri) ?: uri
+            if (staysInYouTube(destination)) {
+              if (destination == uri) return false
+              view.loadUrl(destination.toString())
             } else {
-              // The app decides: PK Vidéocaster opens it, or the system chooser.
-              emit("open-url", mapOf<String, Any>("url" to url))
-              return true
+              openExternalUrl(destination, request.hasGesture())
             }
+            return true
           }
         }
 
@@ -900,15 +907,18 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
           val child = WebView(view.context)
           child.settings.javaScriptEnabled = true
           child.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(childView: WebView, url: String): Boolean {
-              childView.stopLoading()
-              childView.destroy()
-              if (url.isBlank()) return true
-              // target="_blank" links carry the same YouTube redirect wrapper.
-              val destination = youtubeLinkDestination(url) ?: url
-              val target = runCatching { Uri.parse(destination) }.getOrNull()
-              if (target != null && staysInYouTube(target)) view.loadUrl(destination)
-              else emit("open-url", mapOf<String, Any>("url" to destination))
+            private var handled = false
+
+            override fun shouldOverrideUrlLoading(childView: WebView, request: WebResourceRequest): Boolean {
+              if (!request.isForMainFrame || request.url.toString() == "about:blank") return false
+              if (handled) return true
+              handled = true
+              val destination = youtubeLinkDestination(request.url) ?: request.url
+              view.post {
+                childView.destroy()
+                if (staysInYouTube(destination)) view.loadUrl(destination.toString())
+                else openExternalUrl(destination, isUserGesture)
+              }
               return true
             }
           }
@@ -1185,12 +1195,11 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   fun loadUrl(url: String, startScript: String?) {
     // An outbound link can reach us as a programmatic load: shouldOverrideUrl-
     // Loading is not called for those. Open what the wrapper points to.
-    youtubeLinkDestination(url)?.let { destination ->
-      val target = runCatching { Uri.parse(destination) }.getOrNull()
-      if (target != null && staysInYouTube(target)) {
-        if (destination != url) return loadUrl(destination, startScript)
+    youtubeLinkDestination(Uri.parse(url))?.let { destination ->
+      if (staysInYouTube(destination)) {
+        if (destination.toString() != url) return loadUrl(destination.toString(), startScript)
       } else {
-        emit("open-url", mapOf<String, Any>("url" to destination))
+        openExternalUrl(destination, userInitiated = false)
         return
       }
     }

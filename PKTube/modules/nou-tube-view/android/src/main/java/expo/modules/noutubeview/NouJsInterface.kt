@@ -77,6 +77,10 @@ class NouJsInterface(private val context: Context, private val view: NouTubeView
     if (view.isBridgeTokenValid(token)) view.setScreenLocked(locked)
   }
 
+  @JavascriptInterface
+  fun openExternalLink(token: String?, url: String): Boolean =
+    view.isBridgeTokenValid(token) && view.handleExternalLinkClick(url)
+
   // Completes an awaited eval (see NouTubeView.evalAwait). Token-gated like the setters above:
   // without it any frame could answer — or hijack — a pending eval.
   @JavascriptInterface

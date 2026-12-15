@@ -1,0 +1,3 @@
+<ul>
+<li>Tapping an external link in a YouTube video description or comment now opens Android's app chooser, including links that YouTube opens in a new window.</li>
+</ul>

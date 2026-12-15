@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.167] - 2026-12-15
+
+### Fixed
+
+- Un appui sur un lien externe dans la description ou les commentaires d’une vidéo ouvre le sélecteur d’applications Android, même si YouTube intercepte le clic ou ouvre le lien dans une nouvelle fenêtre.
+
 ## [2026.12.166] - 2026-12-14
 
 ### Changed

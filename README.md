@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.166** · Android · arm64
+Version **2026.12.167** · Android · arm64
 
 La diffusion Cast cherche elle-même les télévisions du réseau, avec un sélecteur et une télécommande plein écran dans l’application, sans application tierce ni Google Play Services. Selon les capacités du récepteur et du flux, elle propose lecture/pause, sauts de 10 secondes, progression, volume, vitesse et choix de flux.
 
@@ -20,6 +20,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Bibliothèque et historique locaux, sans connexion obligatoire.
 - Téléchargement de vidéos et lecteur des flux RSS des chaînes YouTube.
 - Chat en direct, piste audio originale, masquage des Shorts et styles CSS personnalisés.
+- Les liens externes dans les descriptions et les commentaires YouTube s’ouvrent avec le sélecteur d’applications Android.
 - Le bouton flottant ouvre les services en arc de cercle ou en dock le long du bord, au choix dans **Paramètres → Interface**, et garde sa position : YouTube, Music, Vidéocaster, les réseaux choisis et **Paramètres**. Le menu ⋮ disparaît sur Android ; les réglages réunissent préférences, options PK et apparence, l’**Extensions** y gère activer/désactiver/ajouter, et le bouton de mise à jour suit directement « À propos ». L’accueil sombre de **PK Vidéocaster** masque les commandes réservées aux pages. Les favoris, la bibliothèque importée et les pages enregistrées restent distincts : après ouverture, leur vignette affiche une capture locale de la page, conservée sur l’appareil. Un appui long sur une image permet de la télécharger ou de copier son adresse.
 - Les réseaux ouverts par le bouton flottant restent séparés des onglets de Vidéocaster ; une adresse de réseau ouverte manuellement dans le navigateur reste un onglet normal. Le retour reste dans Vidéocaster et rejoint son accueil au début de l’historique, sans bouton de fermeture : le bouton flottant change de service, et la barre de titre de l’accueil se glisse aussi vers la gauche ou la droite pour changer. Les flux détectés d’une page portent le nom du serveur et la qualité, un seul flux par dossier de serveur. Une **bulle permanente** signale toute vidéo ou tout son qui joue dans un onglet, même en arrière-plan : elle nomme la source, propose un bouton stop et rejoint l’onglet qui joue.
 - Le bouton **+** de l’accueil saisit une adresse ou importe une bibliothèque JSON/M3U depuis un lien (ou collée), sans l’inscrire dans l’application.
@@ -40,9 +41,9 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 
 ## Captures
 
-<img src="store/screenshots/01-youtube.png" width="240" alt="YouTube sans publicité dans PKTube"> <img src="store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster et ses sites favoris"> <img src="store/screenshots/03-mini-player.png" width="240" alt="Mini-lecteur d’une vidéo YouTube">
+<img src="PKTube/store/screenshots/01-youtube.png" width="240" alt="YouTube sans publicité dans PKTube"> <img src="PKTube/store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster et ses sites favoris"> <img src="PKTube/store/screenshots/03-mini-player.png" width="240" alt="Mini-lecteur d’une vidéo YouTube">
 
-La page de présentation, la bannière et le kit média vivent dans [`store/`](store/index.html).
+La page de présentation, la bannière et le kit média vivent dans [`PKTube/store/`](PKTube/store/index.html). L’historique des versions est dans le [changelog](CHANGELOG.md).
 
 ## Licence
 

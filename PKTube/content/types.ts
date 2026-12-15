@@ -14,6 +14,7 @@ interface NouTubeI {
   canAutoResume?: (token: string) => boolean
   setPictureInPictureVideo?: (token: string, width: number, height: number) => void
   setScreenLocked?: (token: string, locked: boolean) => void
+  openExternalLink?: (token: string, url: string) => boolean
 }
 
 declare global {

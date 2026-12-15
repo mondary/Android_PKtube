@@ -29,6 +29,7 @@ import { installFullscreenToolbarV9 } from './fullscreen-toolbar-v9'
 import { installCadrageV2 } from './cadrage-v2'
 import { installAdSkipFallback } from './ad-skip-fallback'
 import { installLike, toggleLike } from './like'
+import { installExternalLinks } from './external-links'
 
 // The app tells this page when its fullscreen is allowed: a video left loaded
 // behind PK Vidéocaster must not take the screen back when the phone rotates.
@@ -77,6 +78,7 @@ try {
 
   guard('fullscreen guard', guardPlayerFullscreen)
   window.NouTube = initNouTube()
+  guard('external links', installExternalLinks)
   guard('no-ad links', () => {
     if ((window as any).NouTubeNoAdRequests) installNoAdWatchLinks()
   })
