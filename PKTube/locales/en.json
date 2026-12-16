@@ -336,11 +336,11 @@
     "showScriptsButtonHint": "Shows one button per pinned user script. Leave off if you don't use user scripts.",
     "gesturesV9": {
       "label": "Fullscreen gestures",
-      "hint": "Swipe on either side for brightness and volume. Zones configurable below; double-tap skips ±10 s."
+      "hint": "Swipe on either side for brightness and volume, in YouTube and in PK Vidéocaster alike. Zones configurable below; double-tap skips ±10 s."
     },
     "gestureZones": {
       "title": "Gesture zones",
-      "editorHint": "Drag the edges for width, tap a zone to change its action. The middle stays gesture-free.",
+      "editorHint": "Drag the edges for width, tap a zone to change its action. The middle stays gesture-free: on YouTube, swiping down there leaves fullscreen.",
       "middle": "No gesture",
       "reset": "Reset",
       "left": "Left zone",
@@ -351,7 +351,14 @@
         "none": "None"
       },
       "sensitivity": "Slider sensitivity",
-      "sensitivityHint": "Sets how fast volume and brightness gestures move, in YouTube and in the stream player. ÷2 is more precise, 3× crosses the range with a short swipe."
+      "sensitivityHint": "Sets how fast volume and brightness gestures move, in YouTube and in the stream player. ÷2 is more precise, 3× crosses the range with a short swipe.",
+      "hud": "Gauges",
+      "hudHint": "Where the gauge appears during the gesture, in YouTube and in PK Vidéocaster alike.",
+      "hudPositions": {
+        "center": "Centre",
+        "sides": "Sides",
+        "top": "Top"
+      }
     },
     "navigation": {
       "label": "Services button",
@@ -607,12 +614,6 @@
       "hint": "PK badge or whiskey glass in YouTube menus and the player.",
       "badge": "Badge",
       "whiskey": "Whiskey"
-    },
-    "streamGestureHud": {
-      "label": "Player gesture gauges",
-      "hint": "Centre square with volume and brightness, or side gauges as in YouTube.",
-      "center": "Centre",
-      "sides": "Sides"
     },
     "streamControls": {
       "speed": "Stream player speeds",

@@ -67,9 +67,12 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Full-screen player for the streams the browser detects; the page that hosted them is the referer. */
 object PKVideoPlayer {
@@ -84,6 +87,34 @@ object PKVideoPlayer {
   private const val MINI_WIDTH_RATIO = 0.58f
   private const val MINI_MAX_WIDTH_DP = 260f
   private const val MINI_RADIUS_DP = 8f
+  // The swipe gestures follow the YouTube player's (lib/gesture-zones.ts), so
+  // the same settings feel the same on both players.
+  // At 1x, crossing the whole volume or brightness range takes a quarter of
+  // the player height; the user's multiplier scales that distance.
+  private const val GESTURE_TRAVEL_PER_RANGE = 0.25f
+  // Touches this close to a screen edge belong to Android, not to the player.
+  private const val GESTURE_EDGE_X_DP = 32f
+  private const val GESTURE_EDGE_Y_DP = 24f
+  // A drag becomes a gesture once it has gone this far without heading sideways.
+  private const val GESTURE_START_DP = 7f
+  private const val GESTURE_VERTICAL_DOMINANCE = 1.2f
+
+  // The window brightness is linear, the system slider is not: half way on the
+  // slider is about 0.07 for the window (Android's BrightnessUtils curve). The
+  // gestures work on the slider's scale, as the YouTube gestures do
+  // (content/gestures-v9.ts), so the same percentage lights the same way on
+  // both players.
+  private fun gammaToLinear(percent: Int): Float {
+    val g = percent.coerceIn(0, 100) / 100.0
+    val n = if (g <= 0.5) (g / 0.5) * (g / 0.5) else exp((g - 0.55991073) / 0.17883277) + 0.28466892
+    return (n / 12).coerceIn(0.01, 1.0).toFloat()
+  }
+
+  private fun linearToGamma(value: Float): Int {
+    val n = value.coerceIn(0f, 1f) * 12
+    val g = if (n <= 1) 0.5 * sqrt(n) else 0.17883277 * ln(n - 0.28466892) + 0.55991073
+    return (g.coerceIn(0.0, 1.0) * 100).roundToInt()
+  }
 
   /** What the player tells the app while it plays, and where it stopped. */
   class Listener(
@@ -165,24 +196,14 @@ object PKVideoPlayer {
     bufferMinutes: Int,
     cacheMb: Int,
     prefetchMinutes: Int,
-    startPositionMs: Long,
-    miniX: Float,
-    miniY: Float,
-    gestureHud: String,
-    gestureSensitivity: Double,
-    speedMode: String,
-    showQuality: Boolean,
-    showZoom: Boolean,
-    pageTitle: String,
+    options: PKPlayOptions,
     listener: Listener,
   ) {
     require(initialIndex in sources.indices)
     require(sources.all { it.url.startsWith("https://") || it.url.startsWith("http://") })
     var failed = false
     val french = Locale.getDefault().language == "fr"
-    // Same scale as the YouTube gestures: 1x keeps this player's historical
-    // travel, below 1 is finer, above 1 crosses the range faster.
-    val gestureScale = gestureSensitivity.coerceIn(0.25, 4.0).toFloat()
+    val gestureScale = options.gestureSensitivity.coerceIn(0.25, 4.0).toFloat()
     // The player is a view in the activity's own window, not a Dialog: Android
     // can only pin the activity, and a Dialog would leave the sound playing
     // with no window to show it when the user goes home.
@@ -313,8 +334,8 @@ object PKVideoPlayer {
     val density = activity.resources.displayMetrics.density
     fun Int.dp() = (this * density).roundToInt()
     // Where the corner player was last dropped, as fractions of the room it can move in.
-    var miniX = miniX.coerceIn(0f, 1f)
-    var miniY = miniY.coerceIn(0f, 1f)
+    var miniX = options.miniX.toFloat().coerceIn(0f, 1f)
+    var miniY = options.miniY.toFloat().coerceIn(0f, 1f)
     var minimized = false
     // True while the system picture in picture shows the stream: the corner
     // layout is set aside for the duration.
@@ -377,7 +398,7 @@ object PKVideoPlayer {
     root.addView(hud, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
     // The second readout, as in the YouTube player: a transparent column on
     // the side of the finger, with the icon, the value and a tall white rail.
-    val sideStyle = gestureHud == "sides"
+    val hudStyle = options.gestureHud
     val sideIcon = TextView(activity).apply {
       setTextColor(Color.WHITE)
       textSize = 19f
@@ -405,11 +426,63 @@ object PKVideoPlayer {
       addView(sideValue, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
       addView(sideRail, LinearLayout.LayoutParams(sideBarWidth, 0, 1f).apply { topMargin = 10.dp() })
     }
-    val sideHeight = (activity.resources.displayMetrics.heightPixels * 0.76f).roundToInt()
-    val sideParams = FrameLayout.LayoutParams(44.dp(), sideHeight, Gravity.CENTER_VERTICAL or Gravity.START).apply {
+    val sideParams = FrameLayout.LayoutParams(44.dp(), 0, Gravity.CENTER_VERTICAL or Gravity.LEFT).apply {
       leftMargin = 38.dp()
     }
     root.addView(sideHud, sideParams)
+    root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+      if (bottom - top != oldBottom - oldTop) {
+        sideParams.height = ((bottom - top) * 0.76f).roundToInt()
+        sideHud.layoutParams = sideParams
+      }
+    }
+    // The third readout, as in the YouTube player: a dark pill right under the
+    // toolbar, with the icon, a horizontal white rail and the value.
+    val topIcon = TextView(activity).apply {
+      setTextColor(Color.WHITE)
+      textSize = 20f
+      gravity = Gravity.CENTER_VERTICAL
+    }
+    val topValue = TextView(activity).apply {
+      setTextColor(Color.WHITE)
+      textSize = 15f
+      typeface = Typeface.DEFAULT_BOLD
+      gravity = Gravity.CENTER_VERTICAL
+      minWidth = 40.dp()
+    }
+    val topRailWidth = 150.dp()
+    val topRailHeight = 6.dp()
+    val topFill = View(activity).apply { setBackgroundColor(Color.WHITE) }
+    val topRail = FrameLayout(activity).apply {
+      background = GradientDrawable().apply {
+        cornerRadius = 3 * density
+        setColor(0x59FFFFFF.toInt())
+      }
+      clipToOutline = true
+      addView(topFill, FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START))
+    }
+    val topHud = LinearLayout(activity).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(18.dp(), 12.dp(), 18.dp(), 12.dp())
+      background = GradientDrawable().apply {
+        cornerRadius = 18 * density
+        setColor(0xCC000000.toInt())
+      }
+      visibility = View.GONE
+      addView(topIcon, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+      addView(topRail, LinearLayout.LayoutParams(topRailWidth, topRailHeight).apply {
+        leftMargin = 12.dp()
+        rightMargin = 12.dp()
+      })
+      addView(topValue, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+    root.addView(
+      topHud,
+      FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+        topMargin = 58.dp()
+      },
+    )
     val seekHud = TextView(activity).apply {
       setTextColor(Color.WHITE)
       textSize = 20f
@@ -450,13 +523,15 @@ object PKVideoPlayer {
         marginEnd = 18.dp()
       },
     )
-    val hideHud = Runnable {
+    fun hideGestureHud() {
       hud.visibility = View.GONE
       sideHud.visibility = View.GONE
+      topHud.visibility = View.GONE
     }
+    val hideHud = Runnable { hideGestureHud() }
     fun placeSideHud(left: Boolean) {
       val params = sideHud.layoutParams as FrameLayout.LayoutParams
-      params.gravity = Gravity.CENTER_VERTICAL or (if (left) Gravity.START else Gravity.END)
+      params.gravity = Gravity.CENTER_VERTICAL or (if (left) Gravity.LEFT else Gravity.RIGHT)
       params.leftMargin = if (left) 38.dp() else 0
       params.rightMargin = if (left) 0 else 38.dp()
       sideHud.layoutParams = params
@@ -468,19 +543,27 @@ object PKVideoPlayer {
     }
     fun showGesture(icon: String, percent: Int, left: Boolean) {
       val level = percent.coerceIn(0, 100)
-      if (sideStyle) {
-        hud.visibility = View.GONE
-        sideIcon.text = icon
-        sideValue.text = "$level%"
-        placeSideHud(left)
-        if (sideRail.height > 0) paintSideFill(level) else sideRail.post { paintSideFill(level) }
-        sideHud.visibility = View.VISIBLE
-      } else {
-        sideHud.visibility = View.GONE
-        hudIcon.text = icon
-        hudValue.text = level.toString()
-        barFill.layoutParams = FrameLayout.LayoutParams(barWidth, (barHeight * level / 100f).toInt(), Gravity.BOTTOM)
-        hud.visibility = View.VISIBLE
+      when (hudStyle) {
+        "sides" -> {
+          sideIcon.text = icon
+          sideValue.text = "$level%"
+          placeSideHud(left)
+          if (sideRail.height > 0) paintSideFill(level) else sideRail.post { paintSideFill(level) }
+          sideHud.visibility = View.VISIBLE
+        }
+        "top" -> {
+          topIcon.text = icon
+          topValue.text = "$level%"
+          topFill.layoutParams =
+            FrameLayout.LayoutParams((topRailWidth * level / 100f).toInt(), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START)
+          topHud.visibility = View.VISIBLE
+        }
+        else -> {
+          hudIcon.text = icon
+          hudValue.text = level.toString()
+          barFill.layoutParams = FrameLayout.LayoutParams(barWidth, (barHeight * level / 100f).toInt(), Gravity.BOTTOM)
+          hud.visibility = View.VISIBLE
+        }
       }
       root.removeCallbacks(hideHud)
       root.postDelayed(hideHud, 1_200)
@@ -780,7 +863,7 @@ object PKVideoPlayer {
       // Keep the row where the user scrolled it: rebuilding jumps back to the start.
       val scrolled = scroller.scrollX
       pill.removeAllViews()
-      if (speedMode == "all") {
+      if (options.speedMode == "all") {
         for (rate in RATES) {
           chip(rateLabel(rate, french), rate == speed) {
             speed = rate
@@ -793,7 +876,7 @@ object PKVideoPlayer {
           player.setPlaybackSpeed(speed)
         }
       }
-      if (showQuality) {
+      if (options.showQuality) {
       divider()
       val formats = videoFormats()
       val severalRenditions = formats.distinctBy { it.height to it.bitrate }.size > 1
@@ -807,7 +890,7 @@ object PKVideoPlayer {
         }
       }
       }
-      if (showZoom) {
+      if (options.showZoom) {
       divider()
       caption(if (french) "Zoom" else "Zoom")
       val zoomValue = TextView(activity).apply {
@@ -893,7 +976,7 @@ object PKVideoPlayer {
       setOnClickListener { enterPip() }
     }
     val download = iconButton(R.drawable.pk_ic_download, downloadTitle).apply {
-      setOnClickListener { sources.getOrNull(currentIndex)?.let { listener.download(it, pageTitle) } }
+      setOnClickListener { sources.getOrNull(currentIndex)?.let { listener.download(it, options.pageTitle) } }
     }
     val lock = iconButton(R.drawable.pk_ic_lock_open, lockTitle)
     val topBar = LinearLayout(activity).apply {
@@ -1092,13 +1175,43 @@ object PKVideoPlayer {
     }
     rebuild()
 
-    // Left half: brightness. Right half: volume. A tap shows or hides the playback controls.
+    // The swipe gestures are the YouTube player's (lib/gesture-zones.ts): the
+    // side zones adjust brightness or volume, the middle stays free, and a tap
+    // shows or hides the playback controls.
     var startY = 0f
     var startX = 0f
-    var brightness = 0f
+    // In percent, on the system slider's scale.
+    var brightness = 0
     var moved = false
+    // What a touch started, "brightness" or "volume", and whether on the left.
+    var swipe: Pair<String, Boolean>? = null
     val audio = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     var volume = 0
+    // Until this player sets its own value, the window follows the system brightness.
+    fun currentBrightness(): Int =
+      window.attributes.screenBrightness.takeIf { it >= 0 }?.let { linearToGamma(it) }
+        ?: try {
+          linearToGamma(Settings.System.getInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f)
+        } catch (_: Exception) {
+          50
+        }
+    // The zones the user set, shared with the YouTube player. Only the screen
+    // edges stay out of them: Android keeps those for its own gestures.
+    fun swipeAt(x: Float, y: Float): Pair<String, Boolean>? {
+      val width = view.width
+      val height = view.height
+      if (width <= 0 || height <= 0) return null
+      val edgeX = GESTURE_EDGE_X_DP * density
+      val edgeY = GESTURE_EDGE_Y_DP * density
+      if (x < edgeX || x > width - edgeX || y < edgeY || y > height - edgeY) return null
+      val left = x < width * (options.gestureLeftEnd / 100.0)
+      val action = when {
+        left -> options.gestureLeftAction
+        x > width * (options.gestureRightStart / 100.0) -> options.gestureRightAction
+        else -> return null
+      }
+      return if (action == "brightness" || action == "volume") action to left else null
+    }
     // The player view sees the double tap before its own controls: with the
     // controller visible it would otherwise swallow the gesture.
     // Consecutive double-taps on the same side add up (+10, +20, +30...).
@@ -1152,33 +1265,48 @@ object PKVideoPlayer {
         MotionEvent.ACTION_DOWN -> {
           startX = event.x
           startY = event.y
-          // Until this player sets its own value, the window follows the system brightness.
-          brightness = window.attributes.screenBrightness.takeIf { it >= 0 }
-            ?: Settings.System.getInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f
+          brightness = currentBrightness()
           volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+          swipe = if (options.gestures) swipeAt(event.x, event.y) else null
           moved = false
           // Let the player view handle single taps: it shows and hides its bar.
           false
         }
         MotionEvent.ACTION_MOVE -> {
-          val delta = (startY - event.y) / view.height.coerceAtLeast(1) * gestureScale
-          if (!moved && abs(delta) > 0.03f) moved = true
-          if (moved) {
-            if (startX < view.width / 2f) {
-              val value = (brightness + delta).coerceIn(0.01f, 1f)
-              val params = window.attributes
-              params.screenBrightness = value
-              window.attributes = params
-              showGesture("☀", (value * 100).roundToInt(), true)
-            } else {
-              val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-              val value = (volume + delta * max).roundToInt().coerceIn(0, max)
-              audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
-              showGesture(if (value == 0) "🔇" else "🔈", if (max == 0) 0 else 100 * value / max, false)
-            }
-            true
+          val (action, left) = swipe ?: return@setOnTouchListener false
+          val dy = event.y - startY
+          // Until the finger has clearly gone up or down, the player view keeps
+          // the touch: a tap must still toggle the controls.
+          val started = abs(dy) >= GESTURE_START_DP * density && abs(dy) >= abs(event.x - startX) * GESTURE_VERTICAL_DOMINANCE
+          if (!moved && !started) return@setOnTouchListener false
+          moved = true
+          // The same travel as the YouTube gestures: at 1x, a quarter of the
+          // height crosses the whole range.
+          val delta = ((startY - event.y) / (view.height.coerceAtLeast(1) * GESTURE_TRAVEL_PER_RANGE)) * gestureScale
+          if (action == "brightness") {
+            val value = (brightness + delta * 100).roundToInt().coerceIn(0, 100)
+            val params = window.attributes
+            params.screenBrightness = gammaToLinear(value)
+            window.attributes = params
+            showGesture("☀", value, left)
           } else {
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val value = (volume + delta * max).roundToInt().coerceIn(0, max)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
+            showGesture("♪", if (max == 0) 0 else (100f * value / max).roundToInt(), left)
+          }
+          true
+        }
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+          // A swipe is not a tap: it must not show or hide the controls at its end.
+          val swiped = moved
+          moved = false
+          swipe = null
+          if (!swiped) {
             false
+          } else {
+            view.isPressed = false
+            true
           }
         }
         else -> false
@@ -1243,6 +1371,14 @@ object PKVideoPlayer {
       topBar.updatePadding(top = safe.top + 6.dp())
       insets
     }
+    // The top readout sits right under that bar, cutout included.
+    ViewCompat.setOnApplyWindowInsetsListener(topHud) { _, insets ->
+      val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      val params = topHud.layoutParams as FrameLayout.LayoutParams
+      params.topMargin = safe.top + 58.dp()
+      topHud.layoutParams = params
+      insets
+    }
 
     fun hideSystemBars() {
       WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -1260,8 +1396,7 @@ object PKVideoPlayer {
       if (inPictureInPicture) {
         topBar.animate().cancel()
         topBar.visibility = View.GONE
-        hud.visibility = View.GONE
-        sideHud.visibility = View.GONE
+        hideGestureHud()
         seekHud.visibility = View.GONE
         speedBadge.visibility = View.GONE
         view.useController = false
@@ -1304,8 +1439,7 @@ object PKVideoPlayer {
           miniTouch.visibility = View.GONE
           topBar.animate().cancel()
           topBar.visibility = View.GONE
-          hud.visibility = View.GONE
-          sideHud.visibility = View.GONE
+          hideGestureHud()
           seekHud.visibility = View.GONE
           speedBadge.visibility = View.GONE
           view.useController = false
@@ -1360,8 +1494,7 @@ object PKVideoPlayer {
       if (!closed && minimized != value) {
         minimized = value
         hideMiniBar()
-        hud.visibility = View.GONE
-        sideHud.visibility = View.GONE
+        hideGestureHud()
         seekHud.visibility = View.GONE
         speedBadge.visibility = View.GONE
         topBar.animate().cancel()
@@ -1413,6 +1546,6 @@ object PKVideoPlayer {
     // The activity window only takes an inset request once it has the focus.
     hideSystemBars()
     window.decorView.postDelayed({ if (!closed) hideSystemBars() }, 250)
-    loadStream(initialIndex, startPositionMs.takeIf { it > 0 } ?: C.TIME_UNSET)
+    loadStream(initialIndex, options.startPositionMs.toLong().takeIf { it > 0 } ?: C.TIME_UNSET)
   }
 }

@@ -1,0 +1,6 @@
+<ul>
+<li>YouTube and PK Vidéocaster now share the same gestures: the zones you set (width and action of each side), the sensitivity, the gauge display and the Fullscreen gestures switch apply to both players.</li>
+<li>New gauge display on both players: a horizontal gauge at the top of the screen, under the player's toolbar, alongside the centre square and the side gauges.</li>
+<li>YouTube: lowering the brightness or the volume no longer leaves fullscreen. The gesture zones now cover the whole height of the screen.</li>
+<li>PK Vidéocaster player: same sensitivity and same brightness scale as YouTube, and a swipe no longer toggles the controls at its end.</li>
+</ul>

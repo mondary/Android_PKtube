@@ -1,5 +1,23 @@
 # Changelog PKTube
 
+## [2026.12.168] - 2026-12-16
+
+### Added
+
+- **Mêmes gestes sur YouTube et PK Vidéocaster** : les zones de gestes (largeur de chaque côté, geste de chaque zone), la sensibilité, l’affichage des jauges et le bouton « Gestes plein écran » s’appliquent aux deux lecteurs. Le lecteur PK Vidéocaster suit les zones réglées au lieu de moitiés fixes, et son centre reste libre pour les commandes.
+- **Jauges en haut** : troisième choix d’affichage, sur les deux lecteurs, à côté du carré central et des jauges latérales : une jauge horizontale en haut de l’écran, sous la barre du lecteur.
+
+### Changed
+
+- YouTube suit le réglage des jauges, alors qu’elles y étaient toujours latérales.
+- Le lecteur PK Vidéocaster réagit comme YouTube au même réglage de sensibilité : à 2×, un geste de 12,5 % de la hauteur parcourt toute la plage (÷2 retrouve la vitesse qu’il avait).
+- La luminosité du lecteur PK Vidéocaster suit l’échelle du curseur système, comme sur YouTube : le même pourcentage éclaire pareil, et les valeurs basses atténuent vraiment l’écran.
+- Dans le lecteur PK Vidéocaster, un glissement de luminosité ou de volume ne bascule plus les commandes à la fin du geste.
+
+### Fixed
+
+- **YouTube : baisser la luminosité ou le volume ne quitte plus le plein écran.** Les zones de gestes couvrent maintenant toute la hauteur de l’écran, et un glissement qui commence dans une zone n’est jamais lu comme une sortie du plein écran. Seul le centre, sans geste, garde le glissement vers le bas pour quitter le plein écran.
+
 ## [2026.12.167] - 2026-12-15
 
 ### Fixed

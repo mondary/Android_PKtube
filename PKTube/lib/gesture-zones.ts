@@ -18,6 +18,21 @@ export const gestureSensitivityChoices = [0.25, 1 / 3, 0.5, 1, 2, 3, 4] as const
 export const gestureSensitivityLabels = ['÷4', '÷3', '÷2', '1×', '2×', '3×', '4×'] as const
 export const GESTURE_SENSITIVITY_DEFAULT = 2
 
+/** Where the readout of a gesture appears, on YouTube and in the stream player
+ * alike: the stream player's square, the columns YouTube shows beside the
+ * finger, or a horizontal pill under the player's toolbar. */
+export type GestureHudStyle = 'center' | 'sides' | 'top'
+export const gestureHudStyles: readonly GestureHudStyle[] = ['center', 'sides', 'top']
+
+// Touches this close to a screen edge belong to Android, not to the player:
+// the back gesture along the sides, the status and navigation bars above and
+// below. Everywhere else the side zones cover the whole height.
+export const GESTURE_EDGE_X_PX = 32
+export const GESTURE_EDGE_Y_PX = 24
+// A drag becomes a gesture once it has gone this far without heading sideways.
+export const GESTURE_START_PX = 7
+export const GESTURE_VERTICAL_DOMINANCE = 1.2
+
 export type GestureZones = {
   /** Where the left zone ends, as a percent of the screen width. */
   leftEnd: number
@@ -87,6 +102,11 @@ export function gestureValueDelta(pixels: number, viewportHeight: number, sensit
   return (pixels / (viewportHeight * GESTURE_TRAVEL_PER_RANGE)) * sanitizeGestureSensitivity(sensitivity)
 }
 
+/** Any other stored value falls back to the square. */
+export function sanitizeGestureHud(value: unknown): GestureHudStyle {
+  return value === 'sides' || value === 'top' ? value : 'center'
+}
+
 const hasPair = (raw: Record<string, unknown>) =>
   raw.gestureLeftEnd != null || raw.gestureRightStart != null
 
@@ -113,6 +133,39 @@ export function gestureKindAt(
 ): GestureKind | null {
   const action = side === 'left' ? leftAction : rightAction
   return action === 'none' ? null : action
+}
+
+export type GestureTarget = { kind: GestureKind; side: GestureSide }
+
+/** The brightness or volume gesture a touch starts, if any. Both players ask
+ * this, so a swipe means the same thing in YouTube and in the stream player.
+ *
+ * Only the screen edges stay out of the zones. The bands that used to spare the
+ * top and bottom of the screen handed a downward swipe back to the player, and
+ * lowering the volume or the brightness is a downward swipe: on YouTube it left
+ * fullscreen instead.
+ */
+export function gestureTargetAt(
+  x: number,
+  y: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  zones: GestureZones,
+): GestureTarget | null {
+  if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) return null
+  if (y < GESTURE_EDGE_Y_PX || y > viewportHeight - GESTURE_EDGE_Y_PX) return null
+  if (x < GESTURE_EDGE_X_PX || x > viewportWidth - GESTURE_EDGE_X_PX) return null
+  const side = gestureSideAt(x, viewportWidth, zones.leftEnd, zones.rightStart)
+  if (!side) return null
+  const kind = gestureKindAt(side, zones.leftAction, zones.rightAction)
+  return kind ? { kind, side } : null
+}
+
+/** True once a drag is long enough and heads up or down rather than sideways.
+ * Before this the player keeps the touch, so a tap still toggles its controls. */
+export function isGestureDrag(dx: number, dy: number): boolean {
+  const vertical = Math.abs(dy)
+  return vertical >= GESTURE_START_PX && vertical >= Math.abs(dx) * GESTURE_VERTICAL_DOMINANCE
 }
 
 /** The double-tap direction follows the side of the screen, not the action

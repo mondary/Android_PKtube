@@ -3,12 +3,16 @@ import {
   gestureKindAt,
   gestureSeekSeconds,
   gestureSideAt,
+  gestureTargetAt,
   gestureValueDelta,
+  isGestureDrag,
   sanitizeGestureActions,
   sanitizeGestureAction,
+  sanitizeGestureHud,
   sanitizeGestureSensitivity,
   sanitizeGestureZonePair,
   sanitizeGestureZones,
+  type GestureZones,
 } from './gesture-zones'
 
 describe('gesture zones', () => {
@@ -67,6 +71,41 @@ describe('gesture zones', () => {
     expect(gestureKindAt('right', 'none', 'volume')).toBe('volume')
     expect(gestureSeekSeconds('left')).toBe(-10)
     expect(gestureSeekSeconds('right')).toBe(10)
+  })
+
+  it('keeps the side zones over the whole height, clear of the screen edges only', () => {
+    const zones: GestureZones = { leftEnd: 40, rightStart: 60, leftAction: 'brightness', rightAction: 'volume' }
+    // Bands used to spare the top and bottom of the screen: a swipe down there
+    // went back to the player, which left fullscreen on YouTube.
+    expect(gestureTargetAt(100, 40, 1000, 400, zones)).toEqual({ kind: 'brightness', side: 'left' })
+    expect(gestureTargetAt(100, 350, 1000, 400, zones)).toEqual({ kind: 'brightness', side: 'left' })
+    expect(gestureTargetAt(900, 30, 1000, 400, zones)).toEqual({ kind: 'volume', side: 'right' })
+    // Android's own gestures keep the edges.
+    expect(gestureTargetAt(100, 23, 1000, 400, zones)).toBeNull()
+    expect(gestureTargetAt(100, 377, 1000, 400, zones)).toBeNull()
+    expect(gestureTargetAt(31, 200, 1000, 400, zones)).toBeNull()
+    expect(gestureTargetAt(969, 200, 1000, 400, zones)).toBeNull()
+    // The middle and a side without an action still do nothing.
+    expect(gestureTargetAt(500, 200, 1000, 400, zones)).toBeNull()
+    expect(gestureTargetAt(100, 200, 1000, 400, { ...zones, leftAction: 'none' })).toBeNull()
+    expect(gestureTargetAt(100, 200, 1000, 0, zones)).toBeNull()
+  })
+
+  it('a drag becomes a gesture once it clearly goes up or down', () => {
+    expect(isGestureDrag(0, 7)).toBe(true)
+    expect(isGestureDrag(0, -7)).toBe(true)
+    expect(isGestureDrag(4, 7)).toBe(true)
+    expect(isGestureDrag(0, 6)).toBe(false)
+    expect(isGestureDrag(10, 7)).toBe(false)
+    expect(isGestureDrag(12, 4)).toBe(false)
+  })
+
+  it('keeps the gauge style to the three known ones', () => {
+    expect(sanitizeGestureHud('center')).toBe('center')
+    expect(sanitizeGestureHud('sides')).toBe('sides')
+    expect(sanitizeGestureHud('top')).toBe('top')
+    expect(sanitizeGestureHud(undefined)).toBe('center')
+    expect(sanitizeGestureHud('nope')).toBe('center')
   })
 
   it('snaps the slider sensitivity to a usable multiplier', () => {

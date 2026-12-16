@@ -28,7 +28,15 @@ declare class PKWebModule {
       startPositionMs?: number
       miniX?: number
       miniY?: number
-      gestureHud?: 'center' | 'sides'
+      /** Off turns the swipe gestures off, as the fullscreen gestures of YouTube. */
+      gestures?: boolean
+      /** The same zones as YouTube: where each side zone ends or starts, in percent of the width, and what it adjusts. */
+      gestureLeftEnd?: number
+      gestureRightStart?: number
+      gestureLeftAction?: 'brightness' | 'volume' | 'none'
+      gestureRightAction?: 'brightness' | 'volume' | 'none'
+      /** Where the readout appears: "center", "sides" or "top". */
+      gestureHud?: 'center' | 'sides' | 'top'
       gestureSensitivity?: number
       speedMode?: 'cycle' | 'all'
       showQuality?: boolean

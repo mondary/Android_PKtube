@@ -174,6 +174,7 @@ const getContentSettingsSnapshot = () => {
     gestureLeftAction,
     gestureRightAction,
     gestureSensitivity,
+    streamGestureHud,
     fullscreenToolbarV9,
     cadrageV2,
     pkMark,
@@ -199,6 +200,8 @@ const getContentSettingsSnapshot = () => {
     gestureLeftAction,
     gestureRightAction,
     gestureSensitivity,
+    // Where the readout appears, as in the stream player.
+    gestureHud: streamGestureHud,
     fullscreenToolbarV9,
     cadrageV2,
     pkMark,
@@ -437,6 +440,7 @@ const DesktopTabView: React.FC<{
   useObserveEffect(settings$.gestureLeftAction, () => syncSettingsToWebview())
   useObserveEffect(settings$.gestureRightAction, () => syncSettingsToWebview())
   useObserveEffect(settings$.gestureSensitivity, () => syncSettingsToWebview())
+  useObserveEffect(settings$.streamGestureHud, () => syncSettingsToWebview())
   useObserveEffect(userStyles$, () => syncUserStylesToWebview())
   useObserveEffect(blocklist$, () => syncBlocklistToWebview())
   useEffect(() => {
@@ -1201,6 +1205,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   useObserveEffect(settings$.gestureLeftAction, () => syncSettingsToWebview())
   useObserveEffect(settings$.gestureRightAction, () => syncSettingsToWebview())
   useObserveEffect(settings$.gestureSensitivity, () => syncSettingsToWebview())
+  useObserveEffect(settings$.streamGestureHud, () => syncSettingsToWebview())
   useObserveEffect(settings$.translateComments, () => syncSettingsToWebview())
   useObserveEffect(settings$.translationTargetLanguage, () => syncSettingsToWebview())
   useObserveEffect(settings$.useSystemCaptionStyle, () => syncSettingsToWebview())

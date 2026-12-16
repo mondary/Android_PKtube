@@ -27,7 +27,12 @@ class PKWebModule {
       startPositionMs?: number
       miniX?: number
       miniY?: number
-      gestureHud?: 'center' | 'sides'
+      gestures?: boolean
+      gestureLeftEnd?: number
+      gestureRightStart?: number
+      gestureLeftAction?: 'brightness' | 'volume' | 'none'
+      gestureRightAction?: 'brightness' | 'volume' | 'none'
+      gestureHud?: 'center' | 'sides' | 'top'
       gestureSensitivity?: number
       speedMode?: 'cycle' | 'all'
       showQuality?: boolean

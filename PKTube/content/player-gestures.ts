@@ -1,7 +1,11 @@
+import { GESTURE_EDGE_Y_PX, gestureTargetAt, sanitizeGestureZones } from '../lib/gesture-zones'
+
 const SWIPE_THRESHOLD_PX = 56
 const PREVENT_SCROLL_THRESHOLD_PX = 4
 const VERTICAL_DOMINANCE_RATIO = 1.2
-const EDGE_MARGIN_PX = 24
+// What Android keeps for itself at the top and bottom edges, as for the
+// brightness and volume gestures.
+const EDGE_MARGIN_PX = GESTURE_EDGE_Y_PX
 
 const IGNORED_TARGET_SELECTOR = [
   'button',
@@ -97,6 +101,28 @@ function exitFullscreen(doc: Document) {
   }
 }
 
+// The brightness and volume gestures own the side zones of the fullscreen
+// player (gestures-v9). They stop such a touch before it reaches these
+// listeners; this is their rule once more, so that the two can never disagree:
+// even when they decline a touch, a swipe down in a side zone must not leave
+// fullscreen, because lowering the volume or the brightness is a swipe down.
+function inGestureZone(win: Window, x: number, y: number): boolean {
+  const settings = (win as unknown as { NouTube?: { getSettings?: () => Record<string, unknown> } })
+    .NouTube?.getSettings?.()
+  if (settings?.gesturesV9 !== true) {
+    return false
+  }
+  const hit = gestureTargetAt(x, y, win.innerWidth, win.innerHeight, sanitizeGestureZones(settings))
+  if (!hit) {
+    return false
+  }
+  // The gestures only exist where the page has the bridge they act through.
+  const bridge = (win as unknown as { NouTubeI?: { setBrightness?: unknown; setVolumeIndex?: unknown } }).NouTubeI
+  return hit.kind === 'brightness'
+    ? typeof bridge?.setBrightness === 'function'
+    : typeof bridge?.setVolumeIndex === 'function'
+}
+
 export function attachPlayerGestureListeners(doc: Document, win: Window) {
   let gesture: GestureState | null = null
 
@@ -138,6 +164,10 @@ export function attachPlayerGestureListeners(doc: Document, win: Window) {
         return
       }
       if (touch.clientY < EDGE_MARGIN_PX || touch.clientY > win.innerHeight - EDGE_MARGIN_PX) {
+        gesture = null
+        return
+      }
+      if (inGestureZone(win, touch.clientX, touch.clientY)) {
         gesture = null
         return
       }

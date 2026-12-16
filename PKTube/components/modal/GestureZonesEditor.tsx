@@ -7,9 +7,11 @@ import {
   GESTURE_SENSITIVITY_DEFAULT,
   GESTURE_SIDE_MAX,
   GESTURE_ZONE_MIN,
+  gestureHudStyles,
   gestureSensitivityChoices,
   gestureSensitivityLabels,
   type GestureAction,
+  type GestureHudStyle,
 } from '@/lib/gesture-zones'
 import { NouText } from '../NouText'
 import MaterialIcons, { type MaterialIconsIconName } from '@react-native-vector-icons/material-icons'
@@ -28,6 +30,55 @@ const zoneIcon = (action: GestureAction): MaterialIconsIconName =>
   action === 'brightness' ? 'brightness-6' : action === 'volume' ? 'volume-up' : 'remove'
 
 const zoneLabel = (action: GestureAction) => t(`settings.gestureZones.actions.${action}`)
+
+const hudLabel = (style: GestureHudStyle) => t(`settings.gestureZones.hudPositions.${style}`)
+
+/** One of the mutually exclusive choices of a setting, drawn as a lit chip. */
+const Chip: React.FC<{ label: string; selected: boolean; onPress: () => void; description: string }> = ({
+  label,
+  selected,
+  onPress,
+  description,
+}) => (
+  <Pressable
+    onPress={onPress}
+    accessibilityRole="button"
+    accessibilityState={{ selected }}
+    accessibilityLabel={description}
+    className={clsx(
+      'rounded-lg px-2.5 py-1.5 active:opacity-70',
+      selected ? 'bg-indigo-600' : 'bg-zinc-100 dark:bg-zinc-900',
+    )}
+  >
+    <NouText className={clsx('text-xs font-semibold', selected ? 'text-white' : 'text-zinc-600 dark:text-zinc-300')}>
+      {label}
+    </NouText>
+  </Pressable>
+)
+
+/** A setting of the gestures: its name, what it changes, and its choices. */
+const Choice: React.FC<{
+  icon: MaterialIconsIconName
+  title: string
+  hint: string
+  children: React.ReactNode
+}> = ({ icon, title, hint, children }) => {
+  const isDark = useColorScheme() !== 'light'
+  return (
+    <View className="mt-4">
+      <View className="flex-row items-start gap-3">
+        <View className="h-10 w-10 items-center justify-center rounded-2xl bg-zinc-100 dark:bg-zinc-950">
+          <MaterialIcons name={icon} size={18} color={isDark ? '#d4d4d8' : '#475569'} />
+        </View>
+        <View className="flex-1">
+          <NouText className="font-medium">{title}</NouText>
+          <NouText className="mt-1 text-xs leading-4 text-zinc-600 dark:text-zinc-400">{hint}</NouText>
+        </View>
+      </View>
+      <View className="mt-2 flex-row flex-wrap justify-end gap-1.5">{children}</View>
+    </View>
+  )
+}
 
 const Handle: React.FC<{
   position: number
@@ -192,6 +243,7 @@ export const GestureZonesEditor: React.FC = () => {
     settings$.gestureLeftAction.set('brightness')
     settings$.gestureRightAction.set('volume')
     settings$.gestureSensitivity.set(GESTURE_SENSITIVITY_DEFAULT)
+    settings$.streamGestureHud.set('center')
   }
 
   const leftWidth = (settings.gestureLeftEnd / 100) * width
@@ -331,41 +383,32 @@ export const GestureZonesEditor: React.FC = () => {
           <NouText className="text-xs font-medium">{t('settings.gestureZones.reset')}</NouText>
         </Pressable>
       </View>
-      <View className="mt-4">
-        <View className="flex-row items-start gap-3">
-          <View className="h-10 w-10 items-center justify-center rounded-2xl bg-zinc-100 dark:bg-zinc-950">
-            <MaterialIcons name="speed" size={18} color={isDark ? '#d4d4d8' : '#475569'} />
-          </View>
-          <View className="flex-1">
-            <NouText className="font-medium">{t('settings.gestureZones.sensitivity')}</NouText>
-            <NouText className="mt-1 text-xs leading-4 text-zinc-600 dark:text-zinc-400">
-              {t('settings.gestureZones.sensitivityHint')}
-            </NouText>
-          </View>
-        </View>
-        <View className="mt-2 flex-row flex-wrap justify-end gap-1.5">
-          {gestureSensitivityChoices.map((choice, index) => {
-            const active = choice === settings.gestureSensitivity
-            return (
-              <Pressable
-                key={gestureSensitivityLabels[index]}
-                onPress={() => settings$.gestureSensitivity.set(choice)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`${t('settings.gestureZones.sensitivity')} ${gestureSensitivityLabels[index]}`}
-                className={clsx(
-                  'rounded-lg px-2.5 py-1.5 active:opacity-70',
-                  active ? 'bg-indigo-600' : 'bg-zinc-100 dark:bg-zinc-900',
-                )}
-              >
-                <NouText className={clsx('text-xs font-semibold', active ? 'text-white' : 'text-zinc-600 dark:text-zinc-300')}>
-                  {gestureSensitivityLabels[index]}
-                </NouText>
-              </Pressable>
-            )
-          })}
-        </View>
-      </View>
+      <Choice
+        icon="speed"
+        title={t('settings.gestureZones.sensitivity')}
+        hint={t('settings.gestureZones.sensitivityHint')}
+      >
+        {gestureSensitivityChoices.map((choice, index) => (
+          <Chip
+            key={gestureSensitivityLabels[index]}
+            label={gestureSensitivityLabels[index]}
+            selected={choice === settings.gestureSensitivity}
+            description={`${t('settings.gestureZones.sensitivity')} ${gestureSensitivityLabels[index]}`}
+            onPress={() => settings$.gestureSensitivity.set(choice)}
+          />
+        ))}
+      </Choice>
+      <Choice icon="space-dashboard" title={t('settings.gestureZones.hud')} hint={t('settings.gestureZones.hudHint')}>
+        {gestureHudStyles.map((style) => (
+          <Chip
+            key={style}
+            label={hudLabel(style)}
+            selected={style === settings.streamGestureHud}
+            description={`${t('settings.gestureZones.hud')} ${hudLabel(style)}`}
+            onPress={() => settings$.streamGestureHud.set(style)}
+          />
+        ))}
+      </Choice>
     </View>
   )
 }

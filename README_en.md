@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.167** · Android · arm64
+Version **2026.12.168** · Android · arm64
 
 Casting finds televisions on the network, with a device picker and a full-screen remote inside the app, without third-party apps or Google Play Services. Depending on the receiver and stream, the remote offers play/pause, 10-second skips, seeking, volume, speed and stream selection.
 
@@ -28,7 +28,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - In fullscreen, PK controls appear automatically over the site player and fold away to reveal the site's controls. They offer play/pause, speed (up to 2×), picture fit, brightness, volume and access to detected streams.
 - Hold a playing video to temporarily switch to 2×; release to restore its previous speed. Works in YouTube, Vidéocaster and the stream player.
 - Open a compatible direct stream in the Android player to switch sources without leaving the player, or tap the **Chromecast** icon in the stream sheet to send it to the Cast device of your choice. Use the player buttons to choose speed, **zoom** (0–100%) and quality. Double-tap on the left or right to skip back or forward 10 s. **Data saver** uses the lowest bitrate offered by the source. The player keeps several minutes ahead (configurable up to 30 min), can keep downloaded data on disk and pre-downloads the rest of a started video. The progress bar shows the sections already loaded. Swipe on either side for brightness and volume: the zones (side, width, or none) are set in **Settings → PK options** with a player preview.
-- The stream player gestures are configurable: sensitivity from **÷4 to ×4** and gauges either as a **centre square** or **side gauges like YouTube**.
+- The gestures are set once for YouTube and the stream player alike: width and action of each zone, sensitivity from **÷4 to ×4** and gauges as a **centre square**, **side gauges** or **at the top**.
 - In **Settings → PK options**, choose between a cycling speed button and all speeds, and show or hide resolution and zoom in the stream player.
 - The stream player keeps **two picture-in-pictures** apart: the **mini player** shrinks it into a corner of the app, so Vidéocaster can keep being browsed while it plays (tap the video for play/pause, expand or close), while the system icon leaves it above the other apps, home screen included. In fullscreen on a site, the **Exit full screen** button returns to the page. The Vidéocaster home offers to **resume a film** where it stopped and lists the **recent streams**; the stream sheet finds the ones already seen on a page after a reload. If the Android player fails, PKTube attempts to resume in the site player; some sites require manual interaction.
 - Download streams from PK Vidéocaster: a **Download** button in the stream sheet and in the player, next to the two picture-in-picture buttons, saves direct streams. The video is buffered whole with the player's cookies, referer and user agent, then appears in Downloads once complete; a site that refuses the extractor can therefore be saved as soon as its video plays. Android notifications show progress and the result when allowed. HLS/DASH playlists still go through yt-dlp.

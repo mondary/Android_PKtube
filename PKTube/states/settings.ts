@@ -6,9 +6,11 @@ import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
 import {
   GESTURE_SENSITIVITY_DEFAULT,
+  sanitizeGestureHud,
   sanitizeGestureSensitivity,
   sanitizeGestureZones,
   type GestureAction,
+  type GestureHudStyle,
 } from '@/lib/gesture-zones'
 import { normalizePlaybackRate } from '@/lib/playback-rate'
 import { sanitizeStreamBufferMinutes, sanitizeStreamCacheMb, sanitizeStreamPrefetchMinutes } from '@/lib/stream-cache'
@@ -78,15 +80,18 @@ export interface SettingsSnapshot {
   updateChannel: UpdateChannel
   // The fullscreen player splits in three vertical zones: the sides gesture,
   // the middle stays free for the player's own taps. leftEnd/rightStart are
-  // the zone bounds in percent of the screen width.
+  // the zone bounds in percent of the screen width. YouTube and the stream
+  // player (PK Vidéocaster) read the same zones.
   gestureLeftEnd: number
   gestureRightStart: number
   gestureLeftAction: GestureAction
   gestureRightAction: GestureAction
   /** Multiplier applied to the vertical drag of the volume/brightness HUD. */
   gestureSensitivity: number
-  /** The native stream player's gesture readout: a centre square or YouTube-like side gauges. */
-  streamGestureHud: 'center' | 'sides'
+  /** Where the gesture readout appears: a centre square, side gauges, or a pill
+   * at the top. Named for the stream player that first had it; YouTube and the
+   * stream player now follow it together. */
+  streamGestureHud: GestureHudStyle
   streamSpeedMode: 'cycle' | 'all'
   streamShowQuality: boolean
   streamShowZoom: boolean
@@ -274,9 +279,7 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   data.gestureLeftAction = zones.leftAction
   data.gestureRightAction = zones.rightAction
   data.gestureSensitivity = sanitizeGestureSensitivity(data.gestureSensitivity)
-  if (data.streamGestureHud !== 'sides') {
-    data.streamGestureHud = 'center'
-  }
+  data.streamGestureHud = sanitizeGestureHud(data.streamGestureHud)
   data.streamSpeedMode = data.streamSpeedMode === 'all' ? 'all' : 'cycle'
   if (typeof data.streamShowQuality !== 'boolean') data.streamShowQuality = true
   if (typeof data.streamShowZoom !== 'boolean') data.streamShowZoom = true
@@ -529,7 +532,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   gestureLeftAction: gestureZones.leftAction,
   gestureRightAction: gestureZones.rightAction,
   gestureSensitivity: sanitizeGestureSensitivity(value?.gestureSensitivity),
-  streamGestureHud: value?.streamGestureHud === 'sides' ? 'sides' : 'center',
+  streamGestureHud: sanitizeGestureHud(value?.streamGestureHud),
   streamSpeedMode: value?.streamSpeedMode === 'all' ? 'all' : 'cycle',
   streamShowQuality: typeof value?.streamShowQuality === 'boolean' ? value.streamShowQuality : true,
   streamShowZoom: typeof value?.streamShowZoom === 'boolean' ? value.streamShowZoom : true,

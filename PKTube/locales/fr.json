@@ -117,11 +117,11 @@
     "showScriptsButtonHint": "Ajoute un bouton par script utilisateur épinglé dans la barre d'outils.",
     "gesturesV9": {
       "label": "Gestes plein écran",
-      "hint": "Glissez sur les côtés pour la luminosité et le volume. Zones réglables ci-dessous ; le double appui avance ou recule de 10 s."
+      "hint": "Glissez sur les côtés pour la luminosité et le volume, dans YouTube comme dans PK Vidéocaster. Zones réglables ci-dessous ; le double appui avance ou recule de 10 s."
     },
     "gestureZones": {
       "title": "Zones de gestes",
-      "editorHint": "Fais glisser les bords pour la largeur, touche une zone pour changer son geste. Le centre reste sans geste.",
+      "editorHint": "Fais glisser les bords pour la largeur, touche une zone pour changer son geste. Le centre reste sans geste : sur YouTube, y glisser vers le bas quitte le plein écran.",
       "middle": "Sans geste",
       "reset": "Réinitialiser",
       "left": "Zone gauche",
@@ -132,7 +132,14 @@
         "none": "Aucun"
       },
       "sensitivity": "Sensibilité des curseurs",
-      "sensitivityHint": "Règle la vitesse des gestes de volume et de luminosité, dans YouTube comme dans le lecteur de flux. ÷2 est plus précis, 3× parcourt la plage en un geste court."
+      "sensitivityHint": "Règle la vitesse des gestes de volume et de luminosité, dans YouTube comme dans le lecteur de flux. ÷2 est plus précis, 3× parcourt la plage en un geste court.",
+      "hud": "Jauges",
+      "hudHint": "L’endroit où s’affiche la jauge pendant le geste, dans YouTube comme dans PK Vidéocaster.",
+      "hudPositions": {
+        "center": "Au centre",
+        "sides": "Sur les côtés",
+        "top": "En haut"
+      }
     },
     "navigation": {
       "label": "Bouton de services",
@@ -491,12 +498,6 @@
       "hint": "Badge PK ou verre de whisky dans les menus YouTube et le lecteur.",
       "badge": "Badge",
       "whiskey": "Whisky"
-    },
-    "streamGestureHud": {
-      "label": "Jauges de gestes du lecteur",
-      "hint": "Carré central avec le volume et la luminosité, ou jauges latérales comme dans YouTube.",
-      "center": "Carré",
-      "sides": "Latérales"
     },
     "streamControls": {
       "speed": "Vitesses du lecteur de flux",

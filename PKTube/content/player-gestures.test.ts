@@ -22,6 +22,9 @@ function setupDom(options: {
   hasFullscreenButton?: boolean
   extraHtml?: string
   innerHeight?: number
+  innerWidth?: number
+  /** What the page exposes on its window, as `window.NouTube` on YouTube. */
+  pageGlobals?: Record<string, unknown>
 } = {}) {
   const {
     url = 'https://m.youtube.com/watch?v=abcdefghijk',
@@ -29,6 +32,8 @@ function setupDom(options: {
     hasFullscreenButton = true,
     extraHtml = '',
     innerHeight = 800,
+    innerWidth = 1000,
+    pageGlobals = {},
   } = options
 
   const buttonHtml = hasFullscreenButton ? '<button class="fullscreen-icon">FS</button>' : ''
@@ -46,10 +51,12 @@ function setupDom(options: {
       </body>
     </html>
   `
-  const { document, window } = parseHTML(html)
+  // The window linkedom hands out is a proxy over the real global object: its
+  // size and the page's globals go through its second argument, not through
+  // properties of the proxy.
+  const { document, window } = parseHTML(html, { innerWidth, innerHeight, ...pageGlobals })
   const parsedUrl = new URL(url)
   Object.defineProperty(document, 'location', { value: parsedUrl, configurable: true })
-  Object.defineProperty(window, 'innerHeight', { value: innerHeight, configurable: true })
 
   const playerContainer = document.getElementById('player-container-id')!
   let fsClicks = 0
@@ -205,6 +212,51 @@ describe('player gestures', () => {
     swipe(edge.document, edge.document.querySelector('video')!, { x: 200, y: 10 }, { x: 200, y: 120 })
     expect(edge.getExitFullscreenCalls()).toBe(0)
     edge.detach()
+  })
+
+  test('a swipe down in a brightness or volume zone never leaves fullscreen', () => {
+    const gestures = {
+      gesturesV9: true,
+      gestureLeftEnd: 40,
+      gestureRightStart: 60,
+      gestureLeftAction: 'brightness',
+      gestureRightAction: 'volume',
+    }
+    // The page carries the gesture settings, and the bridge the gestures act through.
+    let settings: Record<string, unknown> = gestures
+    const bridge: { setBrightness?: () => void; setVolumeIndex?: () => void } = {
+      setBrightness: () => undefined,
+      setVolumeIndex: () => undefined,
+    }
+    const zone = setupDom({
+      fullscreen: true,
+      innerHeight: 400,
+      pageGlobals: { NouTube: { getSettings: () => settings }, NouTubeI: bridge },
+    })
+    const video = zone.document.querySelector('video')!
+
+    // Both side zones, from the top of the screen down: lowering the brightness
+    // or the volume is a downward swipe.
+    swipe(zone.document, video, { x: 100, y: 40 }, { x: 104, y: 140 })
+    swipe(zone.document, video, { x: 900, y: 200 }, { x: 904, y: 300 })
+    expect(zone.getExitFullscreenCalls()).toBe(0)
+
+    // The middle keeps the way out.
+    swipe(zone.document, video, { x: 500, y: 200 }, { x: 504, y: 300 })
+    expect(zone.getExitFullscreenCalls()).toBe(1)
+
+    // Without the gestures, the side zones belong to the player again.
+    settings = { ...gestures, gesturesV9: false }
+    swipe(zone.document, video, { x: 100, y: 200 }, { x: 104, y: 300 })
+    expect(zone.getExitFullscreenCalls()).toBe(2)
+
+    // So they do without the bridge the gestures need.
+    settings = gestures
+    delete bridge.setBrightness
+    delete bridge.setVolumeIndex
+    swipe(zone.document, video, { x: 100, y: 200 }, { x: 104, y: 300 })
+    expect(zone.getExitFullscreenCalls()).toBe(3)
+    zone.detach()
   })
 
   test('cancels gesture on multi-touch', () => {

@@ -26,12 +26,20 @@ class PKVideoSource : Record {
   @Field var cookies: String = ""
 }
 
-/** Where a resumed film is taken up, and where the corner player rests. */
+/** Where a resumed film is taken up, where the corner player rests, and how its gestures behave. */
 class PKPlayOptions : Record {
   @Field var startPositionMs: Double = 0.0
   @Field var miniX: Double = 1.0
   @Field var miniY: Double = 1.0
-  /** "center" for the square readout, "sides" for the YouTube-like gauges. */
+  /** Off turns the swipe gestures off, as the fullscreen gestures of YouTube. */
+  @Field var gestures: Boolean = true
+  /** The zones the user set for both players: where each side zone ends or starts, in percent of the width. */
+  @Field var gestureLeftEnd: Double = 40.0
+  @Field var gestureRightStart: Double = 60.0
+  /** What each side adjusts: "brightness", "volume" or "none". */
+  @Field var gestureLeftAction: String = "brightness"
+  @Field var gestureRightAction: String = "volume"
+  /** "center" for the square readout, "sides" for the gauges beside the finger, "top" for the pill under the toolbar. */
   @Field var gestureHud: String = "center"
   /** 0.25 to 4: how much a drag moves the volume or brightness. */
   @Field var gestureSensitivity: Double = 1.0
@@ -69,10 +77,7 @@ class PKWebModule : Module() {
         suspendCancellableCoroutine<Map<String, Any>> { continuation ->
           try {
             PKVideoPlayer.show(
-              activity, sources, initialIndex, zoom, bufferMinutes, cacheMb, prefetchMinutes,
-              options.startPositionMs.toLong(), options.miniX.toFloat(), options.miniY.toFloat(),
-              options.gestureHud, options.gestureSensitivity,
-              options.speedMode, options.showQuality, options.showZoom, options.pageTitle,
+              activity, sources, initialIndex, zoom, bufferMinutes, cacheMb, prefetchMinutes, options,
               expo.modules.pkweb.PKVideoPlayer.Listener(
                 closed = { started, finalZoom, index, positionMs, durationMs ->
                   if (continuation.isActive) continuation.resume(mapOf(

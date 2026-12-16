@@ -1,15 +1,20 @@
 import {
-  gestureKindAt,
+  GESTURE_VERTICAL_DOMINANCE,
   gestureSeekSeconds,
-  gestureSideAt,
+  gestureTargetAt,
   gestureValueDelta,
+  isGestureDrag,
+  sanitizeGestureHud,
   sanitizeGestureSensitivity,
   sanitizeGestureZones,
+  type GestureHudStyle,
+  type GestureKind,
   type GestureSide,
 } from '../lib/gesture-zones'
 import { createLongPressSpeedController } from '../lib/long-press-speed'
 
 const HUD_ID = 'pk-gesture-hud'
+const HUD_CSS_ID = 'pk-gesture-hud-css'
 const SETTINGS_EVENT = 'noutube:settings'
 
 let installed = false
@@ -70,73 +75,99 @@ function getBrightness() {
   return Number.isFinite(saved) && saved > 0 ? clamp(saved, 0, 100) : 50
 }
 
+// The readout of a gesture, in the three places the settings offer. The square
+// and the side columns mirror the stream player's, so both players read alike.
+const HUD_CSS = `
+#pk-gesture-hud{position:absolute!important;z-index:2147483647!important;pointer-events:none!important;
+  display:flex!important;align-items:center!important;margin:0!important;border:0!important;
+  box-shadow:none!important;color:#fff!important;font-family:Arial,Helvetica,sans-serif!important;
+  font-style:normal!important;font-weight:400!important;line-height:normal!important;
+  letter-spacing:0!important;text-transform:none!important;white-space:nowrap!important;
+  visibility:hidden!important;opacity:0!important}
+#pk-gesture-hud.ng-show{visibility:visible!important;opacity:1!important}
+#pk-gesture-hud .ng-icon,#pk-gesture-hud .ng-percent{flex:0 0 auto!important}
+#pk-gesture-hud .ng-fill{position:absolute!important;background:rgba(255,255,255,.98)!important}
+
+/* sides: a transparent column beside the finger */
+#pk-gesture-hud.ng-sides{top:50%!important;left:38px!important;transform:translateY(-50%)!important;
+  width:44px!important;height:76%!important;flex-direction:column!important;justify-content:center!important;
+  gap:10px!important;padding:0!important;background:none!important}
+#pk-gesture-hud.ng-sides.ng-right{left:auto!important;right:38px!important}
+#pk-gesture-hud.ng-sides .ng-icon{font-size:19px!important;line-height:22px!important;text-shadow:0 1px 4px #000!important}
+#pk-gesture-hud.ng-sides .ng-percent{font-size:13px!important;font-weight:600!important;
+  line-height:16px!important;text-shadow:0 1px 4px #000!important}
+#pk-gesture-hud.ng-sides .ng-rail{position:relative!important;flex:1!important;width:6px!important;
+  min-height:0!important;border-radius:20px!important;background:rgba(255,255,255,.3)!important;
+  overflow:hidden!important}
+#pk-gesture-hud.ng-sides .ng-fill{left:0!important;right:0!important;bottom:0!important;border-radius:20px!important}
+
+/* center: the stream player's square */
+#pk-gesture-hud.ng-center{top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;
+  flex-direction:row!important;gap:20px!important;padding:18px 26px!important;border-radius:18px!important;
+  background:rgba(0,0,0,.8)!important}
+#pk-gesture-hud.ng-center .ng-icon{font-size:24px!important;line-height:28px!important}
+#pk-gesture-hud.ng-center .ng-percent{font-size:24px!important;font-weight:700!important;
+  line-height:28px!important;padding:0 18px!important}
+#pk-gesture-hud.ng-center .ng-rail{position:relative!important;width:6px!important;height:110px!important;
+  border-radius:4px!important;background:rgba(255,255,255,.35)!important;overflow:hidden!important}
+#pk-gesture-hud.ng-center .ng-fill{left:0!important;right:0!important;bottom:0!important}
+
+/* top: a pill right under the player's toolbar */
+#pk-gesture-hud.ng-top{top:calc(9% + 58px)!important;left:50%!important;transform:translateX(-50%)!important;
+  flex-direction:row!important;gap:12px!important;padding:12px 18px!important;border-radius:18px!important;
+  background:rgba(0,0,0,.8)!important}
+#pk-gesture-hud.ng-top .ng-icon{font-size:20px!important;line-height:22px!important}
+#pk-gesture-hud.ng-top .ng-rail{order:2!important;position:relative!important;width:150px!important;
+  height:6px!important;border-radius:3px!important;background:rgba(255,255,255,.35)!important;
+  overflow:hidden!important}
+#pk-gesture-hud.ng-top .ng-percent{order:3!important;font-size:15px!important;font-weight:700!important;
+  line-height:18px!important;min-width:40px!important}
+#pk-gesture-hud.ng-top .ng-fill{left:0!important;top:0!important;bottom:0!important;border-radius:3px!important}
+`
+
 function makeHud() {
   const root = fs()
   if (!root) return null
   if (hud?.isConnected && root.contains(hud)) return hud
+  if (!document.getElementById(HUD_CSS_ID)) {
+    const style = document.createElement('style')
+    style.id = HUD_CSS_ID
+    style.textContent = HUD_CSS
+    ;(document.head || document.documentElement).appendChild(style)
+  }
   hud = document.createElement('div')
   hud.id = HUD_ID
-  hud.style.cssText = [
-    'position:absolute!important',
-    'top:50%!important',
-    'left:38px!important',
-    'transform:translateY(-50%)!important',
-    'height:76%!important',
-    'width:44px!important',
-    'display:flex!important',
-    'flex-direction:column!important',
-    'align-items:center!important',
-    'gap:10px!important',
-    'padding:0!important',
-    'background:none!important',
-    'border:0!important',
-    'box-shadow:none!important',
-    'z-index:2147483647!important',
-    'pointer-events:none!important',
-    'visibility:hidden!important',
-    'opacity:0!important',
-    'font-family:Arial,sans-serif!important',
-    'color:white!important',
-  ].join(';')
   const icon = document.createElement('div')
   icon.className = 'ng-icon'
-  icon.style.cssText = 'font-size:19px;line-height:22px;text-shadow:0 1px 4px #000'
   const percent = document.createElement('div')
   percent.className = 'ng-percent'
-  percent.style.cssText = 'font-size:13px;font-weight:600;line-height:16px;text-shadow:0 1px 4px #000'
   const rail = document.createElement('div')
-  rail.style.cssText =
-    'position:relative;flex:1;width:6px;min-height:0;border-radius:20px;background:rgba(255,255,255,.3);overflow:hidden'
+  rail.className = 'ng-rail'
   const fill = document.createElement('div')
   fill.className = 'ng-fill'
-  fill.style.cssText =
-    'position:absolute;left:0;right:0;bottom:0;width:100%;border-radius:20px;background:rgba(255,255,255,.98)'
   rail.appendChild(fill)
   hud.append(icon, percent, rail)
   root.appendChild(hud)
   return hud
 }
 
-function paint(kind: 'brightness' | 'volume', pct: number, side: GestureSide) {
+function paint(kind: GestureKind, pct: number, side: GestureSide, style: GestureHudStyle) {
   const el = makeHud()
   if (!el) return
-  el.style.setProperty('left', side === 'left' ? '38px' : 'auto', 'important')
-  el.style.setProperty('right', side === 'right' ? '38px' : 'auto', 'important')
+  const level = Math.round(clamp(pct, 0, 100))
+  el.className = `ng-${style} ng-${side} ng-show`
   ;(el.querySelector('.ng-icon') as HTMLElement).textContent = kind === 'volume' ? '♪' : '☀'
-  ;(el.querySelector('.ng-percent') as HTMLElement).textContent = Math.round(clamp(pct, 0, 100)) + '%'
-  ;(el.querySelector('.ng-fill') as HTMLElement).style.height = clamp(pct, 0, 100) + '%'
-  el.style.setProperty('visibility', 'visible', 'important')
-  el.style.setProperty('opacity', '1', 'important')
+  // The square shows the bare number, as the stream player's square does.
+  ;(el.querySelector('.ng-percent') as HTMLElement).textContent = style === 'center' ? String(level) : `${level}%`
+  const fill = el.querySelector<HTMLElement>('.ng-fill')!
+  fill.style.removeProperty(style === 'top' ? 'height' : 'width')
+  fill.style.setProperty(style === 'top' ? 'width' : 'height', `${level}%`)
   clearTimeout(hideJob)
 }
 
 function hide() {
   clearTimeout(hideJob)
-  hideJob = setTimeout(() => {
-    if (!hud) return
-    hud.style.setProperty('visibility', 'hidden', 'important')
-    hud.style.setProperty('opacity', '0', 'important')
-  }, 1000)
+  hideJob = setTimeout(() => hud?.classList.remove('ng-show'), 1000)
 }
 
 function zone(x: number, y: number, target: EventTarget | null) {
@@ -154,17 +185,11 @@ function zone(x: number, y: number, target: EventTarget | null) {
     return null
   }
   if (document.getElementById('_nou_fs_panel') || document.getElementById('_nou_lock_overlay')) return null
-  const w = innerWidth
-  const h = innerHeight
-  if (x < 32 || x > w - 32 || y < h * 0.13 || y > h * 0.87) return null
-  const { leftEnd, rightStart, leftAction, rightAction } = zones()
-  const side = gestureSideAt(x, w, leftEnd, rightStart)
-  if (!side) return null
-  const kind = gestureKindAt(side, leftAction, rightAction)
-  if (!kind) return null
-  if (kind === 'brightness' && typeof a.setBrightness !== 'function') return null
-  if (kind === 'volume' && typeof a.setVolumeIndex !== 'function') return null
-  return { kind, side }
+  const hit = gestureTargetAt(x, y, innerWidth, innerHeight, zones())
+  if (!hit) return null
+  if (hit.kind === 'brightness' && typeof a.setBrightness !== 'function') return null
+  if (hit.kind === 'volume' && typeof a.setVolumeIndex !== 'function') return null
+  return hit
 }
 
 function holdTarget(event: TouchEvent) {
@@ -277,9 +302,10 @@ function onTouchStart(e: TouchEvent) {
     last: current,
     max,
     active: false,
-    // Read once per gesture: changing the setting mid-drag must not make the
-    // value jump under the finger.
+    // Read once per gesture: changing a setting mid-drag must not make the
+    // value jump under the finger or move the readout.
     sensitivity: sanitizeGestureSensitivity(settings().gestureSensitivity),
+    hud: sanitizeGestureHud(settings().gestureHud),
     rate: (video() as HTMLVideoElement | null)?.playbackRate || 1,
   }
   e.stopImmediatePropagation()
@@ -293,13 +319,15 @@ function onTouchMove(e: TouchEvent) {
   const dx = t.clientX - gesture.x
   const dy = t.clientY - gesture.y
   if (!gesture.active) {
-    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * GESTURE_VERTICAL_DOMINANCE) {
       gesture = null
       return
     }
-    if (Math.abs(dy) < 7 || Math.abs(dy) < Math.abs(dx) * 1.2) return
+    if (!isGestureDrag(dx, dy)) return
+    holdSpeed.cancel()
+    heldVideo = null
     gesture.active = true
-    paint(gesture.kind, (gesture.initial / gesture.max) * 100, gesture.side)
+    paint(gesture.kind, (gesture.initial / gesture.max) * 100, gesture.side, gesture.hud)
   }
   if (e.cancelable) e.preventDefault()
   const v = video() as HTMLVideoElement | null
@@ -320,7 +348,7 @@ function onTouchMove(e: TouchEvent) {
     } else {
       api().setVolumeIndex(token(), value)
     }
-    paint(gesture.kind, (value / gesture.max) * 100, gesture.side)
+    paint(gesture.kind, (value / gesture.max) * 100, gesture.side, gesture.hud)
   } catch (err) {
     console.warn('[PKTube gestures]', err)
   }
@@ -444,6 +472,7 @@ function uninstall() {
   clearTimeout(hideJob)
   hud?.remove()
   hud = null
+  document.getElementById(HUD_CSS_ID)?.remove()
   gesture = null
   pointer = null
   lastTap = null
