@@ -1,0 +1,5 @@
+<ul>
+<li>The Cast remote now defaults to black independently of the phone theme. Use the sun button for light mode.</li>
+<li>Larger playback, seek, volume and speed buttons replace the decorative TV icon.</li>
+<li>Open Receive in PKTube TV and pair over a trusted local network to adjust brightness, fit to width or height and fine zoom for YouTube and PK Vidéocaster. Other TVs expose only their supported picture controls.</li>
+</ul>

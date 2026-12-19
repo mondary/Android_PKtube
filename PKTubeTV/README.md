@@ -1,5 +1,9 @@
 # PKTube TV — prototype
 
+Version **2026.12.172** · Android TV
+
+Pour recevoir YouTube ou un flux PK Vidéocaster, choisissez **Recevoir · PKTube** sur la TV. Sur le téléphone, ouvrez **Cast → PKTube TV**, puis saisissez le code à six chiffres. En cas de besoin, saisissez l’adresse IP indiquée sur l’écran. Utilisez uniquement un réseau local de confiance : la liaison directe n’est pas chiffrée. **Retour** sur la TV ferme la session. Cette réception locale ne nécessite pas Cast Connect et permet de régler la luminosité de l’image et le cadrage depuis le téléphone.
+
 Prototype Android TV séparé de l'application mobile (`com.mondary.pktubetv`). L'accueil ouvre YouTube TV ou une liste de sites dans une WebView. Le projet utilise le wrapper Gradle et le SDK Android du projet parent.
 
 Depuis `PKTubeTV/`, construire l'APK de développement :
@@ -17,6 +21,6 @@ Les releases TV suivent le canal `tv-v<version>` : `../PKTube/android/gradlew -p
 
 L'accueil vérifie les mises à jour **silencieusement à chaque ouverture** : dès qu'une version plus récente existe, le bouton devient **Mettre à jour vers vX.Y.Z**, télécharge l'APK `PKTube-TV-<version>-arm64.apk` publié sur GitHub, vérifie le package, la version et la signature, puis lance l'installateur Android TV (une confirmation à la télécommande). L'autorisation d'installer des applications inconnues est demandée une seule fois, et l'installation reprend au retour des réglages. Plus besoin de transférer le fichier ni de l'installer depuis un gestionnaire de fichiers.
 
-**Limites :** le filtrage publicitaire YouTube est expérimental et ne garantit pas l'absence de pubs. Sans prise en charge des scripts au démarrage par Android System WebView, un repli plus tardif ne peut pas filtrer les premières requêtes ; son efficacité sur la Pop reste à vérifier. Le récepteur Cast Connect et son lecteur natif sont expérimentaux. La réception exige un identifiant Google Cast associé au package TV, une configuration de l'émetteur mobile et l'enregistrement de la box pour un APK hors Play Store ; elle n'est pas encore validée. La navigation des sites web à la télécommande n'est pas garantie. La détection des flux et la synchronisation des favoris du téléphone ne sont pas encore implémentées. La lecture et les commandes nécessitent une vérification sur un appareil Android TV.
+**Limites :** YouTube dépend de la WebView de la box, des autorisations de lecture et des éventuelles demandes de connexion. Le filtrage publicitaire reste expérimental. Le mode Google Cast Connect distinct exige un identifiant Google Cast associé au package TV et l’enregistrement de la box hors Play Store. La navigation des sites web à la télécommande n'est pas garantie. La détection des flux sur la box et la synchronisation des favoris du téléphone ne sont pas implémentées.
 
 Voir le [changelog](CHANGELOG.md). Soutenir le projet sur [Ko-fi](https://ko-fi.com/pouark).

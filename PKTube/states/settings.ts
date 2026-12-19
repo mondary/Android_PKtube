@@ -203,6 +203,8 @@ interface Store extends SettingsSnapshot {
   webFabPosition: { x: number; y: number }
   // Where the cast bubble was last dropped, as fractions of the room it can move in.
   castBubblePosition: { x: number; y: number }
+  // The remote stays black even on phones set to light or system mode.
+  castRemoteLight: boolean
   webLibrary: FavoriteSite[]
   webLibrarySource: string
   // Credentials stay on this device; snapshots used by sync/backups omit them.
@@ -717,6 +719,7 @@ export const settings$ = observable<Store>({
   webServiceMenuLayout: 'arc',
   webFabPosition: { x: 1, y: 1 },
   castBubblePosition: { x: 0, y: 1 },
+  castRemoteLight: false,
   webLibrary: [],
   webLibrarySource: '',
   hideMixPlaylist: false,

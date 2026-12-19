@@ -2,7 +2,11 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.171** · Android · arm64
+Version **2026.12.172** · Android · arm64
+
+La télécommande a son propre **fond noir par défaut**, même si l’application est claire. Touchez le soleil pour passer au blanc, ou activez **Paramètres → Interface → Thème → Télécommande Cast claire**.
+
+Pour régler l’image, ouvrez **Recevoir · PKTube** dans [PKTube TV](https://github.com/mondary/Android_PKtube/releases/tag/tv-v2026.12.172) sur la box. Sur le téléphone, choisissez **Cast → PKTube TV** et saisissez les six chiffres affichés. Si nécessaire, entrez aussi l’adresse IP affichée. Utilisez un réseau local de confiance. Pour YouTube et PK Vidéocaster : luminosité de l’image, image entière, remplissage, 100 % largeur, 100 % hauteur et zoom progressif sans déformation. En diffusion classique, seuls les réglages exposés par la TV sont disponibles.
 
 La télécommande Cast s’ouvre après la connexion. Réduisez-la avec la flèche ou Retour, puis touchez la bulle de la TV pour la retrouver. Glissez la bulle pour la déplacer : elle garde sa position. Sur YouTube comme dans PK Vidéocaster, la télécommande propose les sauts de 10 s, la barre de lecture et les vitesses que le flux et le récepteur permettent. L’appui long sur lecture passe temporairement à 2× quand cette vitesse est acceptée. Le choix de la source reste accessible dans PK Vidéocaster.
 

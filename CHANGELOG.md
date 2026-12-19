@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.172] - 2026-12-19
+
+### Changed
+
+- **Télécommande Cast** : fond noir par défaut indépendant de l’application, option claire, grandes touches communes à YouTube et PK Vidéocaster à la place du pictogramme central.
+
+### Added
+
+- **Image** : association à PKTube TV pour régler la luminosité et le cadrage (largeur, hauteur, image entière, remplissage et zoom progressif). En Cast classique, accès aux commandes d’image proposées par les TV DLNA compatibles.
+
 ## [2026.12.171] - 2026-12-19
 
 ### Added

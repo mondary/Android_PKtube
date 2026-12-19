@@ -111,6 +111,7 @@ class DlnaClientTest {
 
   @Test
   fun pollsNamespacedPositionAndRespectsAdvertisedActionsAndDeviceScales() {
+    var brightness = 51
     val spec = """<scpd xmlns="urn:schemas-upnp-org:service-1-0"><actionList>
       <action><name>GetVolume</name></action><action><name>SetVolume</name></action>
       <action><name>GetMute</name></action><action><name>SetMute</name></action>
@@ -126,7 +127,8 @@ class DlnaClientTest {
         "GetCurrentTransportActions" -> "<Actions>Pause, Stop</Actions>"
         "GetVolume" -> "<CurrentVolume>20</CurrentVolume>"
         "GetMute" -> "<CurrentMute>yes</CurrentMute>"
-        "GetBrightness" -> "<CurrentBrightness>51</CurrentBrightness>"
+        "GetBrightness" -> "<CurrentBrightness>$brightness</CurrentBrightness>"
+        "SetBrightness" -> { brightness = 255; "" }
         else -> ""
       })
     }) { client, calls ->
@@ -138,14 +140,16 @@ class DlnaClientTest {
       assertEquals(363_600_000L, state.durationMs)
       assertEquals(0.25, state.volume!!, 0.001)
       assertEquals(true, state.muted)
-      assertEquals(0.2, state.brightness!!, 0.001)
+      assertEquals(0.2, client.brightnessLevel!!, 0.001)
       assertTrue(client.control("volume", 0.53))
       assertTrue(calls.last().xml.contains("<Channel>Master</Channel><DesiredVolume>32</DesiredVolume>"))
       assertTrue(client.control("mute", 0.0))
       assertTrue(calls.last().xml.contains("<Channel>Master</Channel><DesiredMute>0</DesiredMute>"))
       assertTrue(client.control("brightness", 1.5))
-      assertFalse(calls.last().xml.contains("Channel"))
-      assertTrue(calls.last().xml.contains("<DesiredBrightness>255</DesiredBrightness>"))
+      val set = calls.single { it.action == "SetBrightness" }
+      assertFalse(set.xml.contains("Channel"))
+      assertTrue(set.xml.contains("<DesiredBrightness>255</DesiredBrightness>"))
+      assertEquals(1.0, client.brightnessLevel!!, 0.001)
       assertEquals(false, client.poll()!!.muted)
       assertEquals(1, calls.count { it.action == "GetMute" })
     }
@@ -165,12 +169,183 @@ class DlnaClientTest {
       val state = client.poll()!!
       assertTrue(state.buffering)
       assertFalse(state.ended)
-      assertNull(state.brightness)
+      assertNull(client.brightnessLevel)
       assertNull(state.muted)
       assertFalse(client.control("brightness", 0.5))
       assertFalse(calls.any { it.action.endsWith("Brightness") })
       assertFalse(client.control("volume", 0.2))
       assertNull(client.poll()!!.volume)
+    }
+  }
+
+  @Test
+  fun pictureOnlyPollingAndIndexedZoomDoNotTouchPlaybackOrAudio() {
+    val spec = renderingSpec(*transformActions, "GetVolume", "SetVolume", "GetMute", "SetMute",
+      "GetBrightness", "SetBrightness")
+    val options = """<friendlyName>Zoom</friendlyName>
+      <allowedValueRange unit="px"><minimum>0</minimum><maximum>500</maximum></allowedValueRange>
+      <allowedValueRange unit="pct"><minimum>80</minimum><maximum>200</maximum><step>20</step></allowedValueRange>
+      <allowedValueList inactiveValue="None"><allowedValue>None</allowedValue><allowedValue>N/A</allowedValue>
+        <allowedValue>FITWIDTH</allowedValue><allowedValue>FitHeight</allowedValue><allowedValue>WideFit</allowedValue>
+      </allowedValueList>"""
+    val expected = listOf("2" to "FitHeight", "1" to "160", "2" to "FITWIDTH")
+    var writes = 0
+    renderer(spec, answer = { action, _ ->
+      when (action) {
+        "GetBrightness" -> response(action, "<CurrentBrightness>40</CurrentBrightness>")
+        "GetAllowedTransforms" -> allowedZoom(options)
+        "GetTransforms" -> currentZoom(when (writes) {
+          1 -> """<value index="2">FitHeight</value><value index="1">140</value>"""
+          2 -> """<value index="1">160</value><value index="2">N/A</value>"""
+          else -> """<value index="1">120</value><value index="2">FITWIDTH</value>"""
+        })
+        "SetTransforms" -> { writes++; response(action) }
+        else -> fault(401)
+      }
+    }) { client, calls ->
+      client.pollPicture()
+      client.pollPicture()
+      assertEquals(listOf("scpd", "GetBrightness", "GetAllowedTransforms", "GetTransforms"), calls.map { it.action })
+      assertEquals(0.4, client.brightnessLevel!!, 0.001)
+      assertEquals(listOf(-1, -2, 100, 120, 140, 160, 180, 200), client.zoomLevels)
+      assertEquals(-1, client.zoomLevel)
+      assertFalse(client.control("zoom", 150.0))
+      assertFalse(client.control("zoom", 160.5))
+      assertTrue(client.control("zoom", -2.0))
+      assertEquals(-2, client.zoomLevel)
+      assertTrue(client.control("zoom", 160.0))
+      assertEquals(160, client.zoomLevel)
+      assertTrue(client.control("zoom", -1.0))
+      assertEquals(-1, client.zoomLevel)
+      assertEquals(List(3) { listOf("SetTransforms", "GetTransforms") }.flatten(), calls.drop(4).map { it.action })
+
+      val parser = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder()
+      val actual = calls.filter { it.action == "SetTransforms" }.map { call ->
+        val soap = parser.parse(call.xml.byteInputStream())
+        val action = soap.getElementsByTagNameNS("urn:schemas-upnp-org:service:RenderingControl:3", "SetTransforms")
+        assertEquals(1, action.length)
+        assertEquals("0", soap.getElementsByTagName("InstanceID").item(0).textContent)
+        val text = soap.getElementsByTagName("DesiredTransformValues").item(0).textContent
+        val root = parser.parse(text.byteInputStream()).documentElement
+        assertEquals("TransformSettings", root.localName)
+        assertEquals("urn:schemas-upnp-org:av:TransformSettings", root.namespaceURI)
+        val transforms = root.getElementsByTagName("transform")
+        assertEquals(1, transforms.length)
+        assertEquals("Zoom", transforms.item(0).attributes.getNamedItem("name").nodeValue)
+        val value = root.getElementsByTagName("value").item(0)
+        value.attributes.getNamedItem("index").nodeValue to value.textContent
+      }
+      assertEquals(expected, actual)
+    }
+  }
+
+  @Test
+  fun discretePercentagesAndPresetResetAreOfferedOnlyAsAdvertisedAndChangesRequireReadback() {
+    val options = """<allowedValueList><allowedValue>nOnE</allowedValue><allowedValue>fitHeight</allowedValue></allowedValueList>
+      <allowedValueList unit="pct"><allowedValue>90</allowedValue><allowedValue>125.0</allowedValue>
+      <allowedValue>180</allowedValue><allowedValue>450</allowedValue></allowedValueList>"""
+    renderer(renderingSpec(*transformActions, "GetBrightness", "SetBrightness"), answer = { action, _ ->
+      when (action) {
+        "GetAllowedTransforms" -> allowedZoom(options)
+        "GetTransforms" -> currentZoom("<value>nOnE</value>")
+        "GetBrightness" -> response(action, "<CurrentBrightness>20</CurrentBrightness>")
+        else -> response(action)
+      }
+    }) { client, calls ->
+      client.pollPicture()
+      assertEquals(listOf(-2, 100, 125, 180), client.zoomLevels)
+      assertEquals(100, client.zoomLevel)
+      assertFalse(client.control("zoom", -1.0))
+      assertFalse(client.control("zoom", 150.0))
+      assertFalse(client.control("zoom", 125.0))
+      assertTrue(calls.single { it.action == "SetTransforms" }.xml.contains("&gt;125.0&lt;"))
+      assertEquals(100, client.zoomLevel)
+      assertFalse(client.control("brightness", 0.9))
+      assertEquals(0.2, client.brightnessLevel!!, 0.001)
+    }
+  }
+
+  @Test
+  fun boundsExtremePercentRangesAndDisablesInvalidSoapActions() {
+    renderer(renderingSpec(*transformActions), answer = { action, _ ->
+      when (action) {
+        "GetAllowedTransforms" -> allowedZoom("""<allowedValueRange unit="pct">
+          <minimum>0</minimum><maximum>2147483647</maximum></allowedValueRange>""")
+        "GetTransforms" -> currentZoom("<value>173</value>")
+        else -> fault(401, 200)
+      }
+    }) { client, calls ->
+      client.pollPicture()
+      assertTrue(client.zoomLevels.size <= 12)
+      assertTrue(client.zoomLevels.all { it in 100..400 })
+      assertTrue(client.zoomLevels.containsAll(listOf(100, 173, 400)))
+      assertFalse(client.control("zoom", 400.0))
+      assertNull(client.zoomLevel)
+      assertTrue(client.zoomLevels.isEmpty())
+      assertFalse(client.control("zoom", 100.0))
+      assertEquals(1, calls.count { it.action == "SetTransforms" })
+    }
+  }
+
+  @Test
+  fun pictureControlsDoNotProbeMissingOrReadOnlyTransformActions() {
+    for (spec in listOf(null, renderingSpec(), renderingSpec("GetBrightness", "GetAllowedTransforms", "GetTransforms"),
+      renderingSpec("GetVolume", "SetVolume", "SetTransforms", "GetTransforms"))) {
+      renderer(spec, answer = { action, _ -> response(action) }) { client, calls ->
+        client.pollPicture()
+        assertNull(client.brightnessLevel)
+        assertNull(client.zoomLevel)
+        assertTrue(client.zoomLevels.isEmpty())
+        assertFalse(client.control("zoom", 100.0))
+        assertFalse(client.control("brightness", 1.0))
+        assertTrue(calls.all { it.action == "scpd" })
+      }
+    }
+  }
+
+  @Test
+  fun playbackPollUsesTheSamePictureStateAndRequiresReadableCurrentZoom() {
+    val options = """<allowedValueRange unit="pct"><minimum>100</minimum><maximum>200</maximum><step>50</step></allowedValueRange>
+      <allowedValueList><allowedValue>None</allowedValue><allowedValue>FitWidth</allowedValue></allowedValueList>"""
+    for (readable in listOf(true, false)) {
+      renderer(renderingSpec(*transformActions), answer = { action, _ ->
+        when (action) {
+          "GetTransportInfo" -> response(action, "<CurrentTransportState>PLAYING</CurrentTransportState>")
+          "GetPositionInfo" -> response(action, "<TrackDuration>00:05:00</TrackDuration>")
+          "GetAllowedTransforms" -> allowedZoom(options)
+          "GetTransforms" -> if (readable) currentZoom("""<value index="1">None</value>""") else fault(401)
+          else -> response(action)
+        }
+      }) { client, calls ->
+        assertTrue(client.poll()!!.playing)
+        client.pollPicture()
+        assertEquals(1, calls.count { it.action == "GetTransforms" })
+        if (readable) {
+          assertEquals(100, client.zoomLevel)
+          assertEquals(listOf(-1, 100, 150, 200), client.zoomLevels)
+        } else {
+          assertNull(client.zoomLevel)
+          assertTrue(client.zoomLevels.isEmpty())
+          assertFalse(client.control("zoom", 150.0))
+        }
+      }
+    }
+  }
+
+  @Test
+  fun invalidOrUnsafeAllowedTransformsNeverLeadToReadsOrWrites() {
+    val bad = """<allowedValueRange unit="pct"><minimum>0</minimum><maximum>400</maximum><step>0</step></allowedValueRange>
+      <allowedValueList unit="px"><allowedValue>150</allowedValue></allowedValueList>"""
+    for (reply in listOf(allowedZoom(bad), fault(401), allowedZoom(
+      """<allowedValueList unit="pct"><allowedValue>&x;</allowedValue></allowedValueList>""",
+      """<!DOCTYPE TransformList [<!ENTITY x "100">]>"""))) {
+      renderer(renderingSpec(*transformActions), answer = { _, _ -> reply }) { client, calls ->
+        client.pollPicture()
+        assertNull(client.zoomLevel)
+        assertTrue(client.zoomLevels.isEmpty())
+        assertFalse(client.control("zoom", 100.0))
+        assertEquals(listOf("scpd", "GetAllowedTransforms"), calls.map { it.action })
+      }
     }
   }
 
@@ -199,6 +374,23 @@ class DlnaClientTest {
 
   private fun response(action: String, fields: String = "") =
     Reply(envelope("""<u:${action}Response xmlns:u="urn:renderer">$fields</u:${action}Response>"""))
+
+  private val transformActions = arrayOf("GetAllowedTransforms", "GetTransforms", "SetTransforms")
+
+  private fun renderingSpec(vararg actions: String) = actions.joinToString("", "<scpd><actionList>", "</actionList></scpd>") {
+    "<action><name>$it</name></action>"
+  }
+
+  private fun allowedZoom(options: String, prefix: String = ""): Reply {
+    val xml = """$prefix<TransformList xmlns="urn:schemas-upnp-org:av:AllowedTransformSettings">
+      <transform name="Zoom" shared="1">$options</transform></TransformList>"""
+    val escaped = xml.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return response("GetAllowedTransforms", "<CurrentAllowedTransformSettings>$escaped</CurrentAllowedTransformSettings>")
+  }
+
+  private fun currentZoom(values: String) = response("GetTransforms",
+    """<CurrentTransformValues><![CDATA[<TransformSettings xmlns="urn:schemas-upnp-org:av:TransformSettings">
+    <transform name="Zoom">$values</transform></TransformSettings>]]></CurrentTransformValues>""")
 
   private fun fault(code: Int, status: Int = 500) = Reply(envelope(
     "<s:Fault><detail><UPnPError><errorCode>$code</errorCode></UPnPError></detail></s:Fault>"), status)
@@ -231,7 +423,7 @@ class DlnaClientTest {
       val base = "http://127.0.0.1:${server.port}"
       val transport = DlnaService("urn:schemas-upnp-org:service:AVTransport:1", "$base/transport",
         transportSpec?.let { "$base/transport-spec" })
-      val rendering = spec?.let { DlnaService("urn:schemas-upnp-org:service:RenderingControl:2", "$base/render", "$base/spec") }
+      val rendering = spec?.let { DlnaService("urn:schemas-upnp-org:service:RenderingControl:3", "$base/render", "$base/spec") }
       test(DlnaClient(DlnaEndpoints(transport, rendering)), calls)
     } finally {
       server.shutdown()

@@ -11,6 +11,32 @@ import org.junit.Test
 
 class CastProxyTest {
   @Test
+  fun pairedTvLoadsRelativeDashChunksFromTheManifestDirectoryOnly() {
+    val host = InetAddress.getByName("127.0.0.1")
+    val upstream = MockWebServer()
+    upstream.enqueue(MockResponse().setBody("<MPD/>"))
+    upstream.enqueue(MockResponse().setBody("chunk"))
+    upstream.start(host, 0)
+    try {
+      val original = "http://127.0.0.1:${upstream.port}/movie/index.mpd?token=own"
+      val manifest = URL(CastProxy.publish(original, "", "", "session=local", host, privateStream = true))
+      assertEquals("<MPD/>", manifest.readText())
+      assertEquals("chunk", URL(manifest, "1080p/part.m4s").readText())
+      assertEquals("/movie/index.mpd?token=own", upstream.takeRequest().path)
+      val chunk = upstream.takeRequest()
+      assertEquals("/movie/1080p/part.m4s", chunk.path)
+      assertEquals("session=local", chunk.getHeader("Cookie"))
+      val rejected = URL(manifest, "%2e%2e/account").openConnection() as HttpURLConnection
+      assertEquals(404, rejected.responseCode)
+      rejected.disconnect()
+      assertEquals(2, upstream.requestCount)
+    } finally {
+      CastProxy.stop()
+      upstream.shutdown()
+    }
+  }
+
+  @Test
   fun playlistKeepsTheReceiverRouteAndSeekHeadersAcrossRedirects() {
     val host = InetAddress.getByName("127.0.0.1")
     val upstream = MockWebServer()

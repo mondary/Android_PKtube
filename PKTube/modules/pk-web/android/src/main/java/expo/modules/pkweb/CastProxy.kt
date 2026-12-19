@@ -41,7 +41,7 @@ internal object CastProxy {
   @Volatile private var server: ServerSocket? = null
   private var root: Pair<String, Source>? = null
 
-  private fun start(address: InetAddress): ServerSocket? {
+  private fun start(address: InetAddress, peer: InetAddress?): ServerSocket? {
     return try {
       val socket = ServerSocket().apply {
         reuseAddress = true
@@ -51,6 +51,7 @@ internal object CastProxy {
       val thread = Thread({
         while (!socket.isClosed) {
           val client = try { socket.accept() } catch (_: Exception) { break }
+          if (peer != null && client.inetAddress != peer) { client.close(); continue }
           clients.add(client)
           pool.execute {
             try { client.use { if (server === socket) handle(it) } }
@@ -83,14 +84,14 @@ internal object CastProxy {
    * the television should load: the proxy itself when it can be reached, the
    * original URL otherwise.
    */
-  fun publish(url: String, referer: String, userAgent: String, cookies: String, receiver: InetAddress): String {
+  fun publish(url: String, referer: String, userAgent: String, cookies: String, receiver: InetAddress, privateStream: Boolean = false): String {
     // Ask the routing table, not the first interface (often mobile data or a VPN).
     val local = runCatching {
       DatagramSocket().use { socket -> socket.connect(receiver, 8009); socket.localAddress }
     }.getOrNull()?.takeUnless { it.isAnyLocalAddress || it.isLinkLocalAddress } ?: return url
     val ip = local.hostAddress?.substringBefore('%') ?: return url
     val host = if (ip.contains(':')) "[$ip]" else ip
-    val socket = start(local) ?: return url
+    val socket = start(local, if (privateStream) receiver else null) ?: return url
     val headers = buildMap {
       if (referer.startsWith("http://") || referer.startsWith("https://")) {
         put("Referer", referer)
@@ -101,7 +102,8 @@ internal object CastProxy {
       if (userAgent.isNotBlank()) put("User-Agent", userAgent) else put("User-Agent", USER_AGENT)
       if (cookies.isNotBlank()) put("Cookie", cookies)
     }
-    return proxied(Source(url, headers, "http://$host:${socket.localPort}"), initial = true)
+    val rootUrl = proxied(Source(url, headers, "http://$host:${socket.localPort}"), initial = true)
+    return if (url.substringBefore('?').substringBefore('#').endsWith(".mpd", true)) "$rootUrl/manifest.mpd" else rootUrl
   }
 
   private fun proxied(source: Source, initial: Boolean = false, live: Boolean = false): String {
@@ -144,7 +146,22 @@ internal object CastProxy {
         respond(client.getOutputStream(), 405, "text/plain", ByteArray(0))
         return
       }
-      serve(source, range, client.getOutputStream(), method)
+      val suffix = path.substringAfter("/s/$id/", "")
+      val requested = if (suffix.isBlank() || suffix == "manifest.mpd") source else {
+        // Relative DASH segments must stay below the manifest's own directory:
+        // never turn a receiver request into an authenticated fetch on another site.
+        val base = URL(URL(source.url), "./")
+        val segment = URL(base, suffix)
+        val decoded = segment.toURI().path
+        if (!source.url.substringBefore('?').substringBefore('#').endsWith(".mpd", true) ||
+          segment.protocol != base.protocol || segment.authority != base.authority ||
+          !decoded.startsWith(base.toURI().path) || decoded.contains('\\') || ".." in decoded.split('/')) {
+          respond(client.getOutputStream(), 404, "text/plain", ByteArray(0))
+          return
+        }
+        Source(segment.toString(), source.headers, source.endpoint)
+      }
+      serve(requested, range, client.getOutputStream(), method)
     } catch (error: Exception) {
       Log.w(TAG, "request failed: ${error.message}")
       runCatching { client.close() }

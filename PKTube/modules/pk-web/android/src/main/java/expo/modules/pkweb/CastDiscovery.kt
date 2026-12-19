@@ -32,9 +32,10 @@ internal data class CastDevice(
   val dlna: DlnaEndpoints? = null,
   val modelName: String = "",
   val manufacturer: String = "",
+  val pkTv: Boolean = false,
 ) {
-  // The key must survive a second transport arriving between a tap and connection.
-  val id: String get() = "lan:${host.hostAddress}"
+  // Keep the paired player separate from Cast: both can run on one box.
+  val id: String get() = if (pkTv) "tv:${host.hostAddress}" else "lan:${host.hostAddress}"
 
   fun merge(other: CastDevice): CastDevice {
     val preferred = if (other.castPort != null || castPort == null) other else this
@@ -49,7 +50,7 @@ internal data class CastDevice(
 
   fun toMap(): Map<String, Any> = mapOf(
     "id" to id, "name" to name, "model" to modelName, "manufacturer" to manufacturer,
-    "cast" to (castPort != null), "dial" to (dialAppsUrl != null), "dlna" to (dlna != null),
+    "cast" to (castPort != null), "dial" to (dialAppsUrl != null), "dlna" to (dlna != null), "pkTv" to pkTv,
   )
 }
 
@@ -139,13 +140,14 @@ internal class CastDiscovery(private val context: Context) {
   private val queue = ArrayDeque<NsdServiceInfo>()
   private var resolving: NsdServiceInfo? = null
   private val nsd = context.getSystemService(NsdManager::class.java)
-  private var listener: NsdManager.DiscoveryListener? = null
+  private val listeners = mutableListOf<NsdManager.DiscoveryListener>()
   private var multicastLock: WifiManager.MulticastLock? = null
   private var round: ScheduledFuture<*>? = null
   @Volatile private var generation = 0
 
   fun devices(): List<CastDevice> = devices.values.sortedBy { it.name.lowercase() }
   fun device(id: String): CastDevice? = devices[id]
+  fun pictureAt(host: InetAddress) = devices["lan:${host.hostAddress}"]?.dlna?.takeIf { it.rendering != null }
 
   fun start() {
     stop()
@@ -156,6 +158,11 @@ internal class CastDiscovery(private val context: Context) {
         ?.apply { setReferenceCounted(false); acquire() }
     }.getOrNull()
     round = scanner.scheduleWithFixedDelay({ ssdpRound(scan) }, 0, 7, TimeUnit.SECONDS)
+    discover("_googlecast._tcp.", scan)
+    discover("_pktubetv._tcp.", scan)
+  }
+
+  private fun discover(type: String, scan: Int) {
     val callback = object : NsdManager.DiscoveryListener {
       override fun onDiscoveryStarted(type: String) = Unit
       override fun onStartDiscoveryFailed(type: String, code: Int) { Log.w(TAG, "NSD start: $code") }
@@ -172,15 +179,15 @@ internal class CastDiscovery(private val context: Context) {
         main.post {
           if (scan != generation) return@post
           queue.removeAll { it.serviceName == info.serviceName }
-          val key = serviceIds.remove(info.serviceName) ?: return@post
+          val key = serviceIds.remove(info.serviceType + info.serviceName) ?: return@post
           val item = devices[key] ?: return@post
           if (item.dialAppsUrl != null || item.dlna != null) devices[key] = item.copy(castPort = null)
           else devices.remove(key)
         }
       }
     }
-    listener = callback
-    runCatching { nsd?.discoverServices("_googlecast._tcp.", NsdManager.PROTOCOL_DNS_SD, callback) }
+    listeners.add(callback)
+    runCatching { nsd?.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, callback) }
       .onFailure { Log.w(TAG, "NSD unavailable", it) }
   }
 
@@ -188,8 +195,8 @@ internal class CastDiscovery(private val context: Context) {
     generation++
     round?.cancel(true)
     round = null
-    listener?.let { runCatching { nsd?.stopServiceDiscovery(it) } }
-    listener = null
+    for (listener in listeners) runCatching { nsd?.stopServiceDiscovery(listener) }
+    listeners.clear()
     serviceIds.clear()
     queue.clear()
     resolving = null
@@ -215,10 +222,15 @@ internal class CastDiscovery(private val context: Context) {
           val usable = hosts.filterNot { it.isLoopbackAddress || it.isAnyLocalAddress }
           val host = usable.firstOrNull { it is Inet4Address } ?: usable.firstOrNull { !it.isLinkLocalAddress } ?: usable.firstOrNull()
           if (host != null && info.port in 1..65535) {
-            val device = CastDevice(friendlyName(info.attributes, service.serviceName.substringBeforeLast('.')), host, info.port,
+            val device = if (service.serviceType.contains("_pktubetv.")) {
+              if (info.port == PKTubeLink.PORT && host is Inet4Address && host.isSiteLocalAddress)
+                CastDevice(service.serviceName, host, pkTv = true) else null
+            } else CastDevice(friendlyName(info.attributes, service.serviceName.substringBeforeLast('.')), host, info.port,
               modelName = info.attributes["md"]?.toString(Charsets.UTF_8) ?: "Chromecast")
-            serviceIds[service.serviceName] = device.id
-            add(device)
+            if (device != null) {
+              serviceIds[service.serviceType + service.serviceName] = device.id
+              add(device)
+            }
           }
         }
         resolveNext(scan)

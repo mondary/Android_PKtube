@@ -1,0 +1,3 @@
+Open Receive on PKTube TV, then select PKTube TV in the phone's Cast picker and enter the six-digit code. Use a trusted local network.
+
+The phone controls YouTube and PK Vidéocaster playback, image brightness, fit, fill, 100% width, 100% height and fine zoom. Back on the TV closes the session.

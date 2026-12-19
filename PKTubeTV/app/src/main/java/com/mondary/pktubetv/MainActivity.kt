@@ -18,6 +18,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.media3.ui.PlayerView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -36,6 +37,8 @@ class MainActivity : Activity() {
   private var castPlayback: CastPlayback? = null
   private var castReady = false
   private var casting = false
+  private var phone: PhoneReceiver? = null
+  private var remotePlayer: RemotePlayer? = null
   private val updater by lazy { TvUpdater(this) }
   private var availableUpdate: TvUpdater.UpdateInfo? = null
 
@@ -69,6 +72,7 @@ class MainActivity : Activity() {
   }
 
   override fun onStop() {
+    if (phone != null) showHome()
     if (castReady) runCatching { CastReceiverContext.getInstance().stop() }
     super.onStop()
   }
@@ -84,6 +88,7 @@ class MainActivity : Activity() {
     intent != null && runCatching { castPlayback?.handle(intent) == true }.getOrDefault(false)
 
   private fun showCastPlayer(view: PlayerView) {
+    stopReceiving()
     web?.let {
       root.removeView(it)
       it.destroy()
@@ -109,6 +114,7 @@ class MainActivity : Activity() {
   }
 
   override fun onDestroy() {
+    stopReceiving()
     castPlayback?.release()
     web?.let {
       root.removeView(it)
@@ -121,16 +127,18 @@ class MainActivity : Activity() {
   // The remote's Back button must not be swallowed by the page: on a TV it
   // means "leave this screen", not "close the app".
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-    if (event.keyCode == KeyEvent.KEYCODE_BACK && (web != null || casting)) {
+    if (event.keyCode == KeyEvent.KEYCODE_BACK && (web != null || casting || phone != null)) {
       if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressed()
       return true
     }
+    if (event.action == KeyEvent.ACTION_DOWN && remotePlayer?.key(event.keyCode) == true) return true
     return super.dispatchKeyEvent(event)
   }
 
   private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
   private fun showHome() {
+    stopReceiving()
     if (casting) castPlayback?.stop()
     casting = false
     customView?.let { hideFullscreen() }
@@ -144,7 +152,7 @@ class MainActivity : Activity() {
     val column = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
-      setPadding(dp(48), dp(48), dp(48), dp(48))
+      setPadding(dp(20), dp(12), dp(20), dp(12))
     }
 
     column.addView(TextView(this).apply {
@@ -178,6 +186,12 @@ class MainActivity : Activity() {
     row.addView(homeButton(getString(R.string.open_videocaster)) { openVideocaster() })
 
     column.addView(row)
+    column.addView(homeButton("Recevoir · PKTube") { receive() }.apply {
+      textSize = 21f
+      setPadding(dp(32), dp(14), dp(32), dp(14))
+    }, LinearLayout.LayoutParams(
+      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+    ).apply { topMargin = dp(18) })
     val updateButton = homeButton(
       availableUpdate?.let { "Mettre à jour vers v${it.version}" } ?: "Vérifier les mises à jour",
     ) {
@@ -187,6 +201,7 @@ class MainActivity : Activity() {
       }
     }.apply {
       textSize = 18f
+      setPadding(dp(28), dp(12), dp(28), dp(12))
     }
     column.addView(updateButton, LinearLayout.LayoutParams(
       ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -231,6 +246,51 @@ class MainActivity : Activity() {
     ).apply { marginEnd = dp(32) }
   }
 
+  private fun stopReceiving() {
+    phone?.close()
+    phone = null
+    remotePlayer?.release()
+    remotePlayer = null
+    root.keepScreenOn = false
+  }
+
+  private fun receive() {
+    root.removeAllViews()
+    root.keepScreenOn = true
+    val receiver = PhoneReceiver(this, waiting = { address, code ->
+      val panel = LinearLayout(this).apply {
+        gravity = Gravity.CENTER
+        orientation = LinearLayout.VERTICAL
+      }
+      fun line(text: String, size: Float, color: Int = Color.WHITE) {
+        panel.addView(TextView(this).apply {
+          this.text = text
+          textSize = size
+          setTextColor(color)
+          gravity = Gravity.CENTER
+          setPadding(dp(24), dp(6), dp(24), dp(6))
+        })
+      }
+      line("PKTube TV", 28f)
+      line("Sur le téléphone, ouvre Cast puis choisis PKTube TV.", 18f)
+      line(code.chunked(3).joinToString("  "), 64f, 0xFFA8AFFF.toInt())
+      line("Adresse IP : $address", 20f)
+      line("Réseau local de confiance uniquement  ·  Retour pour annuler", 15f, 0xFFB5B6C6.toInt())
+      root.addView(panel)
+    }, request = { message, reply ->
+      if (remotePlayer == null && message.optString("action") == "load") {
+        root.removeAllViews()
+        remotePlayer = RemotePlayer(this, root)
+      }
+      remotePlayer?.request(message, reply) ?: reply(org.json.JSONObject().put("ok", false))
+    }, finish = { paired ->
+      showHome()
+      if (!paired) Toast.makeText(this, "Association indisponible ou expirée. Vérifie le réseau et réessaie.", Toast.LENGTH_LONG).show()
+    })
+    phone = receiver
+    receiver.start()
+  }
+
   private fun openYouTube() {
     openWebView("YouTube", "https://www.youtube.com/tv")
   }
@@ -258,6 +318,7 @@ class MainActivity : Activity() {
   }
 
   private fun openWebView(title: String, url: String?, html: String? = null) {
+    stopReceiving()
     customView?.let { hideFullscreen() }
     web?.let {
       root.removeView(it)
@@ -386,6 +447,7 @@ class MainActivity : Activity() {
   @Deprecated("Deprecated in Java")
   override fun onBackPressed() {
     when {
+      phone != null -> showHome()
       customView != null -> hideFullscreen()
       casting -> showHome()
       web?.canGoBack() == true -> web?.goBack()

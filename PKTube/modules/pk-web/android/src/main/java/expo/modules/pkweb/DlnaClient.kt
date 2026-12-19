@@ -7,6 +7,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.math.abs
+import kotlin.math.round
 import kotlin.math.roundToInt
 import org.w3c.dom.Element
 import org.xml.sax.InputSource
@@ -25,7 +27,6 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
     val seekable: Boolean,
     val volume: Double?,
     val muted: Boolean?,
-    val brightness: Double?,
     val ended: Boolean,
   )
 
@@ -40,6 +41,15 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
   private val volume = Setting("Volume")
   private val mute = Setting("Mute")
   private val brightness = Setting("Brightness")
+  private var pictureRefreshAt = Long.MIN_VALUE
+  private var transformsRefreshAt = Long.MIN_VALUE
+  private var transformsUnsupported = false
+  private var zoomValues: Map<Int, ZoomValue> = emptyMap()
+  val brightnessLevel: Double? get() = brightness.value
+  var zoomLevel: Int? = null
+    private set
+  var zoomLevels: List<Int> = emptyList()
+    private set
   private var speedTokens: MutableMap<Double, String>? = null
   private var timeSeekUnavailable = false
   private var readMediaDuration = false
@@ -71,6 +81,9 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
     }
     if (!result.ok || !play(1.0, "1")) return false
     startingUntil = System.nanoTime() + 8_000_000_000L
+    pictureRefreshAt = Long.MIN_VALUE
+    transformsRefreshAt = Long.MIN_VALUE
+    clearZoom()
     position = 0L
     duration = 0L
     seekAllowed = null
@@ -123,15 +136,35 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
         }
         volume.read()
         mute.read()
-        brightness.read()
         refreshAt = System.nanoTime() + 6_000_000_000L
       }
+      if (ready) pollPicture()
     }
     // Some renderers omit Seek from their action list even for on-demand media.
     val seekable = ready && !ended && !timeSeekUnavailable &&
       (duration > 0 || seekAllowed == true || (seekAllowed == null && hasPosition))
     return State(playing && !ended, !ended && (state == "TRANSITIONING" || stopped), position, duration,
-      seekable, volume.value, mute.value?.let { it != 0.0 }, brightness.value, ended)
+      seekable, volume.value, mute.value?.let { it != 0.0 }, ended)
+  }
+
+  /** Also used when another protocol owns playback and audio. Only touch RenderingControl. */
+  fun pollPicture() {
+    val service = endpoints.rendering ?: return
+    if (System.nanoTime() < pictureRefreshAt) return
+    brightness.read()
+    if (!transformsUnsupported && actions.containsAll(TRANSFORM_ACTIONS)) {
+      // Allowed transforms depend on the media, but need not be queried on every tick.
+      if (System.nanoTime() >= transformsRefreshAt) {
+        val allowed = service.transformDocument("GetAllowedTransforms", "CurrentAllowedTransformSettings")
+        clearZoom()
+        if (allowed?.localName == "TransformList") {
+          zoomValues = allowed.zoom()?.let { zoomOptions(it) }.orEmpty()
+          transformsRefreshAt = System.nanoTime() + 60_000_000_000L
+        }
+      }
+      if (zoomValues.isNotEmpty()) service.readZoom()
+    }
+    pictureRefreshAt = System.nanoTime() + 8_000_000_000L
   }
 
   fun control(action: String, value: Double): Boolean {
@@ -146,6 +179,7 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
       "volume" -> volume.set(value)
       "mute" -> mute.set(value)
       "brightness" -> brightness.set(value)
+      "zoom" -> value % 1.0 == 0.0 && setZoom(value.toInt())
       "rate" -> {
         val token = speedTokens?.get(value) ?: return false
         if (paused) {
@@ -204,7 +238,9 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
   }
 
   // RenderingControl's service description lists optional actions and device-specific scales.
-  private val spec by lazy(LazyThreadSafetyMode.NONE) { endpoints.rendering?.scpdUrl?.let { request(it).result } }
+  private val spec by lazy(LazyThreadSafetyMode.NONE) {
+    endpoints.rendering?.scpdUrl?.let { request(it, optional = true).result }
+  }
   private val actions by lazy(LazyThreadSafetyMode.NONE) {
     spec?.child("actionList")?.children("action")?.mapNotNull { it.text("name") }?.toSet().orEmpty()
   }
@@ -231,7 +267,7 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
 
     private fun send(verb: String, args: String = ""): Element? {
       val service = endpoints.rendering ?: return null
-      if (unsupported || (actions.isNotEmpty() && ("Get$name" !in actions || "Set$name" !in actions))) return null
+      if (unsupported || (spec != null && ("Get$name" !in actions || "Set$name" !in actions))) return null
       val reply = service.call("$verb$name", channel + args)
       if (reply.error == 401) {
         unsupported = true
@@ -240,22 +276,82 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
       return reply.result
     }
 
-    fun read() {
-      val raw = send("Get")?.text("Current$name") ?: return
+    fun read(): Boolean {
+      val raw = send("Get")?.text("Current$name") ?: return false
       val number = when (raw.lowercase()) {
         "true", "yes" -> 1
         "false", "no" -> 0
-        else -> raw.toIntOrNull() ?: return
+        else -> raw.toIntOrNull() ?: return false
       }
       value = scale.level(number)
+      return true
     }
 
     fun set(level: Double): Boolean {
       val number = scale.raw(level)
       send("Set", "<Desired$name>$number</Desired$name>") ?: return false
+      if (name == "Brightness") return read() && value == scale.level(number)
       value = scale.level(number)
       return true
     }
+  }
+
+  // Each <value index="..."> selects a range/list in document order, not a list item.
+  private data class ZoomValue(val index: Int, val token: String? = null)
+
+  private fun clearZoom() {
+    zoomValues = emptyMap()
+    zoomLevel = null
+    zoomLevels = emptyList()
+  }
+
+  private fun DlnaService.transformCall(action: String, args: String = ""): Element? {
+    val reply = call(action, args)
+    if (reply.error == 401) {
+      transformsUnsupported = true
+      clearZoom()
+    }
+    return reply.result
+  }
+
+  private fun DlnaService.transformDocument(action: String, field: String): Element? =
+    transformCall(action)?.text(field)?.let { parseXml(it) }
+
+  private fun DlnaService.readZoom(): Int? {
+    val current = transformDocument("GetTransforms", "CurrentTransformValues")
+    val zoom = current?.takeIf { it.localName == "TransformSettings" }?.zoom()
+    var level: Int? = null
+    // A renderer can report both the selected preset and the resulting percentage.
+    for (node in zoom?.children("value") ?: emptySequence()) {
+      val index = node.getAttribute("index").ifEmpty { "0" }.toIntOrNull() ?: continue
+      val token = node.leafText() ?: continue
+      val preset = zoomPreset(token)
+      val candidate = preset ?: percent(token) ?: continue
+      val option = zoomValues[candidate] ?: continue
+      // "None" and 100% can be reported via different sets; prefer sending numeric 100.
+      if (option.index != index && preset != 100) continue
+      if (candidate < 0) {
+        level = candidate
+        break
+      }
+      if (level == null || preset == null) level = candidate
+    }
+    if (zoomLevel != level) {
+      zoomLevel = level
+      zoomLevels = if (level == null) emptyList() else visibleLevels(zoomValues.keys, level)
+    }
+    return level
+  }
+
+  private fun setZoom(level: Int): Boolean {
+    val service = endpoints.rendering ?: return false
+    if (level !in zoomLevels) return false
+    val option = zoomValues[level] ?: return false
+    val settings = """<?xml version="1.0" encoding="UTF-8"?><TransformSettings xmlns="urn:schemas-upnp-org:av:TransformSettings">""" +
+      """<transform name="Zoom"><value index="${option.index}">${escape(option.token ?: level.toString())}</value></transform></TransformSettings>"""
+    service.transformCall("SetTransforms", "<DesiredTransformValues>${escape(settings)}</DesiredTransformValues>") ?: return false
+    // A successful SetTransforms response alone does not guarantee this value was applied.
+    return service.readZoom() == level
   }
 
   private data class Reply(val result: Element? = null, val error: Int? = null) {
@@ -265,7 +361,7 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
   private fun DlnaService.call(action: String, args: String = ""): Reply {
     val body = """<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>""" +
       """<u:$action xmlns:u="${escape(type)}"><InstanceID>0</InstanceID>$args</u:$action></s:Body></s:Envelope>"""
-    return request(controlUrl, "$type#$action", body)
+    return request(controlUrl, "$type#$action", body, optional = action in TRANSFORM_ACTIONS || action.endsWith("Brightness"))
   }
 
   private val parser = DocumentBuilderFactory.newInstance().apply {
@@ -276,13 +372,26 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
   }
   private val buffer = ByteArray(4096)
 
-  private fun request(url: String, action: String? = null, body: String? = null): Reply {
+  // Transform arguments are themselves XML strings. Apply the same restrictions at both layers.
+  private fun parseXml(xml: String): Element? {
+    if (xml.contains("<!DOCTYPE", true) || xml.contains("<!ENTITY", true)) return null
+    return try {
+      parser.parse(InputSource(StringReader(xml.removePrefix("\uFEFF")))).documentElement
+    } catch (_: IOException) {
+      null
+    } catch (_: SAXException) {
+      null
+    }
+  }
+
+  private fun request(url: String, action: String? = null, body: String? = null, optional: Boolean = false): Reply {
     var http: HttpURLConnection? = null
     try {
       http = URL(url).openConnection() as HttpURLConnection
       http.instanceFollowRedirects = false
-      http.connectTimeout = 2_000
-      http.readTimeout = 3_000
+      // A slow auxiliary renderer must not hold up the serial playback worker.
+      http.connectTimeout = if (optional) 1_000 else 2_000
+      http.readTimeout = if (optional) 1_000 else 3_000
       if (body != null) {
         http.requestMethod = "POST"
         http.doOutput = true
@@ -295,7 +404,7 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
       val ok = http.responseCode in 200..299
       val input = if (ok) http.inputStream else http.errorStream ?: return Reply()
       val bytes = ByteArrayOutputStream()
-      val deadline = System.nanoTime() + 4_000_000_000L
+      val deadline = System.nanoTime() + if (optional) 1_500_000_000L else 4_000_000_000L
       input.use {
         while (true) {
           val count = it.read(buffer)
@@ -305,9 +414,7 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
         }
       }
       // UPnP is UTF-8. Parse that same character stream, never an XML-selected encoding.
-      val xml = bytes.toString("UTF-8").removePrefix("\uFEFF")
-      if (xml.contains("<!DOCTYPE", true) || xml.contains("<!ENTITY", true)) return Reply()
-      val root = parser.parse(InputSource(StringReader(xml))).documentElement
+      val root = parseXml(bytes.toString("UTF-8")) ?: return Reply()
       if (action == null) return Reply(root.takeIf { ok && it.localName == "scpd" })
       if (root.localName != "Envelope") return Reply()
       val soap = root.child("Body") ?: return Reply()
@@ -315,8 +422,6 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
       if (!ok || fault != null) return Reply(error = fault?.child("detail")?.child("UPnPError")?.text("errorCode")?.toIntOrNull())
       return Reply(soap.child(action.substringAfter('#') + "Response"))
     } catch (_: IOException) {
-      return Reply()
-    } catch (_: SAXException) {
       return Reply()
     } catch (_: SecurityException) {
       return Reply()
@@ -326,6 +431,63 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
   }
 
   private companion object {
+    val TRANSFORM_ACTIONS = listOf("GetAllowedTransforms", "GetTransforms", "SetTransforms")
+    val COMMON_ZOOMS = intArrayOf(100, 110, 125, 133, 150, 175, 200, 250, 300, 400)
+
+    fun Element.zoom() = children("transform").firstOrNull { it.getAttribute("name") == "Zoom" }
+
+    fun zoomPreset(token: String) = when (token.lowercase()) {
+      "fitwidth", "fit_width", "fit width" -> -1
+      "fitheight", "fit_height", "fit height" -> -2
+      "none" -> 100
+      else -> null
+    }
+
+    fun numeric(token: String) = token.takeIf { it.length <= 24 }?.toDoubleOrNull()?.takeIf { it.isFinite() }
+    fun percent(token: String) = numeric(token)?.takeIf { it in 100.0..400.0 && it % 1.0 == 0.0 }?.toInt()
+
+    fun zoomOptions(zoom: Element): Map<Int, ZoomValue> {
+      val options = mutableMapOf<Int, ZoomValue>()
+      val sets = zoom.children().filter { it.localName == "allowedValueRange" || it.localName == "allowedValueList" }
+      for ((index, set) in sets.withIndex()) {
+        val pct = set.getAttribute("unit").equals("pct", true)
+        if (set.localName == "allowedValueList") {
+          for (node in set.children("allowedValue")) {
+            val token = node.leafText() ?: continue
+            val level = (if (pct) percent(token) else zoomPreset(token)) ?: continue
+            if (pct || level !in options) options[level] = ZoomValue(index, token)
+          }
+        } else if (pct) {
+          val min = numeric(set.text("minimum") ?: continue) ?: continue
+          val max = numeric(set.text("maximum") ?: continue) ?: continue
+          val step = numeric(set.text("step") ?: "1") ?: continue
+          if (min < 0 || min >= max || step <= 0 || step > max - min) continue
+          val range = ZoomValue(index)
+          // Iterate our bounded integer domain, never a renderer-supplied count or step.
+          for (level in 100..400) {
+            if (level < min || level > max) continue
+            val n = (level - min) / step
+            if (abs(n - round(n)) < 1e-7) options[level] = range
+          }
+        }
+      }
+      return options
+    }
+
+    fun visibleLevels(available: Set<Int>, current: Int): List<Int> {
+      val presets = listOf(-1, -2).filter { it in available }
+      val pct = available.filter { it > 0 }.sorted()
+      if (pct.size <= 12) return presets + pct
+      val levels = mutableSetOf(pct.first(), pct.last())
+      if (current > 0) levels.add(current)
+      for (level in COMMON_ZOOMS) if (level in available) levels.add(level)
+      for (i in 1..10) {
+        if (levels.size >= 12) break
+        levels.add(pct[i * pct.lastIndex / 11])
+      }
+      return presets + levels.sorted()
+    }
+
     // AVTransport represents speeds as fractions (decimal strings also occur).
     val COMMON_SPEEDS = mapOf(0.5 to "1/2", 1.0 to "1", 1.25 to "5/4", 1.5 to "3/2", 1.75 to "7/4", 2.0 to "2")
 
@@ -353,9 +515,10 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
       }
     }
 
-    fun Element.children(name: String) = generateSequence(firstChild) { it.nextSibling }
-      .filterIsInstance<Element>().filter { it.localName == name }
+    fun Element.children(name: String? = null) = generateSequence(firstChild) { it.nextSibling }
+      .filterIsInstance<Element>().filter { name == null || it.localName == name }
     fun Element.child(name: String) = children(name).firstOrNull()
-    fun Element.text(name: String) = child(name)?.textContent?.trim()
+    fun Element.leafText() = if (children().none()) textContent.trim() else null
+    fun Element.text(name: String) = child(name)?.leafText()
   }
 }

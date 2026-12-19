@@ -60,13 +60,15 @@ export type CastDevice = {
   dial: boolean
   /** DLNA MediaRenderer with an AVTransport control endpoint. */
   dlna: boolean
+  /** Dedicated PKTube TV pairing endpoint, independent of Google Cast. */
+  pkTv?: boolean
 }
 
 export type CastStatus = {
   connected: boolean
   /** youtube: YouTube's receiver plays a video of the app; media: a stream on the default receiver. */
   mode?: 'youtube' | 'media'
-  transport?: 'Cast' | 'DIAL' | 'DLNA' | 'YouTube TV'
+  transport?: 'Cast' | 'DIAL' | 'DLNA' | 'YouTube TV' | 'PKTube TV'
   loaded?: boolean
   device?: string
   /** The device in use, so another video can go to it without the picker. */
@@ -93,8 +95,12 @@ export type CastStatus = {
   muted?: boolean
   volumeSupported?: boolean
   muteSupported?: boolean
-  /** Normalized TV brightness, absent if the renderer cannot read and write it. */
+  /** TV brightness for DLNA, video brightness for PKTube TV, normalized to 0..1. */
   brightness?: number
+  /** -1 width, -2 height. Otherwise fit-to-fill on PKTube TV, percent on DLNA. */
+  zoom?: number
+  zoomLevels?: number[]
+  zoomProgress?: number
 }
 
 export type InstalledExtension = {

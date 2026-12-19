@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ComponentRef, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { useValue } from '@legendapp/state/react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -18,11 +18,15 @@ export function CastDevicePicker() {
 
 function DeviceList() {
   const devices = useValue(cast$.devices)
+  const active = useValue(cast$.status)
+  const pairedId = active.connected && active.transport === 'PKTube TV' ? active.deviceId : undefined
+  const codeField = useRef<ComponentRef<typeof TextInput>>(null)
   const pending = useValue(cast$.pending)
   const connecting = useValue(cast$.connecting)
   const insets = useSafeAreaInsets()
   const [scan, setScan] = useState(0)
-  const [method, setMethod] = useState<'code' | 'ip' | null>(null)
+  const [method, setMethod] = useState<'code' | 'ip' | 'tv' | null>(null)
+  const [address, setAddress] = useState('')
   const [input, setInput] = useState('')
   const [failure, setFailure] = useState('')
   const [deviceName, setDeviceName] = useState('')
@@ -60,17 +64,20 @@ function DeviceList() {
     if (!result.started) setFailure(result.error || result.reason)
   }
   const youtube = pending.kind === 'youtube'
-  const visible = devices.filter((device) => device.cast || (youtube ? device.dial : device.dlna))
-  const toggle = (choice: 'code' | 'ip') => {
-    setMethod(method === choice ? null : choice)
+  const visible = devices.filter(device => device.id !== pairedId && (device.pkTv || device.cast || (youtube ? device.dial : device.dlna)))
+  const toggle = (choice: 'code' | 'ip' | 'tv', ip = '') => {
+    setMethod(!ip && method === choice ? null : choice)
+    setAddress(ip)
     setInput('')
     setFailure('')
   }
   const digits = input.replace(/[\s-]/g, '')
-  const ready = method === 'code' ? /^\d{12}$/.test(digits) : /^\d{1,3}(?:\.\d{1,3}){3}(:\d{1,5})?$/.test(input.trim())
+  const ready = method === 'tv' ? /^\d{6}$/.test(digits) && /^\d{1,3}(?:\.\d{1,3}){3}$/.test(address.trim())
+    : method === 'code' ? /^\d{12}$/.test(digits) : /^\d{1,3}(?:\.\d{1,3}){3}(:\d{1,5})?$/.test(input.trim())
   const submit = () => {
     if (!ready || connecting) return
-    if (method === 'code') void choose(`code:${digits}`, 'YouTube TV')
+    if (method === 'tv') void choose(`tv:${address.trim()}:${digits}`, 'PKTube TV')
+    else if (method === 'code') void choose(`code:${digits}`, 'YouTube TV')
     else void choose(`ip:${input.trim()}`, input.trim())
   }
   const openWvc = async () => {
@@ -101,7 +108,15 @@ function DeviceList() {
               <NouText className="pb-2 text-sm text-zinc-500 dark:text-zinc-400">
                 {t(youtube ? 'web.castPickerHintYouTube' : 'web.castPickerHintStream')}
               </NouText>
-              {visible.length === 0 && (
+              {pairedId && (
+                <Pressable accessibilityRole="button" onPress={() => void choose(pairedId, active.device || 'PKTube TV')}
+                  className="flex-row items-center gap-3 border-b border-zinc-200 py-3 dark:border-zinc-800">
+                  <MaterialIcons name="cast-connected" size={24} color="#818cf8" />
+                  <NouText className="flex-1 font-semibold">{active.device || 'PKTube TV'}</NouText>
+                  <NouText className="text-sm text-indigo-600 dark:text-indigo-300">{t('web.castPaired')}</NouText>
+                </Pressable>
+              )}
+              {!pairedId && visible.length === 0 && (
                 <View className="flex-row items-center gap-3 py-5">
                   <ActivityIndicator color="#6366f1" />
                   <NouText className="flex-1 text-sm">{t('web.castNoDevices')}</NouText>
@@ -109,22 +124,27 @@ function DeviceList() {
               )}
               {visible.map((device) => (
                 <Pressable key={device.id} accessibilityRole="button" accessibilityLabel={device.name}
-                  onPress={() => void choose(device.id, device.name)}
+                  onPress={() => device.pkTv ? toggle('tv', device.id.slice(3)) : void choose(device.id, device.name)}
                   className="flex-row items-center gap-3 border-b border-zinc-200 py-3 active:opacity-60 dark:border-zinc-800">
                   <MaterialIcons name={device.cast ? 'cast' : 'tv'} size={24} color="#818cf8" />
                   <View className="flex-1">
                     <NouText className="font-semibold">{device.name}</NouText>
                     <NouText className="text-xs text-zinc-500 dark:text-zinc-400">
-                      {[device.manufacturer, device.model].filter(Boolean).join(' · ') || device.id.replace(/^lan:/, '')}
+                      {device.pkTv ? t('web.castPictureMode') : [device.manufacturer, device.model].filter(Boolean).join(' · ') || device.id.replace(/^lan:/, '')}
                     </NouText>
                   </View>
                   <NouText className="text-xs text-indigo-600 dark:text-indigo-300">
-                    {[device.cast && 'Cast', youtube && device.dial && 'DIAL', !youtube && device.dlna && 'DLNA'].filter(Boolean).join(' / ')}
+                    {[device.pkTv && 'PKTube TV', device.cast && 'Cast', youtube && device.dial && 'DIAL', !youtube && device.dlna && 'DLNA'].filter(Boolean).join(' / ')}
                   </NouText>
                 </Pressable>
               ))}
               <NouText className="py-3 text-xs text-zinc-500 dark:text-zinc-400">{t('web.castPickerHint')}</NouText>
               <View className="flex-row flex-wrap gap-2">
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: method === 'tv' }} onPress={() => toggle('tv')}
+                  className="flex-row items-center gap-2 rounded-full bg-indigo-100 px-4 py-3 dark:bg-indigo-950">
+                  <MaterialIcons name="aspect-ratio" size={18} color="#818cf8" />
+                  <NouText className="font-semibold">PKTube TV · {t('web.castPictureMode')}</NouText>
+                </Pressable>
                 {youtube && <Pressable accessibilityRole="button" accessibilityState={{ expanded: method === 'code' }} onPress={() => toggle('code')}
                   className="flex-row items-center gap-2 rounded-full bg-indigo-100 px-4 py-3 dark:bg-indigo-950">
                   <MaterialIcons name="pin" size={18} color="#818cf8" />
@@ -138,12 +158,18 @@ function DeviceList() {
               </View>
               {method && (
                 <View className="gap-2 pt-3">
-                  <NouText className="text-sm">{t(method === 'code' ? 'web.castCodeHint' : 'web.castIpHint')}</NouText>
+                  <NouText className="text-sm">{t(method === 'tv' ? 'web.castPairing' : method === 'code' ? 'web.castCodeHint' : 'web.castIpHint')}</NouText>
+                  {method === 'tv' && <TextInput value={address} onChangeText={setAddress} keyboardType="url" autoCapitalize="none"
+                    autoFocus={!address} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => codeField.current?.focus()}
+                    autoCorrect={false} maxLength={15} accessibilityLabel={t('web.castPairIp')} placeholder={t('web.castPairIp')} placeholderTextColor="#888894"
+                    className="h-12 rounded-xl bg-zinc-100 px-3 text-base text-zinc-900 dark:bg-zinc-800 dark:text-white" />}
                   <View className="flex-row items-center gap-2">
-                    <TextInput autoFocus key={method} value={input} onChangeText={setInput} returnKeyType="go" onSubmitEditing={submit}
-                      placeholder={method === 'code' ? '000 000 000 000' : '192.168.1.20'} placeholderTextColor="#888894"
-                      keyboardType={method === 'code' ? 'number-pad' : 'url'} autoCapitalize="none" autoCorrect={false} maxLength={21}
-                      accessibilityLabel={t(method === 'code' ? 'web.castCode' : 'web.castIp')}
+                    <TextInput autoFocus={method !== 'tv' || !!address} key={method} ref={codeField} value={input}
+                      onChangeText={text => setInput(method === 'tv' ? text.replace(/\D/g, '').slice(0, 6) : text)}
+                      returnKeyType="go" onSubmitEditing={submit}
+                      placeholder={method === 'tv' ? '000 000' : method === 'code' ? '000 000 000 000' : '192.168.1.20'} placeholderTextColor="#888894"
+                      keyboardType={method === 'ip' ? 'url' : 'number-pad'} autoCapitalize="none" autoCorrect={false} maxLength={method === 'tv' ? 7 : 21}
+                      accessibilityLabel={t(method === 'tv' ? 'web.castPairCode' : method === 'code' ? 'web.castCode' : 'web.castIp')}
                       className="h-12 flex-1 rounded-xl bg-zinc-100 px-3 text-base text-zinc-900 dark:bg-zinc-800 dark:text-white" />
                     <Pressable onPress={submit} disabled={!ready} accessibilityRole="button" accessibilityLabel={t('web.cast')}
                       className={`h-12 w-12 items-center justify-center rounded-full bg-indigo-600 ${ready ? '' : 'opacity-40'}`}>

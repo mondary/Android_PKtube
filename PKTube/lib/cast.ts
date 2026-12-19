@@ -15,6 +15,7 @@ export const castErrorKey = (error: string) => {
     dial: 'web.castErrorDial',
     load: 'web.castErrorLoad',
     code: 'web.castErrorCode',
+    pairing: 'web.castPairingFailed',
     unsupported: 'web.castUnsupported',
     wvc: 'web.castWvcMissing',
   }

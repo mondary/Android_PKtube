@@ -1,5 +1,9 @@
 # PKTube TV — prototype
 
+Version **2026.12.172** · Android TV
+
+To receive YouTube or a PK Vidéocaster stream, choose **Recevoir · PKTube** on the TV. On the phone, open **Cast → PKTube TV** and enter the six digits on screen. Enter the displayed IP address if needed. Use a trusted local network only: the direct connection is not encrypted. **Back** on the TV closes the session. This mode does not require Google Cast Connect and offers picture brightness and framing from the phone.
+
 A separate Android TV prototype (`com.mondary.pktubetv`), independent from the phone app. The home screen opens YouTube TV or a list of websites in a WebView. It uses the parent project's Gradle wrapper and Android SDK.
 
 From `PKTubeTV/`, build the development APK:
@@ -17,6 +21,6 @@ TV releases follow the `tv-v<version>` channel: `../PKTube/android/gradlew -p . 
 
 The home screen checks for updates **silently every time it opens**: as soon as a newer version exists, the button becomes **Update to X.Y.Z**, downloads the `PKTube-TV-<version>-arm64.apk` published on GitHub, checks the package, version and signature, then starts the Android TV installer (one confirmation with the remote). The permission to install unknown apps is asked once, and the installation resumes when returning from settings. No more transferring the file or installing it from a file manager.
 
-**Limitations:** YouTube ad filtering is experimental and does not guarantee an ad-free experience. Without document-start script support in Android System WebView, the later fallback cannot filter initial requests; its effectiveness on the Pop remains unverified. The Cast Connect receiver and its native player are experimental. Receiving requires a Google Cast ID associated with the TV package, sender-side configuration and device registration for a sideloaded APK; it has not yet been validated. Remote navigation on websites is not guaranteed. Stream detection and phone favourites sync are not implemented yet. Playback and controls need verification on an Android TV device.
+**Limitations:** YouTube depends on the TV WebView, playback permissions and possible sign-in prompts. Ad filtering remains experimental. The separate Google Cast Connect mode requires a Cast ID associated with the package and device registration for a sideloaded APK. Remote navigation on websites is not guaranteed. Stream detection on the box and phone favourites sync are not implemented.
 
 See the [changelog](CHANGELOG.md). Support the project on [Ko-fi](https://ko-fi.com/pouark).

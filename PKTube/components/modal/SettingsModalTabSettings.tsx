@@ -1454,6 +1454,18 @@ export const SettingsAppearanceContent = () => {
                 />
               </View>
             </View>
+            {isAndroid && (
+              <View className="border-t-2 border-zinc-100 dark:border-zinc-950">
+                <SettingsToggleRow
+                  label={t('web.castLight')}
+                  description={t('web.castLightHint')}
+                  icon="light-mode"
+                  value={settings.castRemoteLight === true}
+                  onPress={() => settings$.castRemoteLight.set(!settings.castRemoteLight)}
+                  isLast={!isDynamicColorAvailable}
+                />
+              </View>
+            )}
             {nIf(
               isDynamicColorAvailable,
               <View className="border-t-2 border-zinc-100 dark:border-zinc-950">

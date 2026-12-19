@@ -1,5 +1,11 @@
 # Changelog PKTube TV
 
+## [2026.12.172] - 2026-12-19
+
+### Added
+
+- **Recevoir · PKTube** : associez le téléphone avec le code affiché pour diffuser YouTube ou PK Vidéocaster et régler lecture, luminosité et cadrage. Retour sur la TV ferme la session.
+
 ## [2026.12.162] - 2026-12-14
 
 ### Improved

@@ -65,11 +65,48 @@ object PKCast {
     return mapOf("started" to true, "reason" to "connected")
   }
 
+  private fun castToBox(
+    context: Context, deviceId: String, title: String, videoId: String = "", url: String = "",
+    makeRequest: (CastDevice) -> JSONObject?,
+  ): Map<String, Any> {
+    val id = "tv:" + deviceId.removePrefix("tv:").substringBefore(':')
+    val device = CastDiscovery.manual(id.removePrefix("tv:")) ?: return failed("nodevice")
+    val target = discovery?.device(id) ?: device.copy(name = "PKTube TV", pkTv = true, castPort = null)
+    val existing = active?.takeIf { it.id == id && it.link != null }
+    // A source change reuses the authenticated socket and the receiver's image settings.
+    if (existing != null) {
+      CastProxy.stop()
+      val request = makeRequest(target)
+      if (request == null || !runCatching { existing.link?.exchange(request) == true }.getOrDefault(false)) {
+        end(existing, false, "load")
+        return failed("load")
+      }
+      existing.title = title
+      existing.videoId = videoId
+      existing.url = url
+      return mapOf("started" to true, "reason" to "connected")
+    }
+    val session = Session(id, target, title, url = url, videoId = videoId)
+    return launch(context, session) {
+      val link = try { PKTubeLink.connect(target.host, deviceId.substringAfterLast(':')) }
+        catch (_: java.io.IOException) { return@launch "connect" } ?: return@launch "pairing"
+      session.link = link
+      val request = makeRequest(target) ?: return@launch "load"
+      if (link.exchange(request)) null else "load"
+    }
+  }
+
   fun cast(
     context: Context, deviceId: String, url: String, title: String, positionMs: Double,
     rate: Double, referer: String, userAgent: String, cookies: String,
   ): Map<String, Any> {
     val mime = mimeType(url) ?: return failed("unsupported")
+    if (deviceId.startsWith("tv:")) return castToBox(context, deviceId, title, url = url) { target ->
+      val stream = CastProxy.publish(url, referer, userAgent, cookies, target.host, privateStream = true)
+      if (stream == url) return@castToBox null
+      JSONObject().put("action", "load").put("url", stream).put("mime", mime)
+        .put("title", title.take(400)).put("position", positionMs.toLong().coerceAtLeast(0)).put("rate", rate.coerceIn(0.5, 2.0))
+    }
     val target = find(deviceId) ?: return failed("nodevice")
     if (target.castPort == null && target.dlna == null) return failed("nocast")
     val session = Session(deviceId, target, title, url = url)
@@ -98,6 +135,10 @@ object PKCast {
   ): Map<String, Any> {
     val cleanId = videoId.trim()
     if (!YouTubeLounge.isValidVideoId(cleanId)) return failed("unsupported")
+    if (deviceId.startsWith("tv:")) return castToBox(context, deviceId, title, videoId = cleanId) {
+      JSONObject().put("action", "load").put("videoId", cleanId).put("listId", listId)
+        .put("title", title.take(400)).put("position", (positionSec * 1000).toLong().coerceAtLeast(0)).put("rate", 1.0)
+    }
     val current = active
     if (current != null && current.id == deviceId && current.youtube) {
       val sent = runCatching { current.lounge?.playVideo(null, cleanId, positionSec, listId) == true }.getOrDefault(false)
@@ -158,9 +199,11 @@ object PKCast {
   }
 
   private class Session(
-    val id: String, val target: CastDevice?, var title: String, val url: String = "", var videoId: String = "",
+    val id: String, val target: CastDevice?, var title: String, var url: String = "", var videoId: String = "",
   ) {
-    val youtube = videoId.isNotBlank()
+    val youtube get() = videoId.isNotBlank()
+    var link: PKTubeLink? = null
+    private var picture: DlnaClient? = null
     var name = target?.name.orEmpty()
     var lounge: YouTubeLounge? = null
     var dial: DialClient? = null
@@ -251,6 +294,12 @@ object PKCast {
     }
 
     fun watch(context: Context) {
+      // TVs can advertise Cast/DIAL playback and an independent DLNA picture service.
+      // Match only the exact network host, never infer it from a name or a YouTube PIN.
+      if (target != null && link == null) {
+        picture = renderer ?: (target.dlna ?: discovery?.pictureAt(target.host))
+          ?.takeIf { it.rendering != null }?.let { DlnaClient(it) }
+      }
       wifiLock = runCatching {
         context.getSystemService(WifiManager::class.java)?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "pktube-cast")
           ?.apply { setReferenceCounted(false); acquire() }
@@ -277,6 +326,12 @@ object PKCast {
 
     private fun sync(): Boolean {
       expireRateCommand()
+      link?.let {
+        if (!it.command("status")) return false
+        if (it.state.optString("error") == "load") end(this, false, "load")
+        else if (it.state.optBoolean("ended")) end(this, false)
+        return true
+      }
       renderer?.let {
         val state = it.poll() ?: return false
         if (state.ended) { end(this, false); return true }
@@ -284,6 +339,7 @@ object PKCast {
         sampledAt = System.currentTimeMillis()
         return true
       }
+      picture?.pollPicture()
       val cast = receiver
       if (cast != null && !cast.isConnected) return false
       val yt = lounge
@@ -303,7 +359,7 @@ object PKCast {
     private fun supports(command: Int) = CastReceiver.supports(media, command)
     private fun fixedVolume() = receiver?.lastStatus?.optJSONObject("status")?.optJSONObject("volume")
       ?.optString("controlType")?.equals("fixed", true) == true
-    private fun knownRate() = renderer?.rate ?: lounge?.channel?.state?.rate
+    private fun knownRate() = link?.state?.optDouble("rate", 1.0) ?: renderer?.rate ?: lounge?.channel?.state?.rate
       ?: entry()?.optDouble("playbackRate", 1.0)?.takeIf { it > 0 }
     private fun speed(): Double = rateCommand?.rate ?: knownRate() ?: 1.0
     private fun expireRateCommand() {
@@ -315,6 +371,15 @@ object PKCast {
     }
 
     fun status(): Map<String, Any> {
+      link?.let { tv ->
+        return buildMap {
+          tv.putStatus(this)
+          put("connected", true); put("loaded", true); put("mode", if (youtube) "youtube" else "media")
+          put("transport", "PKTube TV"); put("device", name); put("deviceId", id); put("rates", RATES)
+          put("title", tv.state.optString("title").ifBlank { title }); put("url", url)
+          put("videoId", tv.state.optString("videoId").ifBlank { videoId })
+        }
+      }
       val yt = lounge?.channel?.state
       val rendererState = dlna
       val item = entry()
@@ -348,7 +413,11 @@ object PKCast {
         put("rate", rate); put("rates", renderer?.rates ?: RATES)
         put("volumeSupported", level != null); put("muteSupported", muted != null && (yt == null || level != null))
         put("volume", level ?: 0.0); put("muted", muted ?: false)
-        rendererState?.brightness?.let { put("brightness", it) }
+        picture?.let { screen ->
+          screen.brightnessLevel?.let { put("brightness", it) }
+          screen.zoomLevel?.let { put("zoom", it) }
+          if (screen.zoomLevels.isNotEmpty()) put("zoomLevels", screen.zoomLevels)
+        }
       }
     }
 
@@ -370,6 +439,8 @@ object PKCast {
         heldRate = null
         return true
       }
+      link?.let { return it.command(action, value) }
+      if (action == "brightness" || action == "zoom") return picture?.control(action, value) == true
       renderer?.let { client ->
         val ok = client.control(action, value)
         if (ok) {
@@ -378,7 +449,6 @@ object PKCast {
             dlna = when (action) {
               "volume" -> state.copy(volume = level)
               "mute" -> state.copy(muted = level > 0.5)
-              "brightness" -> state.copy(brightness = level)
               "seek" -> state.copy(positionMs = value.toLong()).also { sampledAt = System.currentTimeMillis() }
               "play" -> state.copy(playing = true, buffering = false).also { sampledAt = System.currentTimeMillis() }
               "pause" -> state.copy(playing = false, buffering = false).also { sampledAt = System.currentTimeMillis() }
@@ -477,6 +547,7 @@ object PKCast {
 
     fun close(stop: Boolean) {
       poll?.cancel(false)
+      link?.close()
       if (stop) {
         if (lounge != null && receiver == null && dial == null) runCatching { lounge?.sendCommand("stopVideo") }
         dial?.stop()

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, Modal, PanResponder, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
+import { ActivityIndicator, AppState, Modal, PanResponder, Pressable, ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
@@ -24,9 +24,63 @@ function clock(ms: number) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`
 }
 
+// Cast has its own palette, including text and icons. Neither NativeWind's system
+// scheme nor a previously saved light app theme should light up the TV remote.
+const black = {
+  background: '#000000', key: '#1b1c22', pressed: '#33343f', track: '#40414d',
+  text: '#fafaff', secondary: '#b5b6c6', accent: '#a7adff', active: '#5952d9', danger: '#ff858b', stop: '#2b1418',
+}
+const white = {
+  background: '#ffffff', key: '#efeff5', pressed: '#dcdde9', track: '#d2d3df',
+  text: '#13141c', secondary: '#515365', accent: '#5249c8', active: '#5546cb', danger: '#b42334', stop: '#ffedf0',
+}
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  key: { overflow: 'hidden', borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7, paddingHorizontal: 6 },
+  keyText: { fontWeight: '700', fontSize: 17, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  note: { fontSize: 14, lineHeight: 19, textAlign: 'center' },
+  label: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+})
+
+type Palette = typeof black
+type KeyProps = {
+  colors: Palette
+  label: string
+  icon?: React.ComponentProps<typeof MaterialIcons>['name']
+  text?: string
+  size?: number
+  width?: number
+  height?: number
+  columns?: number
+  selected?: boolean
+  disabled?: boolean
+  stop?: boolean
+  onPress: () => void
+}
+
+function RemoteKey({ colors, label, icon, text, size = 30, width, height, columns, selected, disabled, stop, onPress }: KeyProps) {
+  const color = selected ? 'white' : stop ? colors.danger : colors.text
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled }}
+      disabled={disabled} onPress={onPress}
+      android_ripple={{ color: selected ? '#ffffff40' : colors.pressed }}
+      style={[styles.key, {
+        width, minHeight: height ?? 54, flexGrow: width ? 0 : 1,
+        flexBasis: columns === 2 ? '46%' : columns === 3 ? '30%' : width ?? 0,
+        opacity: disabled ? 0.35 : 1,
+        backgroundColor: selected ? colors.active : stop ? colors.stop : colors.key,
+      }]}>
+      {icon && <MaterialIcons name={icon} size={size} color={color} />}
+      {text && <Text numberOfLines={2} style={[styles.keyText, { color, flexShrink: 1 }]}>{text}</Text>}
+    </Pressable>
+  )
+}
+
 // Track the finger locally. A slider release is one remote command, not a queue of
 // network requests that continue changing the TV after the user lets go.
-function Slider({ label, value, max, step, format, onCommit, disabled = false }: {
+function Slider({ colors, label, value, max, step, format, onCommit, disabled = false }: {
+  colors: Palette
   label: string
   value: number
   max: number
@@ -39,8 +93,8 @@ function Slider({ label, value, max, step, format, onCommit, disabled = false }:
   const [width, setWidth] = useState(0)
   const current = Math.min(max, Math.max(0, preview ?? value))
   const ratio = max > 0 ? current / max : 0
-  const pan = React.useMemo(() => {
-    const at = (x: number) => Math.min(1, Math.max(0, x / Math.max(1, width))) * max
+  const pan = useMemo(() => {
+    const at = (x: number) => Math.round(Math.min(1, Math.max(0, x / Math.max(1, width))) * max * 100) / 100
     return PanResponder.create({
       onStartShouldSetPanResponder: () => !disabled,
       onPanResponderGrant: e => setPreview(at(e.nativeEvent.locationX)),
@@ -54,29 +108,43 @@ function Slider({ label, value, max, step, format, onCommit, disabled = false }:
   }, [width, max, disabled, onCommit])
   return (
     <View className="flex-1">
-      <View className="flex-row items-center justify-between">
-        <NouText className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">{label}</NouText>
-        <NouText className="text-xs font-bold" style={{ fontVariant: ['tabular-nums'] }}>
-          {format(current)}{max > 1 ? ` / ${format(max)}` : ''}
-        </NouText>
+      <View style={[styles.row, { justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }]}>
+        <Text style={[styles.label, { color: colors.secondary }]}>{label}</Text>
+        <Text style={[styles.label, { color: colors.text }]}>
+          {format(current)}{format === clock ? ` / ${format(max)}` : ''}
+        </Text>
       </View>
       <View {...pan.panHandlers} onLayout={e => setWidth(e.nativeEvent.layout.width)}
         accessible accessibilityRole={disabled ? 'progressbar' : 'adjustable'} accessibilityLabel={label}
         accessibilityValue={{ text: format(current) }}
         accessibilityActions={disabled ? [] : [{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={e => onCommit(Math.max(0, Math.min(max, current + (e.nativeEvent.actionName === 'increment' ? step : -step))))}
-        className="h-10 justify-center">
-        <View pointerEvents="none" className="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700">
-          <View className="h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400" style={{ width: `${ratio * 100}%` }} />
+        style={{ height: 44, justifyContent: 'center' }}>
+        <View pointerEvents="none" style={{ height: 8, borderRadius: 4, backgroundColor: colors.track }}>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.accent, width: `${ratio * 100}%` }} />
         </View>
-        {!disabled && <View pointerEvents="none" className="absolute h-4 w-4 rounded-full bg-indigo-600 dark:bg-indigo-300"
-          style={{ left: Math.max(0, width - 16) * ratio }} />}
+        {!disabled && <View pointerEvents="none" style={{ position: 'absolute', width: 22, height: 22, borderRadius: 11,
+          backgroundColor: colors.accent, left: Math.max(0, width - 22) * ratio }} />}
       </View>
     </View>
   )
 }
 
 const percent = (level: number) => `${Math.round(level * 100)} %`
+
+function Level({ colors, label, value, sound, onChange }: {
+  colors: Palette; label: string; value: number; sound?: boolean; onChange: (level: number) => void
+}) {
+  return (
+    <View style={styles.row}>
+      <RemoteKey colors={colors} label={t(sound ? 'web.castQuieter' : 'web.castDimmer')}
+        width={58} height={62} icon={sound ? 'volume-down' : 'brightness-low'} onPress={() => onChange(Math.max(0, value - 0.05))} />
+      <Slider colors={colors} label={label} value={value} max={1} step={0.05} format={percent} onCommit={onChange} />
+      <RemoteKey colors={colors} label={t(sound ? 'web.castLouder' : 'web.castBrighter')}
+        width={58} height={62} icon={sound ? 'volume-up' : 'brightness-high'} onPress={() => onChange(Math.min(1, value + 0.05))} />
+    </View>
+  )
+}
 
 const BUBBLE_MARGIN = 12
 // Room kept under the bubble for the bottom bars of the pages it floats over.
@@ -145,6 +213,10 @@ export function CastRemoteModal() {
   const supported = PKWebModule.castSupported === true
   const status = useValue(cast$.status)
   const open = useValue(cast$.remoteOpen)
+  const light = useValue(settings$.castRemoteLight) === true
+  const colors = light ? white : black
+  const { width } = useWindowDimensions()
+  const [pictureHelp, setPictureHelp] = useState(false)
   const picking = useValue(cast$.pickerOpen)
   const connecting = useValue(cast$.connecting)
   const streams = useValue(cast$.streams)
@@ -202,7 +274,7 @@ export function CastRemoteModal() {
   }, [open, status.connected, release])
 
   if (!supported) return null
-  const close = () => { release(); setRejected(false); cast$.remoteOpen.set(false) }
+  const close = () => { release(); setRejected(false); setPictureHelp(false); cast$.remoteOpen.set(false) }
   const toggle = () => void command(status.playing ? 'pause' : 'play')
   const playLabel = t(status.playing ? 'web.pause' : 'web.play')
   const playIcon = status.playing ? 'pause' : 'play-arrow'
@@ -230,106 +302,131 @@ export function CastRemoteModal() {
   }
   const skip = (ms: number) => seek(Math.max(seekStart, Math.min(span > 0 ? seekEnd : Infinity, position + ms)))
 
+  const pkTv = status.transport === 'PKTube TV'
+  const levels = status.zoomLevels ?? []
+  const primarySize = Math.min(132, Math.round((width - insets.left - insets.right - 50) * 0.38))
+  const muteLabel = t(status.muted ? 'web.castUnmute' : 'web.castMute')
+  const note = [styles.note, { color: colors.secondary }]
+  const side = Math.max(16, insets.left, insets.right)
   return (
-    <Modal visible animationType="slide" onRequestClose={close}>
-      <View className="flex-1 bg-white dark:bg-zinc-950" style={{ paddingTop: insets.top }}>
-        <View className="flex-row items-center gap-3 px-4 py-2">
-          <MaterialButton name="keyboard-arrow-down" size={30} accessibilityLabel={t('web.castMinimize')} onPress={close} />
-          <View className="flex-1">
-            <NouText className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">{t('web.castRemote')}{status.transport ? ` · ${status.transport}` : ''}</NouText>
-            <NouText className="text-lg font-bold" numberOfLines={1}>{status.device || t('web.castDisconnected')}</NouText>
+    <Modal visible animationType="slide" onRequestClose={close} statusBarTranslucent navigationBarTranslucent
+      backdropColor={colors.background}>
+      <StatusBar barStyle={light ? 'dark-content' : 'light-content'} />
+      <View style={{ flex: 1, paddingTop: insets.top, paddingHorizontal: side, backgroundColor: colors.background }}>
+        <View style={[styles.row, { paddingVertical: 8, width: '100%', maxWidth: 570, alignSelf: 'center' }]}>
+          <RemoteKey colors={colors} width={54} icon="keyboard-arrow-down" size={36} label={t('web.castMinimize')} onPress={close} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.secondary, fontSize: 13, fontWeight: '600' }}>
+              {t('web.castRemote')}{status.transport ? ` · ${status.transport}` : ''}
+            </Text>
+            <Text numberOfLines={1} style={{ color: colors.text, fontSize: 19, fontWeight: '700' }}>
+              {status.device || t('web.castDisconnected')}
+            </Text>
           </View>
-          <MaterialIcons name={status.connected ? 'cast-connected' : 'cast'} size={25} color="#818cf8" />
+          <RemoteKey colors={colors} label={t(light ? 'settings.theme.dark' : 'settings.theme.light')} width={54}
+            icon={light ? 'dark-mode' : 'light-mode'} size={25} onPress={() => settings$.castRemoteLight.set(!light)} />
         </View>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingBottom: insets.bottom + 18 }}>
-          {status.connected && <>
-            <View className="flex-1 items-center justify-center gap-3 py-6">
-              <View className="h-20 w-20 items-center justify-center rounded-3xl bg-indigo-100 dark:bg-indigo-950">
-                {boosting ? <NouText className="text-3xl font-bold text-indigo-600 dark:text-indigo-200">2×</NouText>
-                  : <MaterialIcons name={status.mode === 'youtube' ? 'smart-display' : 'live-tv'} size={42} color="#818cf8" />}
-              </View>
-              <NouText numberOfLines={3} className="text-center text-xl font-bold">{status.title || status.videoId || t('web.castWaiting')}</NouText>
-              {(status.buffering || connecting) && <View className="flex-row items-center gap-2">
-                <ActivityIndicator size="small" color="#818cf8" />
-                <NouText className="text-sm text-zinc-500 dark:text-zinc-400">{t('web.castBuffering')}</NouText>
-              </View>}
-            </View>
-            {span > 0 && <View className="flex-row">
-              <Slider value={position - seekStart} max={span} label={t(status.seekEnd == null ? 'web.progress' : 'web.castLiveWindow')}
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{
+          paddingTop: 8, paddingBottom: insets.bottom + 16, alignSelf: 'center', width: '100%', maxWidth: 570, gap: 14,
+        }}>
+          {status.connected ? <>
+            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 23, lineHeight: 28 }} numberOfLines={2}>
+              {status.title || status.videoId || t('web.castWaiting')}
+            </Text>
+            {span > 0 && <View style={{ flexDirection: 'row', marginBottom: -8 }}>
+              <Slider colors={colors} value={position - seekStart} max={span}
+                label={t(status.seekEnd == null ? 'web.progress' : 'web.castLiveWindow')}
                 step={10000} format={clock} onCommit={ms => seek(seekStart + ms)} disabled={!status.seekable} />
             </View>}
-            <View className="flex-row items-center justify-center gap-3 py-2">
-              {status.mode === 'youtube' && <MaterialButton name="skip-previous" accessibilityLabel={t('web.castPrevious')} onPress={() => void command('previous')} />}
-              <MaterialButton name="replay-10" size={32} accessibilityLabel={t('web.castBack')} disabled={!status.seekable}
-                style={{ opacity: status.seekable ? 1 : 0.3 }} onPress={() => skip(-10000)} />
+            <View style={styles.row}>
+              <RemoteKey colors={colors} icon="replay-10" size={44} height={primarySize * 0.78}
+                label={t('web.castBack')} disabled={!status.seekable} onPress={() => skip(-10000)} />
               <Pressable accessibilityRole="button" accessibilityLabel={playLabel} accessibilityHint={canBoost ? t('web.castHold') : undefined}
                 onPress={toggle} delayLongPress={350} onLongPress={canBoost && status.playing ? hold : undefined} onPressOut={release}
-                className={`h-20 w-20 items-center justify-center rounded-full ${boosting ? 'bg-indigo-400' : 'bg-indigo-600'} active:bg-indigo-500`}>
-                <MaterialIcons name={boosting ? 'fast-forward' : playIcon} size={44} color="white" />
+                android_ripple={{ color: '#ffffff40' }}
+                style={{
+                  height: primarySize, width: primarySize, borderRadius: primarySize / 2, alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: colors.active, overflow: 'hidden',
+                }}>
+                {/* Keep the touch on the same native view when the icon changes to 2×. */}
+                <View pointerEvents="none">
+                  {boosting ? <Text style={{ color: 'white', fontSize: 38, fontWeight: '800' }}>2×</Text>
+                    : status.buffering || connecting ? <ActivityIndicator size="large" color="white" accessibilityLabel={t('web.castBuffering')} />
+                    : <MaterialIcons name={playIcon} size={primarySize * 0.57} color="white" />}
+                </View>
               </Pressable>
-              <MaterialButton name="forward-10" size={32} accessibilityLabel={t('web.castForward')} disabled={!status.seekable}
-                style={{ opacity: status.seekable ? 1 : 0.3 }} onPress={() => skip(10000)} />
-              {status.mode === 'youtube' && <MaterialButton name="skip-next" accessibilityLabel={t('web.castNext')} onPress={() => void command('next')} />}
+              <RemoteKey colors={colors} icon="forward-10" size={44} height={primarySize * 0.78}
+                label={t('web.castForward')} disabled={!status.seekable} onPress={() => skip(10000)} />
             </View>
-            {!status.seekable && !status.buffering && <NouText className="pb-2 text-center text-xs text-zinc-500 dark:text-zinc-400">
-              {t('web.castNoSeek')}
-            </NouText>}
-            {!status.buffering && (canBoost || rates.length <= 1) && <NouText className="pb-4 pt-1 text-center text-xs text-zinc-500 dark:text-zinc-400">
-              {t(canBoost ? 'web.castHold' : 'web.castNoRate')}
-            </NouText>}
-            {rates.length > 1 && <View className="mb-5 flex-row flex-wrap justify-center gap-1.5">
-              {rates.map(speed => {
-                const selected = (boosting ? 2 : status.rate) === speed
-                return <Pressable key={speed} disabled={boosting} accessibilityRole="button" accessibilityState={{ selected }}
-                  onPress={() => void command('rate', speed)}
-                  className={`min-w-11 items-center rounded-full px-2 py-3 ${selected ? 'bg-indigo-600' : 'bg-zinc-100 dark:bg-zinc-800'}`}>
-                  <NouText className={`text-sm font-bold ${selected ? 'text-white' : ''}`}>{speed}×</NouText>
-                </Pressable>
-              })}
+            {(status.muteSupported || status.mode === 'youtube') && <View style={styles.row}>
+              {status.mode === 'youtube' && <RemoteKey colors={colors} icon="skip-previous" label={t('web.castPrevious')} onPress={() => void command('previous')} />}
+              {status.muteSupported && <RemoteKey colors={colors} icon={status.muted ? 'volume-off' : 'volume-mute'}
+                label={muteLabel} selected={status.muted} text={status.mode === 'media' ? muteLabel : undefined}
+                onPress={() => void command('mute', status.muted ? 0 : 1)} />}
+              {status.mode === 'youtube' && <RemoteKey colors={colors} icon="skip-next" label={t('web.castNext')} onPress={() => void command('next')} />}
             </View>}
-            {(status.volumeSupported || status.muteSupported) && <View className="mb-2 flex-row items-center gap-2 rounded-2xl bg-zinc-100 px-3 pt-3 dark:bg-zinc-900">
-              <MaterialButton name={status.muted ? 'volume-off' : 'volume-up'} accessibilityRole="button" disabled={!status.muteSupported}
-                accessibilityLabel={t(status.muted ? 'web.castUnmute' : 'web.castMute')} onPress={() => void command('mute', status.muted ? 0 : 1)} />
-              {status.volumeSupported && <Slider label={t('web.castVolume')} value={status.volume ?? 0} max={1} step={0.05} format={percent} onCommit={volume} />}
-            </View>}
-            {status.brightness != null && <View className="mb-2 flex-row items-center gap-2 rounded-2xl bg-zinc-100 px-3 pt-3 dark:bg-zinc-900">
-              <View className="w-11 items-center"><MaterialIcons name="brightness-6" color="#818cf8" size={24} /></View>
-              <Slider label={t('web.castBrightness')} value={status.brightness} max={1} step={0.05} format={percent} onCommit={brightness} />
-            </View>}
-            {status.mode === 'media' && streams.length > 1 && <View className="pt-3">
-              <NouText className="pb-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">{t('web.castQuality')}</NouText>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-                {streams.map(stream => {
-                  const selected = status.url === stream.url
-                  return <Pressable key={stream.url} accessibilityRole="button" accessibilityState={{ selected }} disabled={selected || connecting}
-                    onPress={() => { release(); void castWebStream(stream, { positionMs: position, rate: status.rate, deviceId: status.deviceId }) }}
-                    className={`rounded-full px-3 py-3 ${selected ? 'bg-indigo-600' : 'bg-zinc-100 dark:bg-zinc-800'}`}>
-                    <NouText className={`text-xs font-semibold ${selected ? 'text-white' : ''}`}>{stream.label || streamLabel(stream.url) || stream.title}</NouText>
-                  </Pressable>
+            {status.volumeSupported && <Level colors={colors} sound label={t('web.castVolume')} value={status.volume ?? 0} onChange={volume} />}
+            {!status.seekable && !status.buffering && <Text style={note}>{t('web.castNoSeek')}</Text>}
+            {rates.length > 1 ? <View style={{ gap: 8 }}>
+              <View style={[styles.row, { flexWrap: 'wrap', justifyContent: 'space-between', gap: 2 }]}>
+                <Text style={[styles.label, { color: colors.text }]}>{t('web.castSpeed')}</Text>
+                {canBoost && <Text style={note}>{t('web.castHold')}</Text>}
+              </View>
+              <View style={styles.grid}>
+                {rates.map(speed => <RemoteKey key={speed} colors={colors} columns={3} disabled={boosting}
+                  selected={(boosting ? 2 : status.rate) === speed} label={`${speed}×`} text={`${speed}×`}
+                  onPress={() => void command('rate', speed)} />)}
+              </View>
+            </View> : !status.buffering && <Text style={note}>{t('web.castNoRate')}</Text>}
+            {status.brightness != null && <Level colors={colors} label={t(pkTv ? 'web.castImageBrightness' : 'web.castBrightness')}
+              value={status.brightness} onChange={brightness} />}
+            {levels.length > 0 && <View style={{ gap: 8 }}>
+              <Text style={[styles.label, { color: colors.text }]}>{t('web.castPicture')}</Text>
+              <View style={styles.grid}>
+                {levels.map(value => {
+                  const label = value === -1 ? t('web.castFullWidth') : value === -2 ? t('web.castFullHeight')
+                    : pkTv && value === 0 ? t('web.castFit') : pkTv && value === 100 ? t('web.castFill') : `${value} %`
+                  return <RemoteKey key={value} colors={colors} label={label} text={label} columns={pkTv || value < 0 ? 2 : 3}
+                    selected={value === status.zoom} onPress={() => void command('zoom', value)} />
                 })}
-              </ScrollView>
+              </View>
+              {pkTv && <View style={{ flexDirection: 'row' }}>
+                <Slider colors={colors} label={t('web.castPictureFine')} step={5} value={status.zoomProgress ?? 0} max={100}
+                  format={value => `${Math.round(value)} %`} onCommit={value => void command('zoom', Math.round(value))} />
+              </View>}
             </View>}
-            {canSend && <Pressable disabled={connecting} accessibilityRole="button"
-              onPress={() => { release(); void castActiveYouTubeVideo(ui$.webview.peek(), activePageUrl, status.deviceId) }}
-              className="mt-3 flex-row items-center justify-center gap-2 rounded-full bg-indigo-600 px-4 py-3">
-              <MaterialIcons name="cast" size={18} color="white" />
-              <NouText className="text-sm font-bold text-white">{t('web.castCurrentVideo')}</NouText>
+            {status.mode === 'media' && streams.length > 1 && <View style={{ gap: 8 }}>
+              <Text style={[styles.label, { color: colors.text }]}>{t('web.castQuality')}</Text>
+              <View style={styles.grid}>
+                {streams.map((stream, index) => {
+                  const selected = status.url === stream.url
+                  const label = stream.label || streamLabel(stream.url) || `${index + 1}`
+                  return <RemoteKey key={stream.url} colors={colors} columns={2} label={label} text={label} selected={selected}
+                    disabled={connecting} onPress={() => {
+                      if (selected) return
+                      release()
+                      void castWebStream(stream, { positionMs: position, rate: status.rate, deviceId: status.deviceId })
+                    }} />
+                })}
+              </View>
+            </View>}
+            {canSend && <View style={styles.row}>
+              <RemoteKey colors={colors} label={t('web.castCurrentVideo')} disabled={connecting} text={t('web.castCurrentVideo')} icon="cast"
+                onPress={() => { release(); void castActiveYouTubeVideo(ui$.webview.peek(), activePageUrl, status.deviceId) }} />
+            </View>}
+            {!pkTv && (!levels.length || status.brightness == null) && <Pressable accessibilityRole="button"
+              accessibilityState={{ expanded: pictureHelp }} onPress={() => setPictureHelp(!pictureHelp)} style={{ paddingVertical: 12, gap: 10 }}>
+              <Text style={[styles.note, { color: colors.accent }]}>{t('web.castPictureHelp')}</Text>
+              {pictureHelp && <Text style={note}>{t('web.castPictureHint')}</Text>}
             </Pressable>}
-            {rejected && <NouText accessibilityLiveRegion="polite" className="pt-2 text-center text-sm text-red-500">{t('web.castRejected')}</NouText>}
-            <Pressable onPress={() => { release(); void command('disconnect').then(close) }} accessibilityRole="button"
-              className="mt-4 flex-row items-center justify-center gap-2 self-center rounded-full px-5 py-3 active:bg-zinc-100 dark:active:bg-zinc-800">
-              <MaterialIcons name="stop-circle" size={21} color="#e5484d" />
-              <NouText className="text-sm font-semibold text-red-600 dark:text-red-400">{t('web.castDisconnect')}</NouText>
-            </Pressable>
-          </>}
-          {!status.connected && <View className="flex-1 items-center justify-center gap-3 py-10">
-            <MaterialIcons name="cast" size={44} color="#818cf8" />
-            <NouText className="text-center text-base text-zinc-500 dark:text-zinc-400">
-              {status.error
-                ? t(castErrorKey(status.error), { device: status.device || t('web.castDevice') })
-                : t('web.castDisconnected')}
-            </NouText>
-          </View>}
+            {rejected && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.danger }]}>{t('web.castRejected')}</Text>}
+            <View style={styles.row}>
+              <RemoteKey colors={colors} stop label={t('web.castDisconnect')} text={t('web.castDisconnect')} icon="stop-circle"
+                onPress={() => { release(); void command('disconnect').then(close) }} />
+            </View>
+          </> : <Text style={note}>{status.error
+            ? t(castErrorKey(status.error), { device: status.device || t('web.castDevice') })
+            : t('web.castDisconnected')}</Text>}
         </ScrollView>
       </View>
     </Modal>
