@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.168** · Android · arm64
+Version **2026.12.169** · Android · arm64
 
 Casting finds televisions on the network, with a device picker and a full-screen remote inside the app, without third-party apps or Google Play Services. Depending on the receiver and stream, the remote offers play/pause, 10-second skips, seeking, volume, speed and stream selection.
 
@@ -15,6 +15,8 @@ Download the `arm64` APK from the [latest PKTube release](https://github.com/mon
 See the [changelog](CHANGELOG.md) for the release history.
 
 ## Features
+
+- **YouTube player**: the fullscreen button forces landscape; exiting returns to the list in portrait. To switch by turning your phone, leave **Settings → YouTube → Playback & display → Automatic fullscreen in landscape** and Android auto-rotate on.
 
 - Background playback and ad blocking.
 - Local library and history, with no sign-in required.

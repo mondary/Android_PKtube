@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { parseHTML } from 'linkedom'
-import { attachPlayerGestureListeners, isPlayerGesturesSupported } from './player-gestures'
+import { attachPlayerGestureListeners, isPlayerGesturesSupported, rotateWatchPlayer } from './player-gestures'
 
 function createTouchEvent(
   EventCtor: typeof Event,
@@ -57,6 +57,7 @@ function setupDom(options: {
   const { document, window } = parseHTML(html, { innerWidth, innerHeight, ...pageGlobals })
   const parsedUrl = new URL(url)
   Object.defineProperty(document, 'location', { value: parsedUrl, configurable: true })
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
 
   const playerContainer = document.getElementById('player-container-id')!
   let fsClicks = 0
@@ -107,6 +108,55 @@ function swipe(
   target.dispatchEvent(end)
   return { start, move, end }
 }
+
+describe('watch rotation', () => {
+  const pageGlobals = { NouTubeI: { canRotatePlayer: () => true } }
+
+  test('turning sideways enters once, turning upright exits, also on wide screens', () => {
+    const page = setupDom({ pageGlobals, innerWidth: 1300 })
+    rotateWatchPlayer(page.document, page.window, true)
+    expect(page.getFsClicks()).toBe(1)
+    Object.defineProperty(page.document, 'fullscreenElement', { value: page.playerContainer })
+    rotateWatchPlayer(page.document, page.window, true)
+    expect(page.getFsClicks()).toBe(1)
+    rotateWatchPlayer(page.document, page.window, false)
+    expect(page.getExitFullscreenCalls()).toBe(1)
+    page.detach()
+  })
+
+  test('controls hidden: requests fullscreen on the player itself', () => {
+    const page = setupDom({ pageGlobals, hasFullscreenButton: false })
+    rotateWatchPlayer(page.document, page.window, true)
+    expect(page.getRequestFullscreenCalls()).toBe(1)
+    page.detach()
+  })
+
+  test('ignores manual locks, hidden pages, PiP and mini players', () => {
+    for (const options of [
+      { pageGlobals: { NouTubeI: { canRotatePlayer: () => false } } },
+      { pageGlobals: { ...pageGlobals, NouTubeBackground: true } },
+      { pageGlobals: { ...pageGlobals, NouTubePip: true } },
+      { pageGlobals: { ...pageGlobals, NouTubeAllowFullscreen: false } },
+      { pageGlobals, extraHtml: '<div id="_nou_lock_overlay"></div>' },
+      { pageGlobals, url: 'https://m.youtube.com/' },
+    ]) {
+      const page = setupDom(options)
+      // linkedom's window proxy drops false (NouTubeAllowFullscreen).
+      const win = options.pageGlobals as unknown as Window
+      rotateWatchPlayer(page.document, win, true)
+      expect(page.getFsClicks()).toBe(0)
+      Object.defineProperty(page.document, 'fullscreenElement', { value: page.playerContainer })
+      rotateWatchPlayer(page.document, win, false)
+      expect(page.getExitFullscreenCalls()).toBe(0)
+      page.detach()
+    }
+    const mini = setupDom({ pageGlobals })
+    mini.document.documentElement.classList.add('_nou_native_mini')
+    rotateWatchPlayer(mini.document, mini.window, true)
+    expect(mini.getFsClicks()).toBe(0)
+    mini.detach()
+  })
+})
 
 describe('player gestures', () => {
   test('swiping up on the watch player enters fullscreen and marks intent', () => {

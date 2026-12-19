@@ -551,6 +551,10 @@ class NouTubeViewModule : Module() {
         view.setPullToRefreshEnabled(enabled)
       }
 
+      Prop("watchOrientation") { view: NouTubeView, mode: String ->
+        view.setWatchOrientation(mode)
+      }
+
       Prop("recoverBlankHome") { view: NouTubeView, enabled: Boolean ->
         view.recoverBlankHome = enabled
       }

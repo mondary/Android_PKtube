@@ -1,0 +1,4 @@
+<ul>
+<li>YouTube: the fullscreen button switches to landscape and exiting returns to the portrait list, even when the phone is held sideways.</li>
+<li>Turn the phone sideways for fullscreen and upright for the list. This follows Android auto-rotate and can be turned off in Settings → YouTube → Playback &amp; display. After exiting manually, hold the phone upright before turning it sideways again.</li>
+</ul>

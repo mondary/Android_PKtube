@@ -45,6 +45,10 @@ class NouJsInterface(private val context: Context, private val view: NouTubeView
   fun canAutoResume(token: String?): Boolean =
     if (view.isBridgeTokenValid(token)) view.canAutoResume() else false
 
+  @JavascriptInterface
+  fun canRotatePlayer(token: String?, landscape: Boolean): Boolean =
+    view.isBridgeTokenValid(token) && view.pendingRotation == landscape
+
   // The media stream is stepped, not continuous, so the panel drives it by
   // index instead of by percent.
   @JavascriptInterface

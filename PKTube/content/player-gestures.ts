@@ -101,6 +101,24 @@ function exitFullscreen(doc: Document) {
   }
 }
 
+// Keep the request synchronous with screen.orientation.change: Chromium
+// permits fullscreen during that event even without a recent tap.
+export function rotateWatchPlayer(doc: Document, win: Window, landscape: boolean) {
+  if (
+    win.NouTubePip || win.NouTubeBackground || win.NouTubeAllowFullscreen === false ||
+    doc.visibilityState !== 'visible' || doc.location.pathname !== '/watch' ||
+    doc.documentElement.classList.contains('_nou_native_mini') || doc.getElementById('_nou_lock_overlay') ||
+    !win.NouTubeI?.canRotatePlayer?.(win.NouTubeToken ?? '', landscape)
+  ) return
+
+  if (!landscape) {
+    exitFullscreen(doc)
+  } else if (!getFullscreenElement(doc)) {
+    const player = doc.querySelector(PLAYER_SELECTOR)
+    if (player) enterFullscreen(doc, win, player)
+  }
+}
+
 // The brightness and volume gestures own the side zones of the fullscreen
 // player (gestures-v9). They stop such a touch before it reaches these
 // listeners; this is their rule once more, so that the two can never disagree:

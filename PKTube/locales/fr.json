@@ -454,7 +454,9 @@
     "disableAutoplay": "Désactiver la lecture automatique",
     "disableAutoplayHint": "Désactivez l'option « Lecture automatique » sur YouTube pour empêcher l'affichage des vidéos recommandées. La lecture des files d'attente et des playlists se poursuit.",
     "forceLandscape": "Forcer l'orientation paysage",
-    "forceLandscapeDescription": "Veillez à ce que l'application reste en mode paysage sur les téléphones, même lorsque la rotation automatique est désactivée. Android peut ne pas tenir compte de ce paramètre sur les tablettes et les appareils pliables dépliés.",
+    "forceLandscapeDescription": "Garder l’application en paysage en dehors du lecteur YouTube. Android peut ignorer ce réglage sur les tablettes et les téléphones dépliés.",
+    "autoFullscreenOnRotate": "Plein écran automatique en paysage",
+    "autoFullscreenOnRotateHint": "Si la rotation automatique d’Android est activée, tournez le téléphone pour passer en plein écran et redressez-le pour revenir à la liste. Les boutons fonctionnent dans tous les cas.",
     "feedPosts": "Publications de la communauté dans le fil d'actualité",
     "feedPostsDescription": "Inclut les publications de chaque chaîne enregistrée. L'actualisation des flux consomme davantage de données.",
     "playerResize": {

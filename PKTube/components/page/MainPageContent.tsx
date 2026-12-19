@@ -510,6 +510,11 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   // Shrunk to its mini player, the browser is a corner of the YouTube page, not a page of its own.
   const webMini = useValue(ui$.webMini)
   const webShown = webOpen && !webMini
+  const autoFullscreenOnRotate = useValue(settings$.autoFullscreenOnRotate)
+  const settingsOpen = useValue(ui$.settingsModalOpen)
+  const watchOrientation = !isAndroid || webShown || pictureInPicture
+    ? 'off'
+    : autoFullscreenOnRotate && !settingsOpen ? 'auto' : 'manual'
   const pullToRefreshEnabled = useValue(settings$.pullToRefreshEnabled)
   const defaultZoom = useValue(settings$.defaultZoom)
   const customUserAgent = useValue(settings$.userAgent)
@@ -1378,6 +1383,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
         }}
         useragent={userAgent}
         pullToRefreshEnabled={false}
+        watchOrientation={playerFull && playerUrl ? watchOrientation : 'off'}
         textZoom={defaultZoom}
         scriptOnStart={`window.isAndroid = true;\n${splitRolePrelude(splitWatchView, 'player', playerMini)}window.NouTubePlayerWarmup = window.NouTubePlayerWarmup || ${!playerUrl};\n${preludeJs}\n${contentJs}`}
         userScriptsOnStart={userScriptsOnStart}
@@ -1429,6 +1435,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
                 useragent={userAgent}
                 pullToRefreshEnabled={pullToRefreshEnabled}
                 recoverBlankHome={isAndroid || undefined}
+                watchOrientation={isAndroid && !splitWatchView && isWatchUrl(currentPageUrl) ? watchOrientation : 'off'}
                 textZoom={defaultZoom}
                 scriptOnStart={`window.isAndroid = true;\n${splitRolePrelude(splitWatchView, 'browse')}\n${preludeJs}\n${contentJs}`}
                 userScriptsOnStart={userScriptsOnStart}

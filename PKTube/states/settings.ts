@@ -128,6 +128,7 @@ export interface SettingsSnapshot {
   keepHistory: boolean
   replaceWatchNavigation: boolean
   forceLandscape: boolean
+  autoFullscreenOnRotate: boolean
   miniPlayer: boolean
   // Where the mini player was last dropped, as fractions of the room it can
   // move in, so it lands in the same spot after a rotation or resize.
@@ -242,6 +243,9 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     : []
   if (typeof data.forceLandscape !== 'boolean') {
     data.forceLandscape = false
+  }
+  if (typeof data.autoFullscreenOnRotate !== 'boolean') {
+    data.autoFullscreenOnRotate = true
   }
   if (data.headerPosition !== 'bottom') {
     data.headerPosition = 'top'
@@ -552,6 +556,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   keepHistory: typeof value?.keepHistory === 'boolean' ? value.keepHistory : true,
   replaceWatchNavigation: Boolean(value?.replaceWatchNavigation),
   forceLandscape: value?.forceLandscape === true,
+  autoFullscreenOnRotate: value?.autoFullscreenOnRotate !== false,
   miniPlayer: typeof value?.miniPlayer === 'boolean' ? value.miniPlayer : isAndroid,
   pkMiniPlayerV1: true,
   miniPlayerPosition: getMiniPlayerPosition(value),
@@ -705,6 +710,7 @@ export const settings$ = observable<Store>({
   keepHistory: true,
   replaceWatchNavigation: false,
   forceLandscape: false,
+  autoFullscreenOnRotate: true,
   miniPlayer: isAndroid,
   miniPlayerPosition: { x: 1, y: 1 },
   pictureInPicture: true,

@@ -12,6 +12,7 @@ interface NouTubeI {
   getVolumeIndex?: (token: string) => number
   setVolumeIndex?: (token: string, index: number) => void
   canAutoResume?: (token: string) => boolean
+  canRotatePlayer?: (token: string, landscape: boolean) => boolean
   setPictureInPictureVideo?: (token: string, width: number, height: number) => void
   setScreenLocked?: (token: string, locked: boolean) => void
   openExternalLink?: (token: string, url: string) => boolean
@@ -34,6 +35,7 @@ declare global {
     // page itself always reports "visible" (see NouWebView).
     NouTubeBackground?: boolean
     NouTubePip?: boolean
+    NouTubeAllowFullscreen?: boolean
     // Timestamp of the last explicit fullscreen request; see content/player.ts.
     NouTubeFsIntent?: number
     NouTube: any

@@ -507,7 +507,9 @@
     "watchHistory": "Watch history",
     "replaceWatchNavigation": "Back skips watched videos",
     "forceLandscape": "Force landscape orientation",
-    "forceLandscapeDescription": "Keep the app in landscape on phones, even when auto-rotate is off. Android may ignore this on tablets and unfolded foldables.",
+    "forceLandscapeDescription": "Keep the app in landscape outside the YouTube player. Android may ignore this on tablets and unfolded foldables.",
+    "autoFullscreenOnRotate": "Automatic fullscreen in landscape",
+    "autoFullscreenOnRotateHint": "With Android auto-rotate on, turn your phone sideways for fullscreen and upright to return to the list. The buttons work either way.",
     "theme": {
       "label": "Theme",
       "system": "System",

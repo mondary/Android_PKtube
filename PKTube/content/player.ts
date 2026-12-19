@@ -7,6 +7,7 @@ import { playbackRates } from '../lib/playback-rate'
 import { applyCaptionFontScale } from './captions'
 import { applyAutoplayPolicy } from './autoplay'
 import { bindPlayerMedia, isPreviewPlayback, readPlayerProgress } from './player-progress'
+import { rotateWatchPlayer } from './player-gestures'
 import { installPkMarkStyle, pkMarkHtml } from './pk-mark'
 
 export let player: any
@@ -479,18 +480,15 @@ export function handleVideoPlayer(el: any) {
   }
 }
 
-// The native shell force-rotates fullscreen to landscape, but only when the
-// user asked for fullscreen explicitly: tapping the player's fullscreen button
-// or rotating the device. YouTube's own gestures (pulling the comment sheet
-// down on /watch) also enter fullscreen, and rotating the phone for those is a
-// surprise, so mark the explicit path and let onShowCustomView read the mark.
+// Outside the watch page the native shell distinguishes a button tap
+// from an implicit fullscreen entry (for example a YouTube sheet gesture).
 document.addEventListener(
   'click',
   (event) => {
     // .fullscreen-icon is the mobile player's button; .ytp-fullscreen-button
     // the one the desktop and embed players use.
     const target = event.target as Element | null
-    if (target?.closest?.('.fullscreen-icon, .ytp-fullscreen-button')) {
+    if (!document.fullscreenElement && target?.closest?.('.fullscreen-icon, .ytp-fullscreen-button')) {
       window.NouTubeFsIntent = Date.now()
     }
   },
@@ -502,6 +500,10 @@ document.addEventListener(
 // backgrounded attaches the player to a stopped activity and playback stops
 // (#402).
 screen.orientation.addEventListener('change', (event) => {
+  if (window.isAndroid && !window.NouTubeIOS) {
+    rotateWatchPlayer(document, window, screen.orientation.type.startsWith('landscape'))
+    return
+  }
   if (
     window.NouTubePip ||
     window.NouTubeBackground ||

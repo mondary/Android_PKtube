@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.169] - 2026-12-19
+
+### Added
+
+- **YouTube → Lecture et affichage → Plein écran automatique en paysage** : tournez le téléphone pour agrandir la vidéo et redressez-le pour retrouver la liste. Activée par défaut, cette option respecte le verrouillage de rotation d’Android.
+
+### Changed
+
+- **Lecteur YouTube** : le bouton plein écran force le paysage et la sortie force le portrait. Même si vous gardez le téléphone à l’horizontale, la liste reste en portrait jusqu’à ce que vous redressiez le téléphone puis le tourniez à nouveau.
+
 ## [2026.12.168] - 2026-12-16
 
 ### Added

@@ -890,6 +890,15 @@ export const SettingsYouTubeContent = () => {
       <View className="mt-8">
         <SettingsSection label={t('settings.preferencesPlayback')}>
           <View className={surfaceCls}>
+            {isAndroid && (
+              <SettingsToggleRow
+                label={t('settings.autoFullscreenOnRotate')}
+                description={t('settings.autoFullscreenOnRotateHint')}
+                icon="screen-rotation"
+                value={settings.autoFullscreenOnRotate}
+                onPress={() => settings$.autoFullscreenOnRotate.set(!settings.autoFullscreenOnRotate)}
+              />
+            )}
             <SettingsToggleRow
               label={t('settings.disableAutoplay')}
               description={t('settings.disableAutoplayHint')}

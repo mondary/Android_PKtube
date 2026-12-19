@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.168** · Android · arm64
+Version **2026.12.169** · Android · arm64
 
 La diffusion Cast cherche elle-même les télévisions du réseau, avec un sélecteur et une télécommande plein écran dans l’application, sans application tierce ni Google Play Services. Selon les capacités du récepteur et du flux, elle propose lecture/pause, sauts de 10 secondes, progression, volume, vitesse et choix de flux.
 
@@ -17,6 +17,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 ## Fonctionnalités
 
 - Lecture en arrière-plan et blocage des publicités.
+- **Lecteur YouTube** : le bouton plein écran force le paysage, la sortie ramène à la liste en portrait. Pour passer de l’un à l’autre en tournant le téléphone, laissez activés **Paramètres → YouTube → Lecture et affichage → Plein écran automatique en paysage** et la rotation automatique d’Android.
 - Bibliothèque et historique locaux, sans connexion obligatoire.
 - Téléchargement de vidéos et lecteur des flux RSS des chaînes YouTube.
 - Chat en direct, piste audio originale, masquage des Shorts et styles CSS personnalisés.

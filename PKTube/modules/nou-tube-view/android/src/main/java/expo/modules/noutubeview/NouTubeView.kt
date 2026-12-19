@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.ActivityInfo
+import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
@@ -95,12 +96,8 @@ internal const val FULLSCREEN_PORTRAIT_VIDEO = 0
 internal const val FULLSCREEN_LANDSCAPE_EXPLICIT = 1
 internal const val FULLSCREEN_LANDSCAPE_GESTURE = 2
 
-// Only an explicit fullscreen request rotates the device. Portrait videos keep
-// the user orientation because forcing them back to portrait on rotation fights
-// the web player's orientation-driven fullscreen handling and makes it enter and
-// exit fullscreen repeatedly; YouTube's own gestures keep it because the user
-// never asked to leave portrait. Half-open folds and multi-window mode also
-// keep it: a landscape request can letterbox the app inside a portrait display.
+// Outside the watch page, keep the site's orientation for implicit entries
+// and vertical videos. A watch page has its own list/fullscreen policy.
 internal fun fullscreenOrientationFor(mode: Int, preserveOrientation: Boolean = false): Int =
   if (mode == FULLSCREEN_LANDSCAPE_EXPLICIT && !preserveOrientation) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
   else ActivityInfo.SCREEN_ORIENTATION_USER
@@ -321,12 +318,6 @@ class NouWebView @JvmOverloads constructor(context: Context, attrs: AttributeSet
   }
 }
 
-class NouOrientationListener(context: Context, private val view: NouTubeView) : OrientationEventListener(context) {
-  override fun onOrientationChanged(orientation: Int) {
-    view.onOrientationChanged(orientation)
-  }
-}
-
 class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   private val onLoad by EventDispatcher()
   internal val onMessage by EventDispatcher()
@@ -481,7 +472,17 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   private var pullToRefreshEnabled = true
   private var cutoutLeft = 0
   private var cutoutRight = 0
-  private lateinit var orientationListener: NouOrientationListener
+  private var orientationListener: OrientationEventListener? = null
+  // A page in the middle of navigation may have no player to accept the
+  // request. Don't leave a landscape list (or portrait fullscreen) behind.
+  private val rotationTimeout = Runnable { fullscreenOrientation.cancelPendingRotation() }
+  private val rotationSetting = object : ContentObserver(windowTrackingHandler) {
+    override fun onChange(selfChange: Boolean) = refreshWatchOrientation()
+  }
+  private var observingRotation = false
+  private var watchMode = "off"
+  @Volatile internal var pendingRotation: Boolean? = null
+    private set
   private val swipeRefreshLayout = SwipeRefreshLayout(context).apply {
     layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
     isEnabled = true
@@ -979,13 +980,15 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
             container,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
           )
-          webView.evaluateJavascript(FULLSCREEN_MODE_JS) { result ->
-            if (customView !== view) {
-              return@evaluateJavascript
+          if (fullscreenOrientation.watching) {
+            fullscreenOrientation.enter(FULLSCREEN_LANDSCAPE_EXPLICIT)
+          } else {
+            webView.evaluateJavascript(FULLSCREEN_MODE_JS) { result ->
+              if (customView !== view) return@evaluateJavascript
+              startWindowTracking()
+              fullscreenOrientation.onMultiWindowModeChanged(activity.isInMultiWindowMode)
+              fullscreenOrientation.enter(result?.toIntOrNull() ?: FULLSCREEN_LANDSCAPE_GESTURE)
             }
-            startWindowTracking()
-            fullscreenOrientation.onMultiWindowModeChanged(activity.isInMultiWindowMode)
-            fullscreenOrientation.enter(result?.toIntOrNull() ?: FULLSCREEN_LANDSCAPE_GESTURE)
           }
 
           // https://stackoverflow.com/a/64828067
@@ -998,8 +1001,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
         override fun onHideCustomView() {
           clearScreenLock()
           fullscreenOrientation.exit()
-          nouOrientationPolicy.exitFullscreen(this@NouTubeView)
-          if (::orientationListener.isInitialized) orientationListener.disable()
+          if (fullscreenOrientation.watching) refreshWatchOrientation() else releaseOrientation()
           val fullscreenView = customView
           fullscreenView?.setKeepScreenOn(false)
           customView = null
@@ -1015,8 +1017,6 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
           window.attributes = window.attributes.apply {
             screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
           }
-          activity.requestedOrientation = nouOrientationPolicy.orientationFor()
-
           val controller = WindowCompat.getInsetsController(window, window.decorView)
           controller.show(WindowInsetsCompat.Type.systemBars())
           controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
@@ -1074,6 +1074,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
       return
     }
     isWindowInBackground = inBackground
+    refreshWatchOrientation()
     webView.evaluateJavascript("window.NouTubeBackground = $isWindowInBackground", null)
     if (!inBackground) {
       NouPictureInPicture.onWindowVisible()
@@ -1180,8 +1181,6 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     bindContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
     serviceConnection = connection
     activeServiceConnection = connection
-
-    orientationListener = NouOrientationListener(activity, this)
   }
 
   fun loadInitialUrl(url: String) {
@@ -1263,19 +1262,66 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     post { NouPictureInPicture.setVideo(this, width, height) }
   }
 
+  internal fun setWatchOrientation(mode: String) {
+    watchMode = mode
+    refreshWatchOrientation()
+  }
+
+  private fun refreshWatchOrientation() {
+    val active = trackedActivity != null && watchMode != "off"
+    val automatic = active && watchMode == "auto" && !isWindowInBackground && hasWindowFocus() &&
+      screenLockBackCallback == null
+    val resolver = context.contentResolver
+    if (automatic != observingRotation) {
+      if (automatic) {
+        resolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION),
+          false, rotationSetting)
+      } else {
+        resolver.unregisterContentObserver(rotationSetting)
+      }
+      observingRotation = automatic
+    }
+    val enabled = automatic && Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+    fullscreenOrientation.updateWatch(active, automatic, enabled)
+    if (!active && customView == null) releaseOrientation()
+  }
+
+  override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+    super.onWindowFocusChanged(hasWindowFocus)
+    refreshWatchOrientation()
+  }
+
   private fun applyFullscreenOrientation(activity: Activity, orientation: Int) {
     nouOrientationPolicy.fullscreen(this) { fullscreenOrientation.reapply() }
-    activity.requestedOrientation = nouOrientationPolicy.orientationFor(orientation)
-    // initService can run before Expo has an activity. Fullscreen orientation
-    // still works then; only the optional sensor listener is unavailable.
-    if (!::orientationListener.isInitialized) return
-    if (!nouOrientationPolicy.forceLandscape &&
-      orientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE &&
-      Settings.System.getInt(activity.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
-    ) {
-      orientationListener.enable()
-    } else {
-      orientationListener.disable()
+    pendingRotation = fullscreenOrientation.pendingRotation
+    windowTrackingHandler.removeCallbacks(rotationTimeout)
+    if (pendingRotation != null) windowTrackingHandler.postDelayed(rotationTimeout, 2500)
+    val target = if (fullscreenOrientation.watching) orientation else nouOrientationPolicy.orientationFor(orientation)
+    if (activity.requestedOrientation != target) activity.requestedOrientation = target
+    listenForRotation(fullscreenOrientation.listening)
+  }
+
+  private fun listenForRotation(enabled: Boolean) {
+    if (!enabled) {
+      orientationListener?.disable()
+      orientationListener = null
+    } else if (orientationListener == null) {
+      // OrientationEventListener caches its last angle across disable/enable.
+      // A fresh listener always supplies the starting pose on resume.
+      orientationListener = object : OrientationEventListener(context) {
+        override fun onOrientationChanged(orientation: Int) {
+          fullscreenOrientation.onOrientationChanged(orientation)
+        }
+      }.also { it.enable() }
+    }
+  }
+
+  private fun releaseOrientation() {
+    pendingRotation = null
+    windowTrackingHandler.removeCallbacks(rotationTimeout)
+    listenForRotation(false)
+    if (nouOrientationPolicy.exitFullscreen(this)) {
+      currentActivity?.requestedOrientation = nouOrientationPolicy.orientationFor()
     }
   }
 
@@ -1296,6 +1342,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     trackedActivity = activity
     nouOrientationPolicy.reapplyForced { activity.requestedOrientation = it }
     fullscreenOrientation.onMultiWindowModeChanged(activity.isInMultiWindowMode)
+    refreshWatchOrientation()
     (activity as? OnMultiWindowModeChangedProvider)?.addOnMultiWindowModeChangedListener(multiWindowListener)
     windowLayoutJob = CoroutineScope(Dispatchers.Main.immediate).launch {
       WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity).collect { info ->
@@ -1311,6 +1358,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     windowLayoutJob = null
     (trackedActivity as? OnMultiWindowModeChangedProvider)?.removeOnMultiWindowModeChangedListener(multiWindowListener)
     trackedActivity = null
+    refreshWatchOrientation()
   }
 
   override fun onAttachedToWindow() {
@@ -1350,6 +1398,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
         screenLockBackCallback = callback
         activity.onBackPressedDispatcher.addCallback(activity, callback)
       }
+      refreshWatchOrientation()
     }
   }
 
@@ -1407,16 +1456,6 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
     }
   }
 
-  fun onOrientationChanged(orientation: Int) {
-    val activity = currentActivity
-    if (!nouOrientationPolicy.forceLandscape &&
-      activity?.getRequestedOrientation() == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE &&
-      (orientation in 70..110 || orientation in 250..290)
-    ) {
-      activity?.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER)
-    }
-  }
-
   fun exit() {
     service?.exit()
   }
@@ -1439,8 +1478,7 @@ class NouTubeView(context: Context, appContext: AppContext) : ExpoView(context, 
   fun destroyService() {
     stopWindowTracking()
     fullscreenOrientation.exit()
-    nouOrientationPolicy.exitFullscreen(this)
-    if (::orientationListener.isInitialized) orientationListener.disable()
+    releaseOrientation()
     retryHandler.removeCallbacksAndMessages(null)
     cancelHomeCheck()
     if (mediaSessionOwner === this) {

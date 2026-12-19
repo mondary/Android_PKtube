@@ -2,8 +2,8 @@ package expo.modules.noutubeview
 
 import android.content.pm.ActivityInfo
 
-// All access is on the UI thread. The app preference outranks the temporary
-// fullscreen request, including its sensor-driven release and window policy.
+// All access is on the UI thread. The watch page owns the activity while
+// visible; other pages use the app preference, including during fullscreen.
 internal class AppOrientationPolicy {
   var forceLandscape = false
     private set
@@ -33,15 +33,15 @@ internal class AppOrientationPolicy {
     restoreFullscreen = restore
   }
 
-  fun exitFullscreen(owner: Any) {
-    if (fullscreenOwner !== owner) return
+  fun exitFullscreen(owner: Any): Boolean {
+    if (fullscreenOwner !== owner) return false
     fullscreenOwner = null
     restoreFullscreen = null
+    return true
   }
 
   fun reapplyForced(applyOrientation: (Int) -> Unit) {
-    // Do not re-lock a normal fullscreen session after its sensor released it.
-    if (forceLandscape) applyOrientation(orientationFor())
+    if (forceLandscape) restoreFullscreen?.invoke() ?: applyOrientation(orientationFor())
   }
 }
 
