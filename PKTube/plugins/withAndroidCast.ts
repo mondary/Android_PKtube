@@ -5,14 +5,15 @@ import { withAndroidManifest } from '@expo/config-plugins/build/plugins/android-
  * PKTube casting plumbing. PKTube talks to the receivers itself (CASTV2 over
  * TLS, DIAL over HTTP, discovery through NsdManager and SSDP), so no Cast SDK
  * options provider is needed; what the network code needs is:
- * - the local network permission Android 16 asks for before any LAN access
- * - the multicast permission, for the SSDP search that finds DIAL televisions
+ * - multicast for Cast, DIAL and DLNA discovery
+ * - Wi-Fi state for the lock held during playback
+ * For target SDK 36, INTERNET grants LAN access. ACCESS_LOCAL_NETWORK and
+ * its runtime prompt apply only once we target SDK 37.
  */
 const withCastManifest: ConfigPlugin = (config) =>
   withAndroidManifest(config, (config) => {
     const manifest = config.modResults.manifest
     const wanted = [
-      'android.permission.ACCESS_LOCAL_NETWORK',
       'android.permission.CHANGE_WIFI_MULTICAST_STATE',
       'android.permission.ACCESS_WIFI_STATE',
     ]

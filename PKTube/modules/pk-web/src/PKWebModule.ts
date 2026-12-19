@@ -78,6 +78,9 @@ class PKWebModule {
   castControl(_action: string, _value: number): Promise<boolean> {
     return Promise.resolve(false)
   }
+  openWebVideoCaster(_url: string, _title: string, _referer: string, _userAgent: string): Promise<boolean> {
+    return unavailable('openWebVideoCaster')
+  }
   setFullscreenBars(_hidden: boolean): Promise<void> {
     return Promise.resolve()
   }

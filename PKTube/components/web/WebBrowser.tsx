@@ -487,11 +487,9 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const [address, setAddress] = useState(target)
   const [streamsOpen, setStreamsOpen] = useState(false)
   const [tabsOpen, setTabsOpen] = useState(false)
-  const castStatus = useValue(cast$.status)
-  const castRemoteOpen = useValue(cast$.remoteOpen)
-  useEffect(() => {
-    if (castRemoteOpen) setStreamsOpen(false)
-  }, [castRemoteOpen])
+  const castConnected = useValue(cast$.status.connected)
+  const castPlaying = useValue(cast$.status.playing)
+  const castUrl = useValue(cast$.status.url)
   const [previews, setPreviews] = useState<Record<string, string>>({})
   const [manualPlayer, setManualPlayer] = useState<{ tab: string; id: string }>()
   // Every page player of every tab, by port. Only one that plays, or that PKTube
@@ -526,11 +524,11 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0]
   const tabIsPlaying = (tab: BrowserTab) =>
     Object.values(audible).some(item => item.tab === tab.id && item.playing) ||
-    (!!castStatus.connected && !!castStatus.playing && !!castStatus.url && !!tab.detectedVideos?.some(video => video.url === castStatus.url))
+    (!!castConnected && !!castPlaying && !!castUrl && !!tab.detectedVideos?.some(video => video.url === castUrl))
   // The tab that owns the stream on the TV: the remote lists its other
   // qualities even when the user has moved on to another tab.
-  const castTab = castStatus.url
-    ? tabs.find(tab => tab.detectedVideos?.some(video => video.url === castStatus.url))
+  const castTab = castUrl
+    ? tabs.find(tab => tab.detectedVideos?.some(video => video.url === castUrl))
     : undefined
   // Service tabs normally stay out of the browser overview, except while they
   // play: otherwise there is no way to find the source of the sound.
@@ -550,7 +548,11 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const shareUrl = !home && activeTab && activeTab.url !== 'about:blank' ? activeTab.url : ''
   const homeRef = useRef(home)
   const detectedVideos = activeTab?.detectedVideos ?? []
-  const castStreams = castTab?.detectedVideos ?? detectedVideos
+  const openRemote = () => {
+    setStreamsOpen(false)
+    if (castTab?.detectedVideos) cast$.streams.set(castTab.detectedVideos)
+    cast$.remoteOpen.set(true)
+  }
   // The latest list for a stream chosen while a detection is not in the state yet.
   const detectedRef = useRef(detectedVideos)
   useEffect(() => {
@@ -1489,14 +1491,11 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           {!home && count > 0 ? (
             <NouText className="text-xs font-bold text-indigo-600 dark:text-indigo-300">{count}</NouText>
           ) : null}
-          {castStatus.connected ? (
+          {castConnected ? (
             <MaterialButton
               name="cast-connected"
               color={scheme === 'dark' ? '#c7d2fe' : '#3730a3'}
-              onPress={() => {
-                cast$.streams.set(castStreams)
-                cast$.remoteOpen.set(true)
-              }}
+              onPress={openRemote}
               accessibilityLabel={t('web.castRemote')}
             />
           ) : null}
@@ -1613,7 +1612,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           <View className="max-h-[70%] rounded-t-3xl bg-white p-4 dark:bg-zinc-900" style={{ paddingBottom: insets.bottom + 12 }}>
             <View className="flex-row items-center">
                 <NouText className="flex-1 text-lg font-bold">{t('web.streamsCount', { count })}</NouText>
-              {castStatus.connected && <MaterialButton name="cast-connected" accessibilityLabel={t('web.castRemote')} onPress={() => { setStreamsOpen(false); cast$.streams.set(castStreams); cast$.remoteOpen.set(true) }} />}
+              {castConnected && <MaterialButton name="cast-connected" accessibilityLabel={t('web.castRemote')} onPress={openRemote} />}
               <MaterialButton name="close" onPress={() => setStreamsOpen(false)} accessibilityLabel={t('web.close')} />
             </View>
             {/* The sheet takes the height of its list, capped at 70% of the screen. */}
@@ -1665,6 +1664,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                   {castSupported ? (
                     <Pressable
                       onPress={() => {
+                        setStreamsOpen(false)
                         cast$.streams.set(detectedVideos)
                         void castWebStream(video)
                       }}

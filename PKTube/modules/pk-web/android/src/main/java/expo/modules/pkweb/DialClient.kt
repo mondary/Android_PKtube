@@ -19,9 +19,10 @@ internal class DialClient(private val appsUrl: String) {
 
     /** running from <state>, and the screen id YouTube publishes in additionalData. */
     fun parseState(xml: String): State {
-      val state = Regex("<state>([^<]+)</state>").find(xml)?.groupValues?.get(1)?.trim().orEmpty()
-      val screenId = Regex("<screenId>([^<]+)</screenId>").find(xml)?.groupValues?.get(1)?.trim()
-        ?.takeIf { it.isNotBlank() }
+      fun field(tag: String) = Regex("""<(?:[\w.-]+:)?$tag(?:\s[^>]*)?>([^<]+)<""", RegexOption.IGNORE_CASE)
+        .find(xml)?.groupValues?.get(1)?.trim()?.ifBlank { null }
+      val state = field("state").orEmpty()
+      val screenId = field("screenId")
       return State(state.equals("running", ignoreCase = true), screenId)
     }
   }
@@ -31,6 +32,7 @@ internal class DialClient(private val appsUrl: String) {
   private fun open(path: String, method: String, body: ByteArray? = null): Pair<Int, String> {
     val connection = URL(base + path).openConnection() as HttpURLConnection
     connection.requestMethod = method
+    connection.instanceFollowRedirects = false
     connection.connectTimeout = 5_000
     connection.readTimeout = 8_000
     connection.setRequestProperty("Origin", ORIGIN)
@@ -51,8 +53,6 @@ internal class DialClient(private val appsUrl: String) {
     }
   }
 
-  /** True when the television lists YouTube among its DIAL applications. */
-  fun hasYouTube(): Boolean = runCatching { open("/YouTube", "GET").first in 200..399 }.getOrDefault(false)
 
   fun state(): State? = runCatching {
     val (code, xml) = open("/YouTube", "GET")
@@ -63,7 +63,6 @@ internal class DialClient(private val appsUrl: String) {
   fun launch(): Boolean = runCatching { open("/YouTube", "POST", ByteArray(0)).first in 200..299 }.getOrDefault(false)
 
   fun stop() {
-    runCatching { open("/YouTube/run", "DELETE") }
-    runCatching { open("/YouTube", "DELETE") }
+    runCatching { if (open("/YouTube/run", "DELETE").first !in 200..299) open("/YouTube", "DELETE") }
   }
 }

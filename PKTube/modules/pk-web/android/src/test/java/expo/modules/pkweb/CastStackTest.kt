@@ -6,6 +6,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONObject
 
 class CastProtoTest {
@@ -111,17 +115,54 @@ class CastDiscoveryTest {
     val xml = """<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><device>
       <deviceType>urn:schemas-upnp-org:device:tvdevice:1</deviceType><friendlyName>TV Salon</friendlyName>
       <manufacturer>Hisense</manufacturer><modelName>HE65A6900F</modelName></device></root>"""
-    val (name, manufacturer, model, application) =
-      CastDiscovery.parseDeviceDescription(xml, "http://192.168.1.31:56789/apps/")
-    assertEquals("TV Salon", name)
-    assertEquals("Hisense", manufacturer)
-    assertEquals("HE65A6900F", model)
-    assertEquals("http://192.168.1.31:56789/apps/", application)
+    val device = CastDiscovery.parseDeviceDescription(xml, "http://192.168.1.31:56789/apps/",
+      java.net.URL("http://192.168.1.31/dd.xml"), java.net.InetAddress.getByName("192.168.1.31"))!!
+    assertEquals("TV Salon", device.name)
+    assertEquals("Hisense", device.manufacturer)
+    assertEquals("HE65A6900F", device.modelName)
+    assertEquals("http://192.168.1.31:56789/apps/", device.dialAppsUrl)
+  }
+
+  @Test
+  fun combinesFreeboxCastDialAndRendererInAnyOrderWithoutLosingTheSelection() {
+    val host = java.net.InetAddress.getByName("192.168.1.31")
+    val location = java.net.URL("http://192.168.1.31:49152/device/dd.xml")
+    val xml = """<u:root xmlns:u="urn:schemas-upnp-org:device-1-0">
+      <u:URLBase>http://192.168.1.31:5000/upnp/</u:URLBase><u:device><u:friendlyName>TV</u:friendlyName>
+      <u:serviceList><u:service><u:serviceType>urn:schemas-upnp-org:service:AVTransport:2</u:serviceType>
+      <u:controlURL>play</u:controlURL></u:service>
+      <u:service><u:serviceType>urn:schemas-upnp-org:service:RenderingControl:1</u:serviceType>
+      <u:controlURL>/render</u:controlURL><u:SCPDURL>spec.xml</u:SCPDURL></u:service></u:serviceList>
+      </u:device></u:root>"""
+    val renderer = CastDiscovery.parseDeviceDescription(xml, null, location, host)!!
+    val cast = CastDevice("Freebox Player POP", host, 8009)
+    val dial = CastDevice("TV", host, dialAppsUrl = "http://192.168.1.31/apps/")
+    for (device in listOf(cast.merge(renderer).merge(dial), dial.merge(renderer).merge(cast), renderer.merge(cast).merge(dial))) {
+      assertEquals(renderer.id, device.id)
+      assertEquals("Freebox Player POP", device.name)
+      assertEquals(8009, device.castPort)
+      assertEquals(dial.dialAppsUrl, device.dialAppsUrl)
+      assertEquals("http://192.168.1.31:5000/upnp/play", device.dlna!!.transport.controlUrl)
+      assertEquals("http://192.168.1.31:5000/render", device.dlna.rendering!!.controlUrl)
+      assertEquals("http://192.168.1.31:5000/upnp/spec.xml", device.dlna.rendering.scpdUrl)
+    }
+    assertNull(CastDiscovery.parseDeviceDescription(xml.replace(">play<", ">http://example.org/play<"), null, location, host))
+    assertNull(CastDiscovery.parseDeviceDescription("<!DOCTYPE root>$xml", null, location, host))
+    assertNull(CastDiscovery.parseDeviceDescription("<root/>", "http://example.org/apps/", location, host))
+  }
+
+  @Test
+  fun castByIpAcceptsPrivateReceiversAndRejectsBadPortsAndPublicTargets() {
+    assertEquals(8009, CastDiscovery.manual("192.168.0.4")?.castPort)
+    assertEquals(8011, CastDiscovery.manual("10.0.2.2:8011")?.castPort)
+    for (bad in listOf("127.0.0.1", "8.8.8.8", "192.168.0.2:0", "10.0.0.1:65536", "10.0.0.333", "tv.local")) {
+      assertNull(CastDiscovery.manual(bad))
+    }
   }
 
   @Test
   fun readsTheApplicationUrlHeaderWhateverItsCase() {
-    val headers = mapOf("application-url" to listOf("http://192.168.1.50:8009/apps/"), "Server" to listOf("x"))
+    val headers = mapOf(null to listOf("HTTP/1.1 200 OK"), "application-url" to listOf("http://192.168.1.50:8009/apps/"), "Server" to listOf("x"))
     assertEquals("http://192.168.1.50:8009/apps/", CastDiscovery.applicationUrl(headers))
     assertNull(CastDiscovery.applicationUrl(emptyMap()))
   }
@@ -146,5 +187,54 @@ class DialClientTest {
     val stopped = DialClient.parseState("""<service><name>YouTube</name><state>stopped</state></service>""")
     assertFalse(stopped.running)
     assertNull(stopped.screenId)
+    val fireTv = DialClient.parseState("""<dial:state>running</dial:state><yt:screenId> fire-tv </yt:screenId>""")
+    assertTrue(fireTv.running)
+    assertEquals("fire-tv", fireTv.screenId)
+  }
+
+  @Test
+  fun launchesPollsAndStopsYouTubeOnTheDialPaths() {
+    val server = MockWebServer()
+    val requests = mutableListOf<String>()
+    var launched = false
+    server.dispatcher = object : Dispatcher() {
+      override fun dispatch(request: RecordedRequest): MockResponse {
+        requests.add("${request.method} ${request.path} ${request.getHeader("User-Agent")?.substringBefore('/')}")
+        return when {
+          request.method == "POST" -> { launched = true; MockResponse().setResponseCode(201) }
+          request.method == "DELETE" -> MockResponse()
+          launched -> MockResponse().setBody("<service><state>running</state><screenId>tv-42</screenId></service>")
+          else -> MockResponse().setBody("<service><state>stopped</state></service>")
+        }
+      }
+    }
+    server.start(java.net.InetAddress.getByName("127.0.0.1"), 0)
+    try {
+      val client = DialClient("http://127.0.0.1:${server.port}/apps/")
+      assertFalse(client.state()!!.running)
+      assertNull(client.state()!!.screenId)
+      assertTrue(client.launch())
+      assertTrue(client.state()!!.running)
+      assertEquals("tv-42", client.state()!!.screenId)
+      client.stop()
+      assertEquals(
+        listOf("GET /apps/YouTube", "GET /apps/YouTube", "POST /apps/YouTube", "GET /apps/YouTube", "GET /apps/YouTube", "DELETE /apps/YouTube/run")
+          .map { "$it Mozilla" },
+        requests,
+      )
+    } finally {
+      server.shutdown()
+    }
+  }
+}
+
+class CastPositionTest {
+  @Test
+  fun speedTracksElapsedTimeWithoutMovingWhilePausedOrPassingTheEnd() {
+    assertEquals(24_000L, PKCast.estimatePosition(20_000, 30_000, 2_000, 2.0, true))
+    assertEquals(21_000L, PKCast.estimatePosition(20_000, 30_000, 2_000, 0.5, true))
+    assertEquals(20_000L, PKCast.estimatePosition(20_000, 30_000, 2_000, 2.0, false))
+    assertEquals(30_000L, PKCast.estimatePosition(29_000, 30_000, 2_000, 1.5, true))
+    assertEquals(32_000L, PKCast.estimatePosition(29_000, 0, 2_000, 1.5, true))
   }
 }

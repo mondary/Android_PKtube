@@ -24,8 +24,7 @@ import org.json.JSONObject
  */
 internal class CastSocket : Closeable {
   private val socket: Socket
-  private var input: DataInputStream? = null
-  private var reader: Thread? = null
+  private var ping: java.util.concurrent.ScheduledFuture<*>? = null
   @Volatile private var closed = false
   private val requestId = AtomicInteger(0)
   private val pending = ConcurrentHashMap<Int, Pending>()
@@ -33,7 +32,6 @@ internal class CastSocket : Closeable {
   @Volatile var onClosed: (() -> Unit)? = null
 
   private class Pending(val predicate: (JSONObject, CastProto.Message) -> Boolean, val latch: java.util.concurrent.CountDownLatch) {
-    @Volatile var result: JSONObject? = null
     @Volatile var message: CastProto.Message? = null
   }
 
@@ -42,6 +40,7 @@ internal class CastSocket : Closeable {
   companion object {
     private const val TAG = "CastSocket"
     private const val MAX_FRAME = 8 * 1024 * 1024
+    private val heartbeats = java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
 
     fun open(host: InetAddress, port: Int, timeoutMs: Int): CastSocket {
       val trust = arrayOf<TrustManager>(object : X509TrustManager {
@@ -50,18 +49,22 @@ internal class CastSocket : Closeable {
         override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
       })
       val plain = Socket()
-      plain.connect(InetSocketAddress(host, port), timeoutMs)
-      plain.tcpNoDelay = true
-      plain.keepAlive = true
-      val context = SSLContext.getInstance("TLS")
-      context.init(null, trust, SecureRandom())
-      val factory = context.socketFactory
-      val ssl = factory.createSocket(plain, host.hostAddress, port, true) as SSLSocket
-      ssl.soTimeout = timeoutMs
-      ssl.startHandshake()
-      // The timeout is for connecting, not for an otherwise healthy idle session.
-      ssl.soTimeout = 0
-      return CastSocket(ssl)
+      try {
+        plain.connect(InetSocketAddress(host, port), timeoutMs)
+        plain.tcpNoDelay = true
+        plain.keepAlive = true
+        val context = SSLContext.getInstance("TLS")
+        context.init(null, trust, SecureRandom())
+        val ssl = context.socketFactory.createSocket(plain, host.hostAddress, port, true) as SSLSocket
+        ssl.soTimeout = timeoutMs
+        ssl.startHandshake()
+        // The heartbeat keeps an idle receiver talking and bounds a silent Wi-Fi loss.
+        ssl.soTimeout = 25_000
+        return CastSocket(ssl)
+      } catch (error: Exception) {
+        plain.close()
+        throw error
+      }
     }
   }
 
@@ -72,11 +75,12 @@ internal class CastSocket : Closeable {
   /** Starts the reader thread and announces the sender to the receiver. */
   fun connect() {
     val stream = DataInputStream(socket.getInputStream())
-    input = stream
+    ping = heartbeats.scheduleWithFixedDelay({
+      send(CastProto.HEARTBEAT_NS, """{"type":"PING"}""")
+    }, 5, 5, java.util.concurrent.TimeUnit.SECONDS)
     val thread = Thread({ readLoop(stream) }, "cast-reader")
     thread.isDaemon = true
     thread.start()
-    reader = thread
     send(CastProto.CONNECTION_NS, """{"type":"CONNECT"}""")
   }
 
@@ -84,9 +88,7 @@ internal class CastSocket : Closeable {
     listeners.add(namespace to listener)
   }
 
-  fun removeListener(namespace: String, listener: (CastProto.Message) -> Unit) {
-    listeners.remove(namespace to listener)
-  }
+  fun nextId() = requestId.incrementAndGet()
 
   fun send(namespace: String, payload: String, destination: String = "receiver-0"): Boolean {
     if (closed) return false
@@ -111,7 +113,7 @@ internal class CastSocket : Closeable {
     timeoutMs: Long = 8_000,
     predicate: (JSONObject, CastProto.Message) -> Boolean,
   ): CastProto.Message? {
-    val id = requestId.incrementAndGet()
+    val id = nextId()
     val json: JSONObject
     try {
       json = JSONObject(payload)
@@ -120,7 +122,7 @@ internal class CastSocket : Closeable {
       return null
     }
     val body = json.toString()
-    val waiter = Pending(predicate, java.util.concurrent.CountDownLatch(1))
+    val waiter = Pending({ reply, msg -> msg.namespace == namespace && predicate(reply, msg) }, java.util.concurrent.CountDownLatch(1))
     pending[id] = waiter
     if (!send(namespace, body, destination)) {
       pending.remove(id)
@@ -153,7 +155,6 @@ internal class CastSocket : Closeable {
           val id = json.optInt("requestId", -1)
           val waiter = pending[id]
           if (waiter != null && waiter.predicate(json, message)) {
-            waiter.result = json
             waiter.message = message
             waiter.latch.countDown()
             continue
@@ -174,6 +175,7 @@ internal class CastSocket : Closeable {
   override fun close() {
     if (closed) return
     closed = true
+    ping?.cancel(false)
     runCatching { socket.close() }
     pending.values.forEach { it.latch.countDown() }
   }

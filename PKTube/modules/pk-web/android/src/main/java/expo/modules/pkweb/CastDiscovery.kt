@@ -3,310 +3,297 @@ package expo.modules.pkweb
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
-import java.io.ByteArrayInputStream
+import java.io.StringReader
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.HttpURLConnection
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 import java.net.URL
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
+import org.xml.sax.InputSource
 
-/** How a device can be reached: a Cast receiver (port 8009), YouTube over DIAL, or both. */
-internal class CastDevice(
-  val id: String,
+internal data class CastDevice(
   val name: String,
   val host: InetAddress,
-  /** Cast receiver port (normally 8009), or null for a DIAL-only device such as a VIDAA TV. */
-  val castPort: Int?,
-  /** The DIAL applications URL (ends with /apps/), or null. */
-  val dialAppsUrl: String?,
-  val modelName: String,
-  val manufacturer: String,
+  val castPort: Int? = null,
+  val dialAppsUrl: String? = null,
+  val dlna: DlnaEndpoints? = null,
+  val modelName: String = "",
+  val manufacturer: String = "",
 ) {
-  val supportsCast: Boolean get() = castPort != null
-  val supportsDial: Boolean get() = !dialAppsUrl.isNullOrBlank()
+  // The key must survive a second transport arriving between a tap and connection.
+  val id: String get() = "lan:${host.hostAddress}"
+
+  fun merge(other: CastDevice): CastDevice {
+    val preferred = if (other.castPort != null || castPort == null) other else this
+    return preferred.copy(
+      castPort = other.castPort ?: castPort,
+      dialAppsUrl = other.dialAppsUrl ?: dialAppsUrl,
+      dlna = other.dlna ?: dlna,
+      manufacturer = other.manufacturer.ifBlank { manufacturer },
+      modelName = preferred.modelName.ifBlank { modelName.ifBlank { other.modelName } },
+    )
+  }
 
   fun toMap(): Map<String, Any> = mapOf(
-    "id" to id,
-    "name" to name,
-    "model" to modelName,
-    "manufacturer" to manufacturer,
-    "cast" to supportsCast,
-    "dial" to supportsDial,
+    "id" to id, "name" to name, "model" to modelName, "manufacturer" to manufacturer,
+    "cast" to (castPort != null), "dial" to (dialAppsUrl != null), "dlna" to (dlna != null),
   )
 }
 
-/**
- * Finds the televisions on the local network without the Google Cast SDK:
- * Cast receivers announce themselves over mDNS (`_googlecast._tcp`, read
- * through NsdManager), and YouTube-capable televisions answer an SSDP search
- * for DIAL devices. A device found both ways keeps both transports.
- */
+/** Android DNS-SD and SSDP share a scan lifetime. Only the main thread mutates the device list. */
 internal class CastDiscovery(private val context: Context) {
   companion object {
     private const val TAG = "CastDiscovery"
-    private const val SERVICE_TYPE = "_googlecast._tcp."
-    private const val SSDP_ADDRESS = "239.255.255.250"
-    private const val SSDP_PORT = 1900
-    private const val DIAL_ST = "urn:dial-multiscreen-org:service:dial:1"
-    private val IP_KEY = Regex("^(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})[:-]")
+    private val targets = listOf(
+      "urn:dial-multiscreen-org:service:dial:1", "urn:dial-multiscreen-org:device:dial:1",
+      "urn:schemas-upnp-org:device:MediaRenderer:1", "urn:schemas-upnp-org:device:MediaRenderer:2",
+      "urn:schemas-upnp-org:service:AVTransport:1",
+    )
 
-    /** The text record of a Cast announcement: the friendly name when there is one. */
-    fun txtValue(attributes: Map<String, ByteArray>, key: String): String =
-      attributes[key]?.toString(Charsets.UTF_8).orEmpty()
+    fun friendlyName(attributes: Map<String, ByteArray>, fallback: String): String =
+      attributes["fn"]?.toString(Charsets.UTF_8)?.trim()?.ifBlank { null } ?: fallback
 
-    fun friendlyName(attributes: Map<String, ByteArray>, fallback: String): String {
-      val name = txtValue(attributes, "fn").trim()
-      return name.ifBlank { fallback }
+    fun ssdpLocations(response: String): List<String> = response.lineSequence()
+      .filter { it.substringBefore(':').trim().equals("LOCATION", ignoreCase = true) }
+      .map { it.substringAfter(':').trim() }
+      .filter { it.startsWith("http://", true) || it.startsWith("https://", true) }
+      .toList()
+
+    // Android includes a null key for the status line, even in a map typed as Map<String, ...>.
+    fun applicationUrl(headers: Map<out String?, List<String>>): String? = headers.entries
+      .firstOrNull { it.key.equals("Application-URL", ignoreCase = true) }
+      ?.value?.lastOrNull()?.trim()?.ifBlank { null }
+
+    private fun Element.text(tag: String) = getElementsByTagNameNS("*", tag).item(0)
+      ?.textContent?.trim()?.ifBlank { null }
+
+    /** Never follow an SSDP responder's redirects or control URLs to another machine. */
+    fun parseDeviceDescription(xml: String, applicationUrl: String?, location: URL, host: InetAddress): CastDevice? {
+      // Android's DocumentBuilderFactory lacks Xerces' disallow-doctype-decl feature.
+      if (xml.contains("<!DOCTYPE", true)) return null
+      val root = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        .newDocumentBuilder().parse(InputSource(StringReader(xml.removePrefix("\uFEFF")))).documentElement
+      fun localUrl(base: URL, path: String?): URL? {
+        if (path.isNullOrBlank()) return null
+        return runCatching { URL(base, path) }.getOrNull()?.takeIf {
+          it.protocol in listOf("http", "https") && it.userInfo == null && it.host == location.host
+        }
+      }
+      val base = localUrl(location, root.text("URLBase")) ?: location
+      val dial = localUrl(location, applicationUrl)?.toString()
+      val services = root.getElementsByTagNameNS("*", "service")
+      var transport: DlnaService? = null
+      var rendering: DlnaService? = null
+      for (index in 0 until services.length) {
+        val element = services.item(index) as Element
+        val type = element.text("serviceType") ?: continue
+        val kind = type.substringBeforeLast(':')
+        if (type.substringAfterLast(':').toIntOrNull() == null) continue
+        val control = localUrl(base, element.text("controlURL")) ?: continue
+        val scpd = localUrl(base, element.text("SCPDURL"))
+        val service = DlnaService(type, control.toString(), scpd?.toString())
+        when (kind) {
+          "urn:schemas-upnp-org:service:AVTransport" -> transport = service
+          "urn:schemas-upnp-org:service:RenderingControl" -> rendering = service
+        }
+      }
+      if (dial == null && transport == null) return null
+      return CastDevice(
+        name = root.text("friendlyName") ?: root.text("modelName") ?: host.hostAddress.orEmpty(),
+        host = host, dialAppsUrl = dial, dlna = transport?.let { DlnaEndpoints(it, rendering) },
+        modelName = root.text("modelName").orEmpty(), manufacturer = root.text("manufacturer").orEmpty(),
+      )
     }
 
-    /** The LOCATION lines of SSDP M-SEARCH answers. */
-    fun ssdpLocations(response: String): List<String> =
-      response.lineSequence()
-        .filter { it.substringBefore(':').equals("LOCATION", ignoreCase = true) }
-        .map { it.substringAfter(':').trim() }
-        .filter { it.startsWith("http://") }
-        .toList()
-
-    /** friendlyName, manufacturer, modelName and the DIAL Application-URL of a device description. */
-    fun parseDeviceDescription(xml: String, applicationUrl: String?): List<String?> {
-      val factory = DocumentBuilderFactory.newInstance()
-      factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-      factory.isNamespaceAware = false
-      val document = factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
-      fun text(tag: String): String? =
-        document.getElementsByTagName(tag).item(0)?.let { it.textContent.trim().ifBlank { null } }
-      return listOf(text("friendlyName"), text("manufacturer"), text("modelName"), applicationUrl?.takeIf { it.isNotBlank() })
+    /** Explicit Cast connection for networks that filter multicast. No DNS or subnet sweep. */
+    fun manual(address: String): CastDevice? {
+      val ip = address.substringBefore(':')
+      val port = address.substringAfter(':', "8009").toIntOrNull() ?: return null
+      if (port !in 1..65535 || ip.split('.').let { parts ->
+          parts.size != 4 || parts.any { it.length !in 1..3 || it.toIntOrNull() !in 0..255 || !it.all(Char::isDigit) }
+        }) return null
+      val host = InetAddress.getByName(ip)
+      if (!host.isSiteLocalAddress && !host.isLinkLocalAddress) return null
+      return CastDevice("Cast · $ip", host, castPort = port)
     }
-
-    /** The Application-URL response header, whichever its case. */
-    fun applicationUrl(headerNames: Map<String, List<String>>): String? =
-      headerNames.entries
-        .firstOrNull { it.key.equals("Application-URL", ignoreCase = true) }
-        ?.value?.lastOrNull()
-        ?.trim()
-        ?.takeIf { it.isNotBlank() }
   }
 
-  private val executor = Executors.newSingleThreadExecutor()
-  private val devices = ConcurrentHashMap<String, CastDevice>()
-  private val lock = Any()
-  private var nsdManager: NsdManager? = null
-  private var scanListener: NsdManager.DiscoveryListener? = null
-  private var resolving = ConcurrentHashMap<String, Boolean>()
-  private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
-  private val scanning = AtomicBoolean(false)
-  private var lastSsdpAt = 0L
-
-  fun isScanning(): Boolean = scanning.get()
+  private val main = Handler(Looper.getMainLooper())
+  private val scanner = Executors.newSingleThreadScheduledExecutor()
+  private val descriptions = Executors.newFixedThreadPool(3)
+  private val devices = java.util.concurrent.ConcurrentHashMap<String, CastDevice>()
+  private val serviceIds = mutableMapOf<String, String>()
+  private val queue = ArrayDeque<NsdServiceInfo>()
+  private var resolving: NsdServiceInfo? = null
+  private val nsd = context.getSystemService(NsdManager::class.java)
+  private var listener: NsdManager.DiscoveryListener? = null
+  private var multicastLock: WifiManager.MulticastLock? = null
+  private var round: ScheduledFuture<*>? = null
+  @Volatile private var generation = 0
 
   fun devices(): List<CastDevice> = devices.values.sortedBy { it.name.lowercase() }
+  fun device(id: String): CastDevice? = devices[id]
 
   fun start() {
-    synchronized(lock) {
-      if (scanning.getAndSet(true)) {
-        refreshDial()
-        return
+    stop()
+    devices.clear()
+    val scan = generation
+    multicastLock = runCatching {
+      context.getSystemService(WifiManager::class.java)?.createMulticastLock("pktube-discovery")
+        ?.apply { setReferenceCounted(false); acquire() }
+    }.getOrNull()
+    round = scanner.scheduleWithFixedDelay({ ssdpRound(scan) }, 0, 7, TimeUnit.SECONDS)
+    val callback = object : NsdManager.DiscoveryListener {
+      override fun onDiscoveryStarted(type: String) = Unit
+      override fun onStartDiscoveryFailed(type: String, code: Int) { Log.w(TAG, "NSD start: $code") }
+      override fun onStopDiscoveryFailed(type: String, code: Int) = Unit
+      override fun onDiscoveryStopped(type: String) = Unit
+      override fun onServiceFound(info: NsdServiceInfo) {
+        main.post {
+          if (scan != generation) return@post
+          queue.addLast(info)
+          resolveNext(scan)
+        }
       }
-      startNsd()
-      refreshDial()
+      override fun onServiceLost(info: NsdServiceInfo) {
+        main.post {
+          if (scan != generation) return@post
+          queue.removeAll { it.serviceName == info.serviceName }
+          val key = serviceIds.remove(info.serviceName) ?: return@post
+          val item = devices[key] ?: return@post
+          if (item.dialAppsUrl != null || item.dlna != null) devices[key] = item.copy(castPort = null)
+          else devices.remove(key)
+        }
+      }
     }
+    listener = callback
+    runCatching { nsd?.discoverServices("_googlecast._tcp.", NsdManager.PROTOCOL_DNS_SD, callback) }
+      .onFailure { Log.w(TAG, "NSD unavailable", it) }
   }
 
   fun stop() {
-    synchronized(lock) {
-      if (!scanning.getAndSet(false)) return
-      scanListener?.let { listener -> runCatching { nsdManager?.stopServiceDiscovery(listener) } }
-      scanListener = null
-      nsdManager = null
-      resolving.clear()
-    }
+    generation++
+    round?.cancel(true)
+    round = null
+    listener?.let { runCatching { nsd?.stopServiceDiscovery(it) } }
+    listener = null
+    serviceIds.clear()
+    queue.clear()
+    resolving = null
+    multicastLock?.let { if (it.isHeld) it.release() }
+    multicastLock = null
+    // Keep the last snapshot: the picker closes just before launching the selected device.
   }
 
-  private fun startNsd() {
-    val manager = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
-    nsdManager = manager
-    val listener = object : NsdManager.DiscoveryListener {
-      override fun onDiscoveryStarted(serviceType: String) = Unit
-      override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-        Log.w(TAG, "NSD discovery failed: $errorCode")
-      }
-      override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
-      override fun onDiscoveryStopped(serviceType: String) = Unit
-      override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-        resolve(manager, serviceInfo)
-      }
-      override fun onServiceLost(serviceInfo: NsdServiceInfo) {
-        // The device stopped announcing: a receiver that went to standby cannot be reached anyway.
-        devices.entries.filter { it.value.name == serviceInfo.serviceName || it.key == serviceInfo.serviceName }
-          .forEach { entry ->
-            if (!entry.value.supportsDial) devices.remove(entry.key)
-            else devices[entry.key] = CastDevice(
-              entry.value.id, entry.value.name, entry.value.host, null, entry.value.dialAppsUrl,
-              entry.value.modelName, entry.value.manufacturer,
-            )
-          }
-      }
-    }
-    scanListener = listener
-    try {
-      manager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
-    } catch (error: Exception) {
-      Log.w(TAG, "NSD discoverServices failed: ${error.message}")
-    }
-  }
-
-  private fun resolve(manager: NsdManager, serviceInfo: NsdServiceInfo) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-      runCatching {
-        manager.registerServiceInfoCallback(serviceInfo, Runnable::run, object : NsdManager.ServiceInfoCallback {
-          override fun onServiceUpdated(info: NsdServiceInfo) = resolved(info)
-          override fun onServiceLost() = Unit
-          override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) = Unit
-          override fun onServiceInfoCallbackUnregistered() = Unit
-        })
-      }.onFailure { legacyResolve(manager, serviceInfo) }
-    } else {
-      legacyResolve(manager, serviceInfo)
-    }
-  }
-
+  // One-shot resolves do not leak a ServiceInfoCallback per receiver. Older Android only
+  // allows one outstanding resolve, so drain discoveries in order instead of dropping all but one.
   @Suppress("DEPRECATION")
-  private fun legacyResolve(manager: NsdManager, serviceInfo: NsdServiceInfo) {
+  private fun resolveNext(scan: Int) {
+    val manager = nsd ?: return
+    if (resolving != null || queue.isEmpty()) return
+    val service = queue.removeFirst()
+    resolving = service
+    fun finish(info: NsdServiceInfo?) {
+      main.post {
+        if (generation != scan || resolving !== service) return@post
+        resolving = null
+        if (info != null) {
+          val hosts = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
+          val usable = hosts.filterNot { it.isLoopbackAddress || it.isAnyLocalAddress }
+          val host = usable.firstOrNull { it is Inet4Address } ?: usable.firstOrNull { !it.isLinkLocalAddress } ?: usable.firstOrNull()
+          if (host != null && info.port in 1..65535) {
+            val device = CastDevice(friendlyName(info.attributes, service.serviceName.substringBeforeLast('.')), host, info.port,
+              modelName = info.attributes["md"]?.toString(Charsets.UTF_8) ?: "Chromecast")
+            serviceIds[service.serviceName] = device.id
+            add(device)
+          }
+        }
+        resolveNext(scan)
+      }
+    }
     runCatching {
-      manager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) = Unit
-        override fun onServiceResolved(info: NsdServiceInfo) = resolved(info)
+      manager.resolveService(service, object : NsdManager.ResolveListener {
+        override fun onResolveFailed(info: NsdServiceInfo, code: Int) = finish(null)
+        override fun onServiceResolved(info: NsdServiceInfo) = finish(info)
       })
-    }
+    }.onFailure { finish(null) }
   }
 
-  private fun resolved(info: NsdServiceInfo) {
-    val host: InetAddress = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      info.hostAddresses.firstOrNull { !it.isLoopbackAddress } ?: return
-    } else {
-      @Suppress("DEPRECATION")
-      info.host ?: return
-    }
-    val attributes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) info.attributes.orEmpty() else emptyMap()
-    val name = friendlyName(attributes, info.serviceName.substringBeforeLast('.'))
-    val model = txtValue(attributes, "md").ifBlank { "Chromecast" }
-    val id = txtValue(attributes, "id").ifBlank { info.serviceName }
-    addCast(CastDevice("cast:$id", name, host, info.port, null, model, "Google"))
+  private fun add(device: CastDevice) {
+    devices[device.id] = devices[device.id]?.merge(device) ?: device
   }
 
-  private fun addCast(device: CastDevice) {
-    synchronized(lock) {
-      // A DIAL description may have arrived first for the same address: merge both transports.
-      val existing = devices.values.firstOrNull { it.host == device.host }
-      devices[device.id] = if (existing?.supportsDial == true) {
-        CastDevice(device.id, device.name, device.host, device.castPort, existing.dialAppsUrl, device.modelName, existing.manufacturer)
-      } else {
-        device
-      }
-      if (existing != null && existing.id != device.id) devices.remove(existing.id)
-    }
-  }
-
-  /** One SSDP round for DIAL devices; answers are collected for a few seconds. */
-  fun refreshDial() {
-    val now = System.currentTimeMillis()
-    if (now - lastSsdpAt < 2_000) return
-    lastSsdpAt = now
-    executor.execute { ssdpRound() }
-  }
-
-  private fun ssdpRound() {
-    val locations = ConcurrentHashMap<String, String>()
-    val socket = try {
-      DatagramSocket(null).apply {
-        reuseAddress = true
-        broadcast = true
-        soTimeout = 500
-        bind(InetSocketAddress(0))
-      }
-    } catch (error: Exception) {
-      Log.w(TAG, "SSDP socket unavailable: ${error.message}")
-      return
-    }
-    val lock = acquireMulticastLock()
+  private fun ssdpRound(scan: Int) {
     try {
-      val query = "M-SEARCH * HTTP/1.1\r\nHOST: $SSDP_ADDRESS:$SSDP_PORT\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: $DIAL_ST\r\n\r\n"
-      val data = query.toByteArray(Charsets.US_ASCII)
-      val target = InetSocketAddress(InetAddress.getByName(SSDP_ADDRESS), SSDP_PORT)
-      repeat(2) {
-        socket.send(DatagramPacket(data, data.size, target))
-        Thread.sleep(250)
-      }
-      val buffer = ByteArray(4096)
-      val deadline = System.currentTimeMillis() + 3_500
-      while (System.currentTimeMillis() < deadline) {
-        val packet = DatagramPacket(buffer, buffer.size)
-        try {
-          socket.receive(packet)
-        } catch (_: java.net.SocketTimeoutException) {
-          continue
+      DatagramSocket().use { socket ->
+        socket.soTimeout = 400
+        val target = InetSocketAddress("239.255.255.250", 1900)
+        val seen = mutableSetOf<String>()
+        val buffer = ByteArray(4096)
+        repeat(2) {
+          if (scan != generation) return
+          for (st in targets) {
+            val query = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: $st\r\n\r\n"
+            val data = query.toByteArray(Charsets.US_ASCII)
+            socket.send(DatagramPacket(data, data.size, target))
+          }
+          val until = System.nanoTime() + 1_500_000_000L
+          while (scan == generation && System.nanoTime() < until) {
+            val packet = DatagramPacket(buffer, buffer.size)
+            try { socket.receive(packet) } catch (_: SocketTimeoutException) { continue }
+            val host = packet.address
+            val response = String(buffer, 0, packet.length, Charsets.UTF_8)
+            for (location in ssdpLocations(response)) {
+              if (seen.size >= 64 || !seen.add(location)) continue
+              descriptions.execute {
+                if (scan != generation) return@execute
+                val device = runCatching { fetchDescription(location, host) }.getOrNull() ?: return@execute
+                main.post { if (scan == generation) add(device) }
+              }
+            }
+          }
         }
-        val response = String(packet.data, 0, packet.length, Charsets.UTF_8)
-        if (!response.contains(DIAL_ST)) continue
-        ssdpLocations(response).forEach { location -> locations[location] = location }
       }
     } catch (error: Exception) {
-      Log.w(TAG, "SSDP search failed: ${error.message}")
-    } finally {
-      runCatching { socket.close() }
-      lock?.let { if (it.isHeld) it.release() }
+      if (scan == generation) Log.w(TAG, "SSDP unavailable", error)
     }
-    locations.keys.forEach { location -> runCatching { fetchDescription(location) } }
   }
 
-  private fun acquireMulticastLock(): android.net.wifi.WifiManager.MulticastLock? = runCatching {
-    (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager)
-      ?.createMulticastLock("pktube-cast-discovery")
-      ?.apply { setReferenceCounted(false); acquire() }
-  }.getOrNull()
-
-  private fun fetchDescription(location: String) {
-    val connection = URL(location).openConnection() as HttpURLConnection
-    connection.connectTimeout = 4_000
-    connection.readTimeout = 4_000
+  private fun fetchDescription(location: String, host: InetAddress): CastDevice? {
+    val url = URL(location)
+    if (url.host != host.hostAddress || url.userInfo != null) return null
+    val connection = url.openConnection() as HttpURLConnection
+    connection.instanceFollowRedirects = false
+    connection.connectTimeout = 2_500
+    connection.readTimeout = 2_500
     try {
-      if (connection.responseCode !in 200..299) return
+      if (connection.responseCode !in 200..299) return null
       val appUrl = applicationUrl(connection.headerFields)
-      val xml = connection.inputStream.bufferedReader().use { it.readText() }
-      val (name, manufacturer, model, application) = parseDeviceDescription(xml, appUrl)
-      val host = InetAddress.getByName(URL(location).host)
-      val device = CastDevice(
-        "dial:" + host.hostAddress,
-        name ?: "TV",
-        host,
-        null,
-        application,
-        model.orEmpty(),
-        manufacturer.orEmpty(),
-      )
-      if (!device.supportsDial) return
-      synchronized(lock) {
-        val existing = devices.values.firstOrNull { it.host == host }
-        if (existing?.supportsCast == true) {
-          devices[existing.id] = CastDevice(
-            existing.id, existing.name, existing.host, existing.castPort, device.dialAppsUrl,
-            existing.modelName, existing.manufacturer,
-          )
-        } else {
-          if (existing != null) devices.remove(existing.id)
-          devices[device.id] = device
+      val xml = connection.inputStream.bufferedReader().use { input ->
+        val text = StringBuilder()
+        val chunk = CharArray(4096)
+        while (true) {
+          val count = input.read(chunk)
+          if (count < 0) break
+          if (text.length + count > 256 * 1024) return null
+          text.append(chunk, 0, count)
         }
+        text.toString()
       }
-    } catch (error: Exception) {
-      Log.w(TAG, "DIAL description $location failed: ${error.message}")
+      return parseDeviceDescription(xml, appUrl, url, host)
     } finally {
       connection.disconnect()
     }

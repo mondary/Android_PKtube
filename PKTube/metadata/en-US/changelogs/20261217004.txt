@@ -1,0 +1,5 @@
+<ul>
+<li>Fixed TV discovery on Android 16. Use a Cast IP address or a YouTube TV code when automatic discovery is unavailable.</li>
+<li>PK Vidéocaster now supports DLNA playback and handoff to the Web Video Caster phone app.</li>
+<li>Minimize the remote and tap the TV chip to return. Seek, adjust volume and mute, hold the playback button for 2×, or change brightness on supported receivers.</li>
+</ul>

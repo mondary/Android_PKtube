@@ -5,7 +5,6 @@ import java.io.Closeable
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 
 /** What the network knows about a Cast receiver: where it is and how it names itself. */
@@ -76,8 +75,9 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
     }
   }
 
-  private val requestId = AtomicInteger(0)
-  private var socket: CastSocket? = null
+  @Volatile private var socket: CastSocket? = null
+  @Volatile var lastStatus: JSONObject? = null
+    private set
   // Handlers by application namespace; each namespace has one socket listener forwarding to them.
   private val handlers = ConcurrentHashMap<String, CopyOnWriteArrayList<AppMessageHandler>>()
 
@@ -99,10 +99,13 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
       }
       created.addListener(CastProto.RECEIVER_NS) { message ->
         val json = parse(message.payload)
-        if (json?.optInt("requestId", -1) == -1) onReceiverStatus?.invoke(json)
+        if (json?.optString("type") == "RECEIVER_STATUS") {
+          lastStatus = json
+          onReceiverStatus?.invoke(json)
+        }
       }
-      created.connect()
       socket = created
+      created.connect()
       true
     } catch (error: Exception) {
       Log.w(TAG, "connect to ${device.name} failed: ${error.message}")
@@ -136,7 +139,7 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
     val socket = socket ?: return null
     return socket
       .request(CastProto.RECEIVER_NS, """{"type":"GET_STATUS"}""") { json, _ -> json.optString("type") == "RECEIVER_STATUS" }
-      ?.let { parse(it.payload) }
+      ?.let { parse(it.payload) }?.also { lastStatus = it }
   }
 
   /**
@@ -146,45 +149,50 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
   fun connectTo(app: CastApp) {
     val socket = socket ?: return
     socket.send(CastProto.CONNECTION_NS, """{"type":"CONNECT"}""", app.transportId)
-    Thread.sleep(250)
   }
 
   /** Launches [appId] unless it already runs, and answers the running application. */
   fun launch(appId: String, timeoutMs: Long = 25_000): CastApp? {
     val socket = socket ?: return null
-    appsOf(status()).firstOrNull { sameApp(appId, it.appId) }?.let { existing ->
-      connectTo(existing)
-      return existing
-    }
-    socket.send(CastProto.RECEIVER_NS, CastProto.json("LAUNCH", requestId.incrementAndGet(), "appId" to appId))
+    fun matching(status: JSONObject?) = appsOf(status).firstOrNull { sameApp(appId, it.appId) }
+    matching(status())?.let { connectTo(it); return it }
     val deadline = System.currentTimeMillis() + timeoutMs
-    while (System.currentTimeMillis() < deadline) {
+    val launch = JSONObject().put("type", "LAUNCH").put("appId", appId)
+    val reply = socket.request(CastProto.RECEIVER_NS, launch.toString(), timeoutMs = 4_000) { json, _ ->
+      json.optString("type") == "LAUNCH_ERROR" || json.optString("type") == "RECEIVER_STATUS"
+    }?.let { parse(it.payload) }
+    if (reply?.optString("type") == "LAUNCH_ERROR") return null
+    if (reply != null) lastStatus = reply
+    while (isConnected && System.currentTimeMillis() < deadline) {
+      matching(lastStatus)?.let { connectTo(it); return it }
       Thread.sleep(400)
-      val app = appsOf(status()).firstOrNull { sameApp(appId, it.appId) }
-      if (app != null) {
-        connectTo(app)
-        return app
-      }
+      status()
     }
     return null
   }
 
   fun stopApp(app: CastApp) {
     val socket = socket ?: return
-    socket.send(CastProto.RECEIVER_NS, CastProto.json("STOP", requestId.incrementAndGet(), "sessionId" to app.sessionId.ifBlank { app.transportId }))
+    socket.send(CastProto.RECEIVER_NS, CastProto.json("STOP", socket.nextId(), "sessionId" to app.sessionId.ifBlank { app.transportId }))
   }
 
-  /** Stops every running application, as "stop casting" does. */
-  fun stopAll() {
-    appsOf(status()).forEach { stopApp(it) }
-  }
-
-  fun setVolume(level: Double? = null, muted: Boolean? = null) {
-    val socket = socket ?: return
+  fun setVolume(level: Double? = null, muted: Boolean? = null): Boolean {
+    val socket = socket ?: return false
     val volume = JSONObject()
     level?.let { volume.put("level", it.coerceIn(0.0, 1.0)) }
     muted?.let { volume.put("muted", it) }
-    socket.send(CastProto.RECEIVER_NS, CastProto.json("SET_VOLUME", requestId.incrementAndGet(), "volume" to volume))
+    return socket.send(CastProto.RECEIVER_NS, CastProto.json("SET_VOLUME", socket.nextId(), "volume" to volume))
+  }
+
+  fun requestMediaStatus(transportId: String): Boolean {
+    val socket = socket ?: return false
+    return socket.send(CastProto.MEDIA_NS, CastProto.json("GET_STATUS", socket.nextId()), transportId)
+  }
+
+  fun mediaCommand(transportId: String, sessionId: Int, type: String, vararg fields: Pair<String, Any>): Boolean {
+    val socket = socket ?: return false
+    val payload = CastProto.json(type, socket.nextId(), "mediaSessionId" to sessionId, *fields)
+    return socket.send(CastProto.MEDIA_NS, payload, transportId)
   }
 
   fun sendMessage(namespace: String, payload: String, transportId: String): Boolean {

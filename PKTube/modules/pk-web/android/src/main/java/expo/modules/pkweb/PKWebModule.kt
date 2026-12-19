@@ -1,6 +1,10 @@
 package expo.modules.pkweb
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
 import android.os.Build
 import android.view.Window
 import android.view.WindowManager
@@ -117,24 +121,51 @@ class PKWebModule : Module() {
     }
 
     // Casting, without any Google Cast SDK: PKTube finds the receivers itself.
-    AsyncFunction("castDevices") Coroutine { -> PKCast.devices(appContext) }
-    AsyncFunction("castScan") Coroutine { start: Boolean -> PKCast.scan(appContext, start) }
-    // A stream goes to the Default Media Receiver of the chosen device. The
+    AsyncFunction("castDevices") Coroutine { -> onMain { PKCast.devices() } }
+    AsyncFunction("castScan") Coroutine { start: Boolean -> onMain { PKCast.scan(context(), start) } }
+    // A stream goes to the Cast or DLNA receiver of the chosen device. The
     // page's Referer, user agent and cookies travel with it: the local proxy
     // replays them, which a receiver cannot do on its own.
     AsyncFunction("castVideo") Coroutine { url: String, title: String, positionMs: Double, rate: Double, deviceId: String, referer: String, userAgent: String, cookies: String ->
-      withContext(Dispatchers.IO) { PKCast.cast(context(), deviceId, url, title, positionMs, rate, referer, userAgent, cookies) }
+      withContext(PKCast.dispatcher) { PKCast.cast(context(), deviceId, url, title, positionMs, rate, referer, userAgent, cookies) }
     }
     // A YouTube video goes to YouTube's own receiver, over CASTV2 or DIAL.
     AsyncFunction("castYouTube") Coroutine { videoId: String, title: String, positionSec: Double, listId: String, deviceId: String ->
-      withContext(Dispatchers.IO) { PKCast.castYouTube(context(), deviceId, videoId, title, positionSec, listId) }
+      withContext(PKCast.dispatcher) { PKCast.castYouTube(context(), deviceId, videoId, title, positionSec, listId) }
     }
 
     AsyncFunction("castStatus") Coroutine { ->
-      PKCast.status()
+      withContext(PKCast.dispatcher) { PKCast.status() }
     }
     AsyncFunction("castControl") Coroutine { action: String, value: Double ->
-      onMain { PKCast.control(action, value) }
+      withContext(PKCast.dispatcher) { PKCast.control(action, value) }
+    }
+
+    // WVC Receiver uses the companion sender, not CASTV2. Address that package explicitly;
+    // never expose the stream's private cookies or launch a generic intent chooser.
+    AsyncFunction("openWebVideoCaster") Coroutine { url: String, title: String, referer: String, userAgent: String ->
+      onMain {
+        val activity = appContext.currentActivity ?: return@onMain false
+        val uri = Uri.parse(url)
+        if (uri.scheme != "https" && uri.scheme != "http") return@onMain false
+        val headers = Bundle().apply {
+          if (referer.isNotBlank()) putString("Referer", referer)
+          if (userAgent.isNotBlank()) putString("User-Agent", userAgent)
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+          setDataAndType(uri, "video/*")
+          setPackage("com.instantbits.cast.webvideo")
+          putExtra("title", title)
+          putExtra("android.media.intent.extra.HTTP_HEADERS", headers)
+          putExtra("secure_uri", true)
+        }
+        try {
+          activity.startActivity(intent)
+          true
+        } catch (_: ActivityNotFoundException) {
+          false
+        }
+      }
     }
 
     // A page player in fullscreen gets the whole screen: no status or

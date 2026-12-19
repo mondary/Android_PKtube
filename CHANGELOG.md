@@ -1,5 +1,17 @@
 # Changelog PKTube
 
+## [2026.12.170] - 2026-12-19
+
+### Added
+
+- **Diffusion** : les flux de Vidéocaster peuvent aussi être envoyés aux télévisions DLNA ou confiés à l’application mobile Web Video Caster pour ses récepteurs. Si la recherche automatique échoue, saisissez l’adresse IP du récepteur Cast ou le code TV affiché dans YouTube.
+- **Télécommande** : la pastille de la TV reste accessible après réduction. L’appui long sur lecture passe à 2× puis rétablit la vitesse précédente. Les TV DLNA compatibles proposent aussi la luminosité.
+
+### Fixed
+
+- La recherche de TV n’est plus bloquée sur Android 16. Les appareils Cast et DIAL sont regroupés et la connexion essaie l’autre mode disponible en cas d’échec.
+- La progression tient compte de la vitesse, des pauses et des commandes sur la TV. Réduire la télécommande ne coupe pas la diffusion.
+
 ## [2026.12.169] - 2026-12-19
 
 ### Added

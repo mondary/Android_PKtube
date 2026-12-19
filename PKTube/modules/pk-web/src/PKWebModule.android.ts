@@ -64,6 +64,7 @@ declare class PKWebModule {
   castYouTube(videoId: string, title: string, positionSec: number, listId: string, deviceId?: string): Promise<CastResult>
   castStatus(): Promise<CastStatus>
   castControl(action: string, value: number): Promise<boolean>
+  openWebVideoCaster(url: string, title: string, referer: string, userAgent: string): Promise<boolean>
   setFullscreenBars(hidden: boolean): Promise<void>
   setPreferredColorScheme(scheme: 'light' | 'dark' | 'system'): Promise<void>
   pauseAllVideos(): Promise<void>

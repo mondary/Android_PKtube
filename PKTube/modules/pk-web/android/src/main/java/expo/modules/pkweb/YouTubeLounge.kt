@@ -1,6 +1,5 @@
 package expo.modules.pkweb
 
-import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -30,7 +29,6 @@ internal class YouTubeLounge {
     private val EXPIRATION_RE = Regex("\"expiration\"\\s*:\\s*\"?(\\d+)\"?")
     private val SID_RE = Regex("\"c\"\\s*,\\s*\"([^\"]+)\"")
     private val GSESSION_RE = Regex("\"S\"\\s*,\\s*\"([^\"]+)\"")
-    private val NOW_PLAYING_RE = Regex("\"nowPlaying\"\\s*,\\s*(\\{[^\\]]*\\})")
 
     fun isValidVideoId(videoId: String): Boolean = VIDEO_ID_RE.matches(videoId.trim())
 
@@ -52,14 +50,6 @@ internal class YouTubeLounge {
       val sid = SID_RE.find(body)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: return null
       val gsession = GSESSION_RE.find(body)?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: return null
       return sid to gsession
-    }
-
-    /** currentTime and duration (seconds) of the video the screen plays, from a bind reply. */
-    fun parseNowPlaying(body: String): Pair<Double, Double>? {
-      val json = NOW_PLAYING_RE.find(body)?.groupValues?.get(1) ?: return null
-      val current = Regex("\"currentTime\"\\s*:\\s*\"?([0-9.]+)").find(json)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
-      val duration = Regex("\"duration\"\\s*:\\s*\"?([0-9.]+)").find(json)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
-      return current to duration
     }
 
     fun buildSetPlaylistForm(videoId: String, positionSec: Double, listId: String = ""): String {
@@ -94,11 +84,9 @@ internal class YouTubeLounge {
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
   }
 
-  /** Where the screen is, as far as YouTube's servers know. */
-  class NowPlaying(val currentTime: Double, val duration: Double)
+  val channel = LoungeChannel()
 
   private val clientId = "pktube" + UUID.randomUUID().toString().replace("-", "").take(20)
-  private val lock = Any()
   private var cachedScreenId: String? = null
   private var loungeToken: String? = null
   private var tokenExpirationMs: Long = 0L
@@ -106,62 +94,33 @@ internal class YouTubeLounge {
   private var gsessionId: String? = null
   private var rid: Int = 1
 
-  fun reset() {
-    synchronized(lock) {
-      cachedScreenId = null
-      loungeToken = null
-      tokenExpirationMs = 0L
-      sid = null
-      gsessionId = null
-      rid = 1
-    }
+  // PKCast serializes the forward channel; the back-channel reads events independently.
+  fun pair(code: String): String? {
+    val pairing = LoungeChannel.pair(code) ?: return null
+    cachedScreenId = pairing.screenId
+    loungeToken = pairing.token.ifBlank { null }
+    return pairing.name
   }
 
-  fun playVideo(screenId: String, videoId: String, positionSec: Double, listId: String = ""): Boolean {
+  fun playVideo(screenId: String?, videoId: String, positionSec: Double, listId: String = ""): Boolean {
     if (!isValidVideoId(videoId)) return false
-    val form = buildSetPlaylistForm(videoId, positionSec, listId)
-    synchronized(lock) {
-      // A fresh bind ensures a clean queue and avoids stale SID errors when
-      // starting a new video.
-      return postCommandLocked(screenId, form, freshBind = true)
-    }
+    val screen = screenId ?: cachedScreenId ?: return false
+    return postCommand(screen, buildSetPlaylistForm(videoId, positionSec, listId))
   }
 
-  fun sendCommand(screenId: String, command: String, params: Map<String, String> = emptyMap()): Boolean {
-    val form = buildCommandForm(command, params)
-    synchronized(lock) {
-      return postCommandLocked(screenId, form, freshBind = false)
-    }
+  fun sendCommand(command: String, params: Map<String, String> = emptyMap()): Boolean {
+    return postCommand(cachedScreenId ?: return false, buildCommandForm(command, params))
   }
 
-  /** Rebinds, which answers with the screen's current position. */
-  fun nowPlaying(screenId: String): NowPlaying? {
-    synchronized(lock) {
-      val token = ensureTokenLocked(screenId, forceRefresh = false) ?: return null
-      val (_, response) = post(bindUrl(token, 1), ByteArray(0), token)
-      val parsed = parseBindSession(response) ?: return null
-      sid = parsed.first
-      gsessionId = parsed.second
-      rid = 1
-      return parseNowPlaying(response)?.let { NowPlaying(it.first, it.second) }
-    }
-  }
+  private fun commandUrl(token: String, ridValue: Int): String = "$BIND_URL?RID=$ridValue&VER=8&v=2" +
+    "&app=youtube-desktop&device=REMOTE_CONTROL&name=PKTube&AID=${channel.aid}&loungeIdToken=${encode(token)}"
 
-  private fun bindUrl(token: String, ridValue: Int): String = "$BIND_URL?CVER=1&RID=$ridValue&VER=8" +
-    "&app=youtube-desktop" +
-    "&device=REMOTE_CONTROL" +
-    "&id=${encode(clientId)}" +
-    "&name=PKTube" +
-    "&pairing_type=cast" +
-    "&mdx-version=3" +
-    "&loungeIdToken=${encode(token)}"
-
-  private fun postCommandLocked(screenId: String, formBody: String, freshBind: Boolean): Boolean {
+  private fun postCommand(screenId: String, formBody: String): Boolean {
     var forceToken = false
     for (attempt in 0 until 2) {
-      val token = ensureTokenLocked(screenId, forceRefresh = forceToken) ?: return false
-      if (freshBind || attempt > 0 || sid == null || gsessionId == null) {
-        if (!bindLocked(token)) {
+      val token = ensureToken(screenId, forceRefresh = forceToken) ?: return false
+      if (attempt > 0 || sid == null || gsessionId == null || !channel.active) {
+        if (!bind(token)) {
           forceToken = true
           continue
         }
@@ -169,11 +128,9 @@ internal class YouTubeLounge {
       val currentSid = sid ?: continue
       val currentGsession = gsessionId ?: continue
       val currentRid = ++rid
-      val url = "$BIND_URL?CVER=1&RID=$currentRid&VER=8" +
-        "&SID=${encode(currentSid)}" +
-        "&gsessionid=${encode(currentGsession)}" +
-        "&loungeIdToken=${encode(token)}"
-      val (code, _) = post(url, formBody.toByteArray(Charsets.UTF_8), token)
+      val url = commandUrl(token, currentRid) +
+        "&SID=${encode(currentSid)}&gsessionid=${encode(currentGsession)}"
+      val (code, _) = post(url, "$formBody&ofs=${currentRid - 1}".toByteArray(Charsets.UTF_8), token)
       if (code in 200..299) return true
       // Expired SID/gsessionid or revoked token: re-bind (and refresh token on 401/403) once.
       sid = null
@@ -183,7 +140,7 @@ internal class YouTubeLounge {
     return false
   }
 
-  private fun ensureTokenLocked(screenId: String, forceRefresh: Boolean): String? {
+  private fun ensureToken(screenId: String, forceRefresh: Boolean): String? {
     val now = System.currentTimeMillis()
     val validCached = !forceRefresh &&
       cachedScreenId == screenId &&
@@ -203,14 +160,17 @@ internal class YouTubeLounge {
     return token
   }
 
-  private fun bindLocked(token: String): Boolean {
+  private fun bind(token: String): Boolean {
     rid = 1
-    val (code, response) = post(bindUrl(token, 1), ByteArray(0), token)
+    val body = "app=web&mdx-version=3&name=PKTube&id=${encode(clientId)}&device=REMOTE_CONTROL" +
+      "&capabilities=que,dsdtr,atp,vsp&magnaKey=cloudPairedDevice&ui=false&loungeIdToken=${encode(token)}"
+    val (code, response) = post("$BIND_URL?RID=1&VER=8&CVER=1&auth_failure_option=send_error", body.toByteArray(), token)
     if (code !in 200..299) return false
     val (parsedSid, parsedGsession) = parseBindSession(response) ?: return false
     sid = parsedSid
     gsessionId = parsedGsession
-    return true
+    channel.start(token, parsedSid, parsedGsession, response)
+    return channel.active
   }
 
   private fun post(url: String, body: ByteArray, loungeToken: String?): Pair<Int, String> {
@@ -225,7 +185,6 @@ internal class YouTubeLounge {
       if (!loungeToken.isNullOrBlank()) {
         setRequestProperty("X-YouTube-LoungeId-Token", loungeToken)
       }
-      // YouTube's bc/bind rejects empty POSTs that omit Content-Length.
       setFixedLengthStreamingMode(body.size)
     }
     return try {
@@ -233,7 +192,7 @@ internal class YouTubeLounge {
         if (body.isNotEmpty()) out.write(body)
       }
       val code = connection.responseCode
-      val stream = if (code in 200..299) connection.inputStream else (connection.errorStream ?: connection.inputStream)
+      val stream = if (code in 200..299) connection.inputStream else connection.errorStream
       val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
       code to text
     } finally {

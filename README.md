@@ -2,9 +2,9 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.169** · Android · arm64
+Version **2026.12.170** · Android · arm64
 
-La diffusion Cast cherche elle-même les télévisions du réseau, avec un sélecteur et une télécommande plein écran dans l’application, sans application tierce ni Google Play Services. Selon les capacités du récepteur et du flux, elle propose lecture/pause, sauts de 10 secondes, progression, volume, vitesse et choix de flux.
+La télécommande Cast s’ouvre après la connexion. Réduisez-la avec la flèche ou Retour, puis touchez la pastille de la TV pour la retrouver. Seul **Arrêter la diffusion** coupe la session. Selon le récepteur : lecture/pause, sauts de 10 s, progression, volume, sourdine, vitesse, **appui long sur lecture pour 2×**, luminosité DLNA et choix du flux.
 
 PKTube est une application Android pour YouTube et YouTube Music.
 
@@ -37,7 +37,8 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - **SponsorBlock** est installé au premier usage du navigateur pour passer les séquences sponsorisées ; uBlock Origin bloque les publicités. Le gestionnaire d’extensions s’ouvre aussi depuis les réglages, section Outils.
 - Les champs de connexion compatibles utilisent le service d’autoremplissage Android. Si le fournisseur refuse le navigateur intégré, **Extensions → Ouvrir dans le navigateur système** permet de continuer dans une session séparée.
 - Android Auto : recherche YouTube et lecture audio. Connectez votre compte YouTube dans PKTube pour accéder à **À regarder plus tard**, à vos playlists et à votre historique YouTube. Les playlists s’enchaînent même si l’autoplay général est désactivé ; les commandes **Précédent**, **Suivant**, **J’aime** et vitesse cyclique sont disponibles sur l’écran de la voiture, sans bouton de vitesse en double. Le son se met en pause pendant une annonce ou un appel, et reprend ensuite. Une vidéo lancée depuis la voiture joue sur la page YouTube du téléphone quand l’application est encore ouverte, pour que le son sorte par le même chemin.
-- Diffusion TV : le bouton **Cast** de la barre YouTube ouvre la liste des appareils trouvés sur le réseau — récepteurs Cast, box Android TV, et télés sans récepteur Cast (Hisense VIDAA, Tizen, webOS) qui reçoivent YouTube par DIAL. La vidéo part à la position en cours, avec une télécommande intégrée (lecture/pause, progression, volume TV, arrêt, envoi de la vidéo ouverte). Aucune application tierce ni Google Play Services.
+- **YouTube → Cast** : sur le même réseau, choisissez un récepteur Cast ou une TV YouTube compatible DIAL. Si la box, la Freebox ou le Fire Stick ne s’affiche pas, ouvrez **YouTube → Paramètres → Associer avec un code TV** sur l’écran et saisissez le code dans PKTube. Pour un récepteur Cast sur Mac, lancez le récepteur puis essayez **Adresse IP Cast** si nécessaire. Pour YouTube, il doit aussi prendre en charge le lecteur YouTube.
+- **PK Vidéocaster → Flux → Cast** : lecture directe sur les récepteurs Cast ou DLNA compatibles, sans Google Play Services. Pour **Web Video Caster Receiver**, installez aussi Web Video Caster sur le téléphone. C’est cette application qui sélectionne et pilote le récepteur dans ce mode ; les cookies de PKTube ne lui sont pas transmis.
 - Partage d’une vidéo à la position en cours : la feuille de partage ajoute un lien au timecode (par exemple 12:34), qui rouvre YouTube exactement à ce moment, en plus du lien normal.
 
 ## Captures

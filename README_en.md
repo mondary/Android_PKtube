@@ -2,9 +2,9 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.169** · Android · arm64
+Version **2026.12.170** · Android · arm64
 
-Casting finds televisions on the network, with a device picker and a full-screen remote inside the app, without third-party apps or Google Play Services. Depending on the receiver and stream, the remote offers play/pause, 10-second skips, seeking, volume, speed and stream selection.
+The Cast remote opens after connecting. Minimize it with the down arrow or Back, then tap the TV chip to return. Only **Stop casting** ends the session. Depending on the receiver: play/pause, 10-second skips, seeking, volume, mute, speed, **hold the playback button for 2×**, DLNA brightness and stream selection.
 
 PKTube is an Android app for YouTube and YouTube Music.
 
@@ -38,7 +38,8 @@ See the [changelog](CHANGELOG.md) for the release history.
 - **SponsorBlock** is installed the first time the browser is used to skip sponsored segments; uBlock Origin blocks ads. The add-on manager also opens from settings, in the Tools section.
 - Supported sign-in fields use Android autofill. If a provider rejects the embedded browser, **Extensions → Open in system browser** lets you continue in a separate session.
 - Android Auto: YouTube search and audio playback. Sign in to YouTube in PKTube to access **Watch Later**, your playlists and your YouTube history. Playlists continue to the next video even when YouTube's general autoplay is off; **Previous**, **Next**, **Like** and a single cycling speed button are available on the car screen. The sound pauses for a prompt or a call, then resumes. A video started from the car plays on the phone YouTube page while the app is still open, so its sound takes the same route.
-- TV casting: the **Cast** button in the YouTube toolbar lists the devices found on the network — Cast receivers, Android TV boxes, and televisions without a Cast receiver (Hisense VIDAA, Tizen, webOS) that get YouTube over DIAL. The video starts at the current position, with an in-app remote (play/pause, seek, TV volume, stop, cast the open video). No third-party app and no Google Play Services.
+- **YouTube → Cast**: on the same network, choose a Cast receiver or a YouTube TV supporting DIAL. If a box, Freebox or Fire Stick is missing, open **YouTube → Settings → Link with TV code** on that screen and enter the code in PKTube. On Mac, launch the Cast receiver and try **Cast IP address** if needed. YouTube requires a receiver that also supports the YouTube player.
+- **PK Vidéocaster → Streams → Cast**: direct playback on compatible Cast or DLNA receivers without Google Play Services. For **Web Video Caster Receiver**, install Web Video Caster on your phone too. That app selects and controls the receiver in this mode; it does not receive PKTube cookies.
 - Share a video at the current position: the share sheet adds a timestamped link (for example 12:34) that reopens YouTube at that exact moment, next to the normal link.
 
 ## Screenshots

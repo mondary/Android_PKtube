@@ -58,12 +58,15 @@ export type CastDevice = {
   cast: boolean
   /** YouTube over DIAL: televisions without a Cast receiver (VIDAA, Tizen, webOS). */
   dial: boolean
+  /** DLNA MediaRenderer with an AVTransport control endpoint. */
+  dlna: boolean
 }
 
 export type CastStatus = {
   connected: boolean
   /** youtube: YouTube's receiver plays a video of the app; media: a stream on the default receiver. */
   mode?: 'youtube' | 'media'
+  transport?: 'Cast' | 'DIAL' | 'DLNA' | 'YouTube TV'
   loaded?: boolean
   device?: string
   /** The device in use, so another video can go to it without the picker. */
@@ -86,6 +89,8 @@ export type CastStatus = {
   muted?: boolean
   volumeSupported?: boolean
   muteSupported?: boolean
+  /** Normalized TV brightness, absent if the renderer cannot read and write it. */
+  brightness?: number
 }
 
 export type InstalledExtension = {

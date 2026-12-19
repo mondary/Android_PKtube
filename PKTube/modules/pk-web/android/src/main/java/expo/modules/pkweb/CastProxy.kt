@@ -5,9 +5,9 @@ import java.io.BufferedInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
-import java.net.Inet4Address
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URL
@@ -29,62 +29,53 @@ internal object CastProxy {
   private const val USER_AGENT =
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
-  private class Source(val url: String, val headers: Map<String, String>)
-
-  private val sources = ConcurrentHashMap<String, Source>()
-  private val pool = Executors.newCachedThreadPool()
-  private var server: ServerSocket? = null
-  private var port = 0
-
-  /**
-   * The address a television on the same network can reach. A device found over
-   * IPv6 (some boxes only publish AAAA records) gets an IPv6 URL, or the stream
-   * would point at an address it never uses.
-   */
-  fun localIp(preferIpv6: Boolean = false): String? {
-    val interfaces = runCatching {
-      NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
-    }.getOrDefault(emptyList())
-    fun addresses(match: (java.net.InetAddress) -> Boolean): List<java.net.InetAddress> =
-      interfaces.flatMap { iface -> iface.inetAddresses.toList() }.filter(match)
-    if (preferIpv6) {
-      addresses { it is java.net.Inet6Address && !it.isLinkLocalAddress && !it.isLoopbackAddress && !it.isAnyLocalAddress }
-        .firstOrNull()?.let { return it.hostAddress?.substringBefore('%') }
-    }
-    addresses { it is Inet4Address && it.isSiteLocalAddress }.firstOrNull()?.let { return it.hostAddress }
-    addresses { it is java.net.Inet6Address && !it.isLinkLocalAddress && !it.isLoopbackAddress }
-      .firstOrNull()?.let { return it.hostAddress?.substringBefore('%') }
-    return null
+  private class Source(val url: String, val headers: Map<String, String>, val endpoint: String)
+  // Only live playlists rotate segments. VOD playlists need every segment, including
+  // the first one when the user seeks back in a long movie.
+  private val sources = mutableMapOf<String, Source>()
+  private val liveSegments = object : LinkedHashMap<String, Source>() {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Source>): Boolean = size > 4096
   }
+  private val clients = ConcurrentHashMap.newKeySet<Socket>()
+  private val pool = Executors.newFixedThreadPool(8)
+  @Volatile private var server: ServerSocket? = null
+  private var root: Pair<String, Source>? = null
 
-  private fun start(): Boolean {
-    if (server?.isClosed == false) return true
+  private fun start(address: InetAddress): ServerSocket? {
     return try {
       val socket = ServerSocket().apply {
         reuseAddress = true
-        bind(InetSocketAddress(0), 8)
+        bind(InetSocketAddress(address, 0), 8)
       }
       server = socket
-      port = socket.localPort
       val thread = Thread({
         while (!socket.isClosed) {
           val client = try { socket.accept() } catch (_: Exception) { break }
-          pool.execute { handle(client) }
+          clients.add(client)
+          pool.execute {
+            try { client.use { if (server === socket) handle(it) } }
+            finally { clients.remove(client) }
+          }
         }
       }, "cast-proxy")
       thread.isDaemon = true
       thread.start()
-      true
+      socket
     } catch (error: Exception) {
       Log.w(TAG, "server failed: ${error.message}")
-      false
+      null
     }
   }
 
   fun stop() {
     runCatching { server?.close() }
     server = null
-    sources.clear()
+    clients.forEach { runCatching { it.close() } }
+    synchronized(sources) {
+      root = null
+      sources.clear()
+      liveSegments.clear()
+    }
   }
 
   /**
@@ -92,7 +83,14 @@ internal object CastProxy {
    * the television should load: the proxy itself when it can be reached, the
    * original URL otherwise.
    */
-  fun publish(url: String, referer: String, userAgent: String, cookies: String, preferIpv6: Boolean = false): String {
+  fun publish(url: String, referer: String, userAgent: String, cookies: String, receiver: InetAddress): String {
+    // Ask the routing table, not the first interface (often mobile data or a VPN).
+    val local = runCatching {
+      DatagramSocket().use { socket -> socket.connect(receiver, 8009); socket.localAddress }
+    }.getOrNull()?.takeUnless { it.isAnyLocalAddress || it.isLinkLocalAddress } ?: return url
+    val ip = local.hostAddress?.substringBefore('%') ?: return url
+    val host = if (ip.contains(':')) "[$ip]" else ip
+    val socket = start(local) ?: return url
     val headers = buildMap {
       if (referer.startsWith("http://") || referer.startsWith("https://")) {
         put("Referer", referer)
@@ -103,21 +101,19 @@ internal object CastProxy {
       if (userAgent.isNotBlank()) put("User-Agent", userAgent) else put("User-Agent", USER_AGENT)
       if (cookies.isNotBlank()) put("Cookie", cookies)
     }
-    if (!start()) return url
-    val ip = localIp(preferIpv6) ?: return url
-    // An IPv6 literal needs its brackets in a URL.
-    val host = if (ip.contains(':')) "[$ip]" else ip
-    return proxied(url, headers, host)
+    return proxied(Source(url, headers, "http://$host:${socket.localPort}"), initial = true)
   }
 
-  private fun register(url: String, headers: Map<String, String>): String {
-    val id = UUID.randomUUID().toString().replace("-", "")
-    sources[id] = Source(url, headers)
-    return id
+  private fun proxied(source: Source, initial: Boolean = false, live: Boolean = false): String {
+    val id = UUID.randomUUID().toString()
+    synchronized(sources) {
+      if (initial) root = id to source
+      else if (root?.second?.endpoint == source.endpoint) {
+        if (live) liveSegments[id] = source else sources[id] = source
+      }
+    }
+    return "${source.endpoint}/s/$id"
   }
-
-  private fun proxied(url: String, headers: Map<String, String>, host: String = localIp() ?: "127.0.0.1"): String =
-    "http://$host:$port/s/${register(url, headers)}"
 
   private fun handle(client: Socket) {
     try {
@@ -135,7 +131,7 @@ internal object CastProxy {
         if (line.substringBefore(':').equals("Range", ignoreCase = true)) range = line.substringAfter(':').trim()
       }
       val id = path.substringAfter("/s/", "").substringBefore('/').substringBefore('?')
-      val source = sources[id]
+      val source = synchronized(sources) { root?.takeIf { it.first == id }?.second ?: sources[id] ?: liveSegments[id] }
       if (source == null) {
         respond(client.getOutputStream(), 404, "text/plain", "Unknown stream".toByteArray())
         return
@@ -144,15 +140,20 @@ internal object CastProxy {
         respond(client.getOutputStream(), 204, "text/plain", ByteArray(0))
         return
       }
-      serve(source, range, client.getOutputStream())
+      if (method != "GET" && method != "HEAD") {
+        respond(client.getOutputStream(), 405, "text/plain", ByteArray(0))
+        return
+      }
+      serve(source, range, client.getOutputStream(), method)
     } catch (error: Exception) {
       Log.w(TAG, "request failed: ${error.message}")
       runCatching { client.close() }
     }
   }
 
-  private fun serve(source: Source, range: String?, out: OutputStream) {
+  private fun serve(source: Source, range: String?, out: OutputStream, method: String) {
     val connection = (URL(source.url).openConnection() as HttpURLConnection).apply {
+      requestMethod = method
       connectTimeout = 12_000
       readTimeout = 30_000
       instanceFollowRedirects = true
@@ -168,9 +169,9 @@ internal object CastProxy {
       }
       val contentType = connection.contentType?.substringBefore(';')?.trim().orEmpty()
       val streaming = connection.inputStream
-      val body = if (isPlaylist(source.url, contentType, streaming)) {
+      val body = if (method == "GET" && isPlaylist(source.url, contentType, streaming)) {
         val text = streaming.bufferedReader().use { it.readText() }
-        rewritePlaylist(text, source).toByteArray()
+        rewritePlaylist(text, source, connection.url).toByteArray()
       } else null
       val length = body?.size?.toLong() ?: connection.contentLengthLong
       val status = if (body != null) 200 else code
@@ -219,12 +220,15 @@ internal object CastProxy {
    * Makes every URI of the playlist absolute and served here: variants,
    * segments, encryption keys and init sections all inherit the source headers.
    */
-  private fun rewritePlaylist(text: String, source: Source): String {
-    val base = source.url
+  private fun rewritePlaylist(text: String, source: Source, base: URL): String {
+    val live = text.contains("#EXTINF:") && !text.contains("#EXT-X-ENDLIST")
+    val origin = URL(source.url).host
     fun proxiedUri(uri: String): String {
       if (uri.isBlank() || uri.startsWith("data:")) return uri
-      val absolute = runCatching { URL(URL(base), uri).toString() }.getOrNull() ?: return uri
-      return proxied(absolute, source.headers)
+      val absolute = runCatching { URL(base, uri) }.getOrNull() ?: return uri
+      if (absolute.protocol != "https" && absolute.protocol != "http") return uri
+      val headers = if (origin == absolute.host) source.headers else source.headers - "Cookie"
+      return proxied(Source(absolute.toString(), headers, source.endpoint), live = live)
     }
     return text.lineSequence().joinToString("\n") { line ->
       val trimmed = line.trim()
@@ -250,7 +254,8 @@ internal object CastProxy {
   private fun respond(out: OutputStream, code: Int, mime: String, body: ByteArray) {
     val head = "HTTP/1.1 $code ${if (code == 204) "No Content" else "Error"}\r\n" +
       "Content-Type: $mime\r\nContent-Length: ${body.size}\r\n" +
-      "Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+      "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: *\r\n" +
+      "Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nConnection: close\r\n\r\n"
     runCatching {
       out.write(head.toByteArray(Charsets.US_ASCII))
       out.write(body)
