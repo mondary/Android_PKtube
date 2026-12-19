@@ -7,6 +7,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.asCoroutineDispatcher
 import org.json.JSONObject
@@ -14,6 +15,8 @@ import org.json.JSONObject
 /** Discovery belongs to the picker. A session instead lives until the receiver or user stops it. */
 object PKCast {
   const val supported = true
+  // Speeds offered where the receiver does not list its own.
+  private val RATES = listOf(0.5, 1.0, 1.25, 1.5, 1.75, 2.0)
   // One ordered queue for launch, remote commands and teardown. In particular a brief 2× hold
   // must never overtake the command that restores the previous speed.
   private val worker = Executors.newSingleThreadScheduledExecutor()
@@ -242,7 +245,7 @@ object PKCast {
         return
       }
       val seconds = entry.optJSONObject("media")?.optDouble("duration", 0.0) ?: 0.0
-      if (seconds > 0) duration = (seconds * 1000).toLong()
+      if (seconds > 0 && seconds.isFinite()) duration = (seconds * 1000).toLong()
       media = response
       sampledAt = System.currentTimeMillis()
     }
@@ -300,10 +303,9 @@ object PKCast {
     private fun supports(command: Int) = CastReceiver.supports(media, command)
     private fun fixedVolume() = receiver?.lastStatus?.optJSONObject("status")?.optJSONObject("volume")
       ?.optString("controlType")?.equals("fixed", true) == true
-    private fun knownRate() = lounge?.channel?.state?.rate
+    private fun knownRate() = renderer?.rate ?: lounge?.channel?.state?.rate
       ?: entry()?.optDouble("playbackRate", 1.0)?.takeIf { it > 0 }
     private fun speed(): Double = rateCommand?.rate ?: knownRate() ?: 1.0
-    private fun canChangeRate() = lounge != null || supports(CastReceiver.COMMAND_PLAYBACK_RATE)
     private fun expireRateCommand() {
       val command = rateCommand ?: return
       val reported = lounge?.channel?.state?.rate
@@ -321,10 +323,14 @@ object PKCast {
         (state == null && (renderer != null || (youtube && yt?.playing == null))))
       val playing = !buffering && (rendererState?.playing ?: yt?.playing ?: (state == "PLAYING"))
       val total = rendererState?.durationMs ?: yt?.duration?.let { (it * 1000).toLong() } ?: duration
+      val liveRange = if (youtube) null else CastReceiver.liveSeekRange(item)
       val base = rendererState?.positionMs ?: (((yt?.position ?: item?.optDouble("currentTime", 0.0) ?: 0.0) * 1000).toLong())
       val at = if (yt?.position != null) yt.positionAt else sampledAt
       val rate = speed()
-      val position = estimatePosition(base, total, if (at > 0) System.currentTimeMillis() - at else 0, rate, playing)
+      val position = estimatePosition(base, liveRange?.last ?: total,
+        if (at > 0) System.currentTimeMillis() - at else 0, rate, playing).coerceAtLeast(liveRange?.first ?: 0)
+      val seekable = if (renderer != null) rendererState?.seekable == true
+        else liveRange != null || total > 0 || (!youtube && supports(CastReceiver.COMMAND_SEEK))
       val deviceVolume = if (fixedVolume()) null else CastReceiver.volumeOf(receiver?.lastStatus)
       val streamVolume = item?.optJSONObject("volume")
       val level = rendererState?.volume ?: deviceVolume?.first ?: yt?.volume
@@ -337,8 +343,9 @@ object PKCast {
         put("device", name); put("deviceId", id); put("transport", transport)
         put("title", title); put("videoId", yt?.videoId ?: videoId); put("url", url)
         put("playing", playing); put("buffering", buffering); put("position", position); put("duration", total)
-        put("seekable", total > 0 && (rendererState?.seekable ?: (youtube || supports(CastReceiver.COMMAND_SEEK))))
-        put("rateSupported", canChangeRate()); put("rate", rate)
+        put("seekable", seekable)
+        liveRange?.let { put("seekStart", it.first); put("seekEnd", it.last) }
+        put("rate", rate); put("rates", renderer?.rates ?: RATES)
         put("volumeSupported", level != null); put("muteSupported", muted != null && (yt == null || level != null))
         put("volume", level ?: 0.0); put("muted", muted ?: false)
         rendererState?.brightness?.let { put("brightness", it) }
@@ -352,7 +359,7 @@ object PKCast {
       val cast = receiver
       if (action == "boost") {
         if (value > 0) {
-          if (heldRate != null || !canChangeRate()) return false
+          if (heldRate != null) return false
           val previous = speed()
           if (!control("rate", 2.0)) return false
           heldRate = previous
@@ -422,12 +429,39 @@ object PKCast {
       return when (action) {
         "play" -> send("PLAY")
         "pause" -> send("PAUSE")
-        "seek" -> supports(CastReceiver.COMMAND_SEEK) && send("SEEK", "currentTime" to seconds)
-        "rate" -> value in 0.5..2.0 && canChangeRate() && send("SET_PLAYBACK_RATE", "playbackRate" to value)
+        "seek" -> {
+          val range = CastReceiver.liveSeekRange(entry())
+          val target = value.toLong().coerceIn(range?.first ?: 0, range?.last ?: duration.takeIf { it > 0 } ?: Long.MAX_VALUE)
+          confirmMediaCommand(cast, transport, sessionId, "SEEK", "currentTime" to target / 1_000.0) != null
+        }
+        "rate" -> value in 0.5..2.0 && confirmMediaCommand(cast, transport, sessionId,
+          "SET_PLAYBACK_RATE", "playbackRate" to value)?.let {
+          abs(it.optDouble("playbackRate") - value) < 0.001
+        } == true
         "volume" -> supports(CastReceiver.COMMAND_STREAM_VOLUME) && send("SET_VOLUME", "volume" to JSONObject().put("level", level).put("muted", false))
         "mute" -> supports(CastReceiver.COMMAND_STREAM_MUTE) && send("SET_VOLUME", "volume" to JSONObject().put("muted", value > 0.5))
         else -> false
       }
+    }
+
+    // Receiver masks can omit a working command. Seek and rate show the actual
+    // reply, not merely whether the socket accepted the write.
+    private fun confirmMediaCommand(
+      cast: CastReceiver, transport: String, sessionId: Int, type: String, field: Pair<String, Any>,
+    ): JSONObject? {
+      val payload = CastProto.json(type, 0, "mediaSessionId" to sessionId, field)
+      val reply = cast.request(CastProto.MEDIA_NS, payload, transport, 2_500) { json, _ ->
+        when (json.optString("type")) {
+          "MEDIA_STATUS", "INVALID_REQUEST", "INVALID_PLAYER_STATE", "ERROR" -> true
+          else -> false
+        }
+      } ?: return null
+      val response = JSONObject(reply.payload)
+      if (response.optString("type") != "MEDIA_STATUS") return null
+      val updated = response.optJSONArray("status")?.optJSONObject(0) ?: return null
+      if (updated.optInt("mediaSessionId") != sessionId) return null
+      updateMedia(response)
+      return updated
     }
 
     fun closeCast(stop: Boolean) {

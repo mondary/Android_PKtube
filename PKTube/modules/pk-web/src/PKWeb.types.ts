@@ -83,8 +83,12 @@ export type CastStatus = {
   position?: number
   duration?: number
   seekable?: boolean
-  rateSupported?: boolean
+  /** Bounds in milliseconds, reported by Cast receivers that allow seeking in a live stream. */
+  seekStart?: number
+  seekEnd?: number
   rate?: number
+  /** Speeds offered for this session, including normal playback. */
+  rates?: number[]
   volume?: number
   muted?: boolean
   volumeSupported?: boolean

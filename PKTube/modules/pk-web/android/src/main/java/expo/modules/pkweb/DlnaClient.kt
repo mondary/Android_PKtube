@@ -40,6 +40,14 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
   private val volume = Setting("Volume")
   private val mute = Setting("Mute")
   private val brightness = Setting("Brightness")
+  private var speedTokens: MutableMap<Double, String>? = null
+  private var timeSeekUnavailable = false
+  private var readMediaDuration = false
+  private var paused = false
+  var rate = 1.0
+    private set
+  var rates: List<Double> = listOf(1.0)
+    private set
 
   fun load(url: String, mime: String, title: String, positionMs: Long): Boolean {
     if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return false
@@ -61,11 +69,13 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
     when (result.error) {
       402, 501, 714, 716 -> result = setUri("")
     }
-    if (!result.ok || !control("play", 0.0)) return false
+    if (!result.ok || !play(1.0, "1")) return false
     startingUntil = System.nanoTime() + 8_000_000_000L
     position = 0L
     duration = 0L
     seekAllowed = null
+    timeSeekUnavailable = false
+    readMediaDuration = false
     // Seek is optional, and can be temporarily unavailable while the TV opens the resource.
     pendingSeek = 0
     if (positionMs > 0) {
@@ -82,17 +92,27 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
     val playing = state == "PLAYING"
     val stopped = state == "STOPPED" || state == "NO_MEDIA_PRESENT"
     val error = info.text("CurrentTransportStatus") == "ERROR_OCCURRED"
-    val ready = playing || state == "PAUSED_PLAYBACK"
+    paused = state == "PAUSED_PLAYBACK"
+    val ready = playing || paused
     if (ready) startingUntil = Long.MIN_VALUE
+    if (playing) speedOf(info.text("CurrentSpeed"))?.let { rate = it }
     val ended = error || (stopped && System.nanoTime() >= startingUntil)
     if (playing && pendingSeek > 0) {
       seek(pendingSeek)
       pendingSeek = 0
     }
+    var hasPosition = false
     if (!ended) {
       val track = transport.call("GetPositionInfo").result
-      position = timeMs(track?.text("RelTime")) ?: timeMs(track?.text("AbsTime")) ?: position
-      duration = timeMs(track?.text("TrackDuration")) ?: duration
+      val time = timeMs(track?.text("RelTime")) ?: timeMs(track?.text("AbsTime"))
+      hasPosition = time != null
+      if (time != null) position = time
+      timeMs(track?.text("TrackDuration"))?.takeIf { it > 0 }?.let { duration = it }
+      if (ready && duration == 0L && !readMediaDuration) {
+        readMediaDuration = true
+        duration = timeMs(transport.call("GetMediaInfo").result?.text("MediaDuration")) ?: 0L
+      }
+      if (ready && speedTokens == null) loadSpeeds()
       if (System.nanoTime() >= refreshAt) {
         if (ready && supportsActions) {
           val reply = transport.call("GetCurrentTransportActions")
@@ -107,24 +127,64 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
         refreshAt = System.nanoTime() + 6_000_000_000L
       }
     }
+    // Some renderers omit Seek from their action list even for on-demand media.
+    val seekable = ready && !ended && !timeSeekUnavailable &&
+      (duration > 0 || seekAllowed == true || (seekAllowed == null && hasPosition))
     return State(playing && !ended, !ended && (state == "TRANSITIONING" || stopped), position, duration,
-      !ended && (seekAllowed ?: (duration > 0)), volume.value, mute.value?.let { it != 0.0 }, brightness.value, ended)
+      seekable, volume.value, mute.value?.let { it != 0.0 }, brightness.value, ended)
   }
 
   fun control(action: String, value: Double): Boolean {
     if (!value.isFinite()) return false
     return when (action) {
-      "play" -> transport.call("Play", "<Speed>1</Speed>").ok
-      "pause" -> transport.call("Pause").ok
+      "play" -> play(rate, speedTokens?.get(rate) ?: "1")
+      "pause" -> transport.call("Pause").ok.also { if (it) paused = true }
       "seek" -> {
         pendingSeek = 0
-        seek(value.toLong().coerceAtLeast(0)).ok
+        !timeSeekUnavailable && seek(value.toLong().coerceIn(0, duration.takeIf { it > 0 } ?: Long.MAX_VALUE)).ok
       }
       "volume" -> volume.set(value)
       "mute" -> mute.set(value)
       "brightness" -> brightness.set(value)
+      "rate" -> {
+        val token = speedTokens?.get(value) ?: return false
+        if (paused) {
+          // UPnP changes speed through Play. Defer it while paused instead of starting the video.
+          rate = value
+          true
+        } else play(value, token)
+      }
       else -> false
     }
+  }
+
+  private fun loadSpeeds() {
+    val allowed = transport.scpdUrl?.let { request(it).result }?.child("serviceStateTable")
+      ?.children("stateVariable")?.firstOrNull { it.text("name") == "TransportPlaySpeed" }
+      ?.child("allowedValueList")
+    val tokens = if (allowed == null) COMMON_SPEEDS.toMutableMap() else mutableMapOf(1.0 to "1").apply {
+      for (node in allowed.children("allowedValue")) {
+        val token = node.textContent.trim()
+        speedOf(token)?.let { put(it, token) }
+      }
+    }
+    speedTokens = tokens
+    rates = tokens.keys.sorted()
+  }
+
+  private fun play(value: Double, token: String): Boolean {
+    val reply = transport.call("Play", "<Speed>${escape(token)}</Speed>")
+    if (reply.ok) {
+      rate = value
+      paused = false
+    } else if (reply.error == 717 && value != 1.0) {
+      speedTokens?.let {
+        it.remove(value)
+        rates = it.keys.sorted()
+      }
+      if (rate == value) rate = 1.0
+    }
+    return reply.ok
   }
 
   fun stop() {
@@ -137,8 +197,10 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
     val s = ms / 1_000
     val target = String.format(Locale.US, "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
     fun send(unit: String) = transport.call("Seek", "<Unit>$unit</Unit><Target>$target</Target>")
-    val reply = send("REL_TIME")
-    return if (reply.error == 710) send("ABS_TIME") else reply
+    val relative = send("REL_TIME")
+    val reply = if (relative.error == 710) send("ABS_TIME") else relative
+    if (reply.error == 401 || reply.error == 710) timeSeekUnavailable = true
+    return reply
   }
 
   // RenderingControl's service description lists optional actions and device-specific scales.
@@ -264,6 +326,16 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
   }
 
   private companion object {
+    // AVTransport represents speeds as fractions (decimal strings also occur).
+    val COMMON_SPEEDS = mapOf(0.5 to "1/2", 1.0 to "1", 1.25 to "5/4", 1.5 to "3/2", 1.75 to "7/4", 2.0 to "2")
+
+    fun speedOf(value: String?): Double? {
+      if (value == null) return null
+      val numerator = value.substringBefore('/').toDoubleOrNull() ?: return null
+      val denominator = value.substringAfter('/', "1").toDoubleOrNull() ?: return null
+      return (numerator / denominator).takeIf { it > 0 && it.isFinite() }
+    }
+
     val clock = Regex("""(\d{1,9}):([0-5]\d):([0-5]\d)(?:\.(\d+))?""")
     fun timeMs(value: String?): Long? {
       val (h, m, s, fraction) = clock.matchEntire(value ?: return null)?.destructured ?: return null

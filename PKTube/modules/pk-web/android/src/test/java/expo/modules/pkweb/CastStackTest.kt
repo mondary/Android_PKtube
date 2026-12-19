@@ -77,21 +77,31 @@ class CastReceiverTest {
   @Test
   fun readsTheMediaCommandsAReceiverAnnounces() {
     // What the Freebox Player POP's Default Media Receiver answered: pause, seek,
-    // stream volume, mute and playback rate.
+    // stream volume and mute.
     val status = JSONObject(
       """{"type":"MEDIA_STATUS","status":[{"playerState":"PLAYING","supportedMediaCommands":274447}]}""",
     )
     assertTrue(CastReceiver.supports(status, CastReceiver.COMMAND_PAUSE))
     assertTrue(CastReceiver.supports(status, CastReceiver.COMMAND_SEEK))
     assertTrue(CastReceiver.supports(status, CastReceiver.COMMAND_STREAM_VOLUME))
-    assertTrue(CastReceiver.supports(status, CastReceiver.COMMAND_PLAYBACK_RATE))
+    assertTrue(CastReceiver.supports(status, CastReceiver.COMMAND_STREAM_MUTE))
     val likeOnly = JSONObject("""{"status":[{"supportedMediaCommands":16384}]}""")
-    assertFalse(CastReceiver.supports(likeOnly, CastReceiver.COMMAND_PLAYBACK_RATE))
-    val rateCapable = JSONObject(
-      """{"type":"MEDIA_STATUS","status":[{"supportedMediaCommands":8192}]}""",
-    )
-    assertTrue(CastReceiver.supports(rateCapable, CastReceiver.COMMAND_PLAYBACK_RATE))
+    assertFalse(CastReceiver.supports(likeOnly, CastReceiver.COMMAND_SEEK))
     assertFalse(CastReceiver.supports(null, CastReceiver.COMMAND_SEEK))
+  }
+
+  @Test
+  fun distinguishesAReplayWindowFromLiveWithoutSeeking() {
+    assertEquals(120_250L..361_500L, CastReceiver.liveSeekRange(
+      JSONObject("""{"liveSeekableRange":{"start":120.25,"end":361.5,"isMovingWindow":true}}"""),
+    ))
+    for (status in listOf(
+      """{"currentTime":361.5}""",
+      """{"liveSeekableRange":{"start":361,"end":361}}""",
+      """{"liveSeekableRange":{"start":361}}""",
+    )) {
+      assertNull(CastReceiver.liveSeekRange(JSONObject(status)))
+    }
   }
 
   @Test

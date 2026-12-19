@@ -1,0 +1,5 @@
+<ul>
+<li>Cast bubble: drag the minimized remote anywhere; it keeps its position between sessions.</li>
+<li>PK Vidéocaster: 10-second skips, timeline and speed for supported streams and Cast or DLNA receivers. Live replay windows can be scrubbed and source selection is unchanged.</li>
+<li>Dark theme is now the default, to save battery. Choose System, Dark or Light in Settings → Interface.</li>
+</ul>

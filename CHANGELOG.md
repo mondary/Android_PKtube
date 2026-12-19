@@ -1,5 +1,19 @@
 # Changelog PKTube
 
+## [2026.12.171] - 2026-12-19
+
+### Added
+
+- **Télécommande Cast** : la bulle de la TV réduite se déplace au doigt et garde sa position d’une session à l’autre.
+
+### Changed
+
+- Le thème sombre devient le réglage par défaut, pour économiser la batterie sur écran OLED. Ceux qui suivaient le thème du système passent au sombre une fois ; un thème clair choisi explicitement est conservé, et **Paramètres → Interface → Thème** reste libre (Système, Sombre, Clair).
+
+### Fixed
+
+- **Flux diffusés (PK Vidéocaster)** : avance et retour de 10 s et barre de lecture sur les flux navigables, y compris les directs avec replay. Les commandes de vitesse ne sont plus masquées sur Chromecast faute d’annonce et utilisent aussi les vitesses natives des TV DLNA compatibles. Le choix de la source reste disponible.
+
 ## [2026.12.170] - 2026-12-19
 
 ### Added

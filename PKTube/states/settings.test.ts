@@ -169,6 +169,15 @@ describe('settings', () => {
     expect(settings?.miniPlayerPosition).toEqual({ x: 1, y: 0 })
   })
 
+  it('uses dark for new and legacy defaults without losing a saved choice', () => {
+    expect(getSettingsSnapshot({}).theme).toBe('dark')
+    const migrated = normalizeSettings<Partial<SettingsSnapshot>>({ theme: null })
+    expect(migrated?.theme).toBe('dark')
+    expect(normalizeSettings<Partial<SettingsSnapshot>>({ theme: 'light' })?.theme).toBe('light')
+    const later = normalizeSettings<Partial<SettingsSnapshot>>({ ...migrated, theme: null })
+    expect(getSettingsSnapshot(later).theme).toBeNull()
+  })
+
   it('preserves the mini player preference after its migration', () => {
     const data = normalizeSettings<Partial<SettingsSnapshot>>({ pkMiniPlayerV1: true, miniPlayer: false })
     expect(data?.miniPlayer).toBe(false)

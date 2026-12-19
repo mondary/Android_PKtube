@@ -1,7 +1,7 @@
 import { observable } from '@legendapp/state'
 import { syncObservable } from '@legendapp/state/sync'
 import { ObservablePersistMMKV } from '@legendapp/state/persist-plugins/mmkv'
-import { isAndroid, isWeb } from '@/lib/utils'
+import { isAndroid } from '@/lib/utils'
 import { normalizeI18nLanguage, type SupportedI18nLanguage } from '@/lib/i18n'
 import type { DownloadPreset } from '@/lib/download-format'
 import {
@@ -182,6 +182,9 @@ export interface SettingsSnapshot {
   desktopMode: boolean
   desktopModeYT: boolean
   defaultZoom: number
+  // 2026.12.171 draws the app in dark mode once, to spare the battery; an
+  // explicit theme is kept, and the next choice wins again.
+  pkDarkThemeV1: boolean
   theme: null | 'dark' | 'light'
   // Darkens web content that does not provide its own dark theme, through the
   // WebView algorithmic darkening. Only effective while the app theme is dark.
@@ -198,6 +201,8 @@ interface Store extends SettingsSnapshot {
   // Kept out of SettingsSnapshot on purpose: an imported library never reaches
   // the page scripts, the sync payload or a backup.
   webFabPosition: { x: number; y: number }
+  // Where the cast bubble was last dropped, as fractions of the room it can move in.
+  castBubblePosition: { x: number; y: number }
   webLibrary: FavoriteSite[]
   webLibrarySource: string
   // Credentials stay on this device; snapshots used by sync/backups omit them.
@@ -494,6 +499,12 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
   if (typeof data.defaultZoom !== 'number') {
     data.defaultZoom = 100
   }
+  // 2026.12.171: dark mode becomes the default. Whoever followed the system gets
+  // it once; an explicit theme is kept, and the next choice wins again.
+  if (!data.pkDarkThemeV1) {
+    data.pkDarkThemeV1 = true
+    if (data.theme !== 'dark' && data.theme !== 'light') data.theme = 'dark'
+  }
   if (typeof data.forceWebDarkMode !== 'boolean') {
     data.forceWebDarkMode = true
   }
@@ -552,6 +563,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   pkStreamSitesV2: true,
   pkStreamSitesV3: true,
   pkMediaButtonsV1: true,
+  pkDarkThemeV1: true,
   hideMixPlaylist: Boolean(value?.hideMixPlaylist),
   keepHistory: typeof value?.keepHistory === 'boolean' ? value.keepHistory : true,
   replaceWatchNavigation: Boolean(value?.replaceWatchNavigation),
@@ -640,7 +652,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
   desktopMode: Boolean(value?.desktopMode),
   desktopModeYT: Boolean(value?.desktopModeYT),
   defaultZoom: typeof value?.defaultZoom === 'number' ? value.defaultZoom : 100,
-  theme: value?.theme === 'dark' || value?.theme === 'light' ? value.theme : null,
+  theme: value?.theme === 'dark' || value?.theme === 'light' || value?.theme === null ? value.theme : 'dark',
   forceWebDarkMode: typeof value?.forceWebDarkMode === 'boolean' ? value.forceWebDarkMode : true,
   pkMark: value?.pkMark === 'whiskey' ? 'whiskey' : 'badge',
   dynamicColor: typeof value?.dynamicColor === 'boolean' ? value.dynamicColor : true,
@@ -704,6 +716,7 @@ export const settings$ = observable<Store>({
   webFabColor: null,
   webServiceMenuLayout: 'arc',
   webFabPosition: { x: 1, y: 1 },
+  castBubblePosition: { x: 0, y: 1 },
   webLibrary: [],
   webLibrarySource: '',
   hideMixPlaylist: false,
@@ -752,11 +765,12 @@ export const settings$ = observable<Store>({
   showMediaNotificationSpeedButton: true,
   showMediaNotificationCloseButton: false,
   showMediaNotificationLikeButton: true,
+  pkDarkThemeV1: true,
   userAgent: '',
   desktopMode: false,
   desktopModeYT: false,
   defaultZoom: 100,
-  theme: isWeb ? 'dark' : null,
+  theme: 'dark',
   forceWebDarkMode: true,
   pkMark: 'badge',
   dynamicColor: true,
@@ -777,7 +791,15 @@ syncObservable(settings$, {
     name: 'settings',
     plugin: ObservablePersistMMKV,
     transform: {
-      load: (data: Store) => normalizeSettings(data),
+      load: (data: Store) => {
+        if (data) {
+          data.castBubblePosition = {
+            x: clampFraction(data.castBubblePosition?.x, 0),
+            y: clampFraction(data.castBubblePosition?.y, 1),
+          }
+        }
+        return normalizeSettings(data)
+      },
     },
   },
 })

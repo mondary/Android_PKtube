@@ -515,7 +515,7 @@
       "system": "System",
       "dark": "Dark",
       "light": "Light",
-      "hint": "Applies to the app and YouTube. Restart manually if change not reflected in webview."
+      "hint": "Dark by default to save power on OLED screens. Applies to the app and YouTube; restart if the web view does not change."
     },
     "dynamicColor": {
       "label": "Dynamic color",
@@ -790,6 +790,7 @@
     "castUnavailable": "Casting is not available on this device.",
     "tabPlaying": "Playing",
     "castRemote": "Cast remote",
+    "castBubbleHint": "Drag the bubble to move it.",
     "castWaiting": "Waiting for video…",
     "castDisconnected": "Cast device disconnected.",
     "castBack": "Back 10 seconds",
@@ -809,7 +810,9 @@
     "castYouTubeFailed": "Couldn't start the video on the TV. Try again.",
     "castDevices": "Detected devices",
     "castBuffering": "Buffering on the TV…",
-    "castNoRate": "This TV does not offer playback speed.",
+    "castLiveWindow": "Live playback window",
+    "castNoSeek": "This stream does not support seeking.",
+    "castNoRate": "This receiver cannot change the playback speed of this stream.",
     "castDevice": "the TV",
     "castStartedOn": "Starting on {{device}}…",
     "castPickerHintYouTube": "The video starts in the YouTube app of the chosen device, at the current position.",

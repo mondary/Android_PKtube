@@ -1,11 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, Modal, PanResponder, Pressable, ScrollView, View } from 'react-native'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, AppState, Modal, PanResponder, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { t } from 'i18next'
 import PKWebModule from '@/modules/pk-web'
 import { cast$, refreshCastStatus } from '@/states/cast'
+import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
 import { castActiveYouTubeVideo, castWebStream } from '@/lib/web'
 import { castErrorKey } from '@/lib/cast'
@@ -77,6 +78,69 @@ function Slider({ label, value, max, step, format, onCommit, disabled = false }:
 
 const percent = (level: number) => `${Math.round(level * 100)} %`
 
+const BUBBLE_MARGIN = 12
+// Room kept under the bubble for the bottom bars of the pages it floats over.
+const BUBBLE_FOOTER = 58
+
+/**
+ * The minimized remote. It goes wherever it is dropped and stays there, as
+ * fractions of the room it can move in, like the mini player.
+ */
+function CastBubble({ device, playing, onOpen, onToggle }: {
+  device: string
+  playing?: boolean
+  onOpen: () => void
+  onToggle: () => void
+}) {
+  const position = useValue(settings$.castBubblePosition)
+  const insets = useSafeAreaInsets()
+  const { width, height } = useWindowDimensions()
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [drag, setDrag] = useState({ dx: 0, dy: 0 })
+  const maxWidth = Math.max(0, width - insets.left - insets.right - BUBBLE_MARGIN * 2)
+  const roomX = Math.max(0, maxWidth - size.width)
+  const roomY = Math.max(0, height - insets.top - insets.bottom - BUBBLE_FOOTER - size.height - BUBBLE_MARGIN)
+  const pan = useMemo(() => {
+    const drop = (_event: unknown, { dx, dy }: { dx: number; dy: number }) => {
+      settings$.castBubblePosition.set({
+        x: roomX ? Math.min(1, Math.max(0, position.x + dx / roomX)) : position.x,
+        y: roomY ? Math.min(1, Math.max(0, position.y + dy / roomY)) : position.y,
+      })
+      setDrag({ dx: 0, dy: 0 })
+    }
+    return PanResponder.create({
+      // Capture after movement so the buttons still receive taps.
+      onMoveShouldSetPanResponderCapture: (_event, gesture) => Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6,
+      onPanResponderMove: (_event, gesture) => setDrag({ dx: gesture.dx, dy: gesture.dy }),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: drop,
+      onPanResponderTerminate: drop,
+    })
+  }, [roomX, roomY, position])
+  return (
+    <View onLayout={({ nativeEvent: { layout: { width, height } } }) => {
+      setSize(old => old.width === width && old.height === height ? old : { width, height })
+    }} {...pan.panHandlers}
+      className="absolute flex-row items-center rounded-full bg-indigo-700 pl-4 pr-1"
+      style={{
+        left: insets.left + BUBBLE_MARGIN, top: insets.top + BUBBLE_MARGIN, maxWidth, elevation: 8, zIndex: 30,
+        opacity: size.width ? 1 : 0,
+        transform: [
+          { translateX: Math.min(roomX, Math.max(0, position.x * roomX + drag.dx)) },
+          { translateY: Math.min(roomY, Math.max(0, position.y * roomY + drag.dy)) },
+        ],
+      }}>
+      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t('web.castRemote')} accessibilityHint={t('web.castBubbleHint')}
+        className="h-12 shrink flex-row items-center gap-2 pr-2">
+        <MaterialIcons name="cast-connected" size={21} color="white" />
+        <NouText numberOfLines={1} className="max-w-[148px] shrink text-sm font-bold text-white">{device}</NouText>
+      </Pressable>
+      <MaterialButton name={playing ? 'pause' : 'play-arrow'} color="white" onPress={onToggle} accessibilityRole="button"
+        accessibilityLabel={t(playing ? 'web.pause' : 'web.play')} />
+    </View>
+  )
+}
+
 export function CastRemoteModal() {
   const supported = PKWebModule.castSupported === true
   const status = useValue(cast$.status)
@@ -142,34 +206,29 @@ export function CastRemoteModal() {
   const toggle = () => void command(status.playing ? 'pause' : 'play')
   const playLabel = t(status.playing ? 'web.pause' : 'web.play')
   const playIcon = status.playing ? 'pause' : 'play-arrow'
-
   if (!open) {
     if (!status.connected || picking) return null
     // Also reachable when a site, a hidden toolbar or a different service owns the screen.
-    return (
-      <View className="absolute left-3 flex-row items-center rounded-full bg-indigo-700 pl-4 pr-1"
-        style={{ bottom: insets.bottom + 58, elevation: 8 }}>
-        <Pressable onPress={() => cast$.remoteOpen.set(true)} accessibilityRole="button" accessibilityLabel={t('web.castRemote')}
-          className="h-12 flex-row items-center gap-2 pr-2">
-          <MaterialIcons name="cast-connected" size={21} color="white" />
-          <NouText numberOfLines={1} className="max-w-[148px] text-sm font-bold text-white">{status.device}</NouText>
-        </Pressable>
-        <MaterialButton name={playIcon} color="white" onPress={toggle} accessibilityRole="button" accessibilityLabel={playLabel} />
-      </View>
-    )
+    return <CastBubble device={status.device || ''} playing={status.playing} onOpen={() => cast$.remoteOpen.set(true)} onToggle={toggle} />
   }
 
   const video = !webOpen || webMini ? extractYouTubeCastTarget(activePageUrl) : null
   const canSend = video && video.videoId !== status.videoId && status.transport !== 'DLNA'
-  const duration = status.duration ?? 0
   const position = status.position ?? 0
+  const seekStart = status.seekStart ?? 0
+  const seekEnd = status.seekEnd ?? status.duration ?? 0
+  const span = seekEnd - seekStart
+  const rates = status.rates ?? []
+  const canBoost = rates.includes(2) && (status.transport !== 'DLNA' || rates.includes(status.rate ?? 1))
   const hold = () => {
     if (holding.current) return
     holding.current = true
     setBoosting(true)
-    void command('boost', 1).then(ok => { if (!ok) release() })
+    void command('boost', 1).then(ok => {
+      if (!ok) { holding.current = false; setBoosting(false) }
+    })
   }
-  const skip = (ms: number) => seek(Math.max(0, Math.min(duration, position + ms)))
+  const skip = (ms: number) => seek(Math.max(seekStart, Math.min(span > 0 ? seekEnd : Infinity, position + ms)))
 
   return (
     <Modal visible animationType="slide" onRequestClose={close}>
@@ -195,15 +254,16 @@ export function CastRemoteModal() {
                 <NouText className="text-sm text-zinc-500 dark:text-zinc-400">{t('web.castBuffering')}</NouText>
               </View>}
             </View>
-            {duration > 0 && <View className="flex-row">
-              <Slider value={position} max={duration} label={t('web.progress')} step={10000} format={clock} onCommit={seek} disabled={!status.seekable} />
+            {span > 0 && <View className="flex-row">
+              <Slider value={position - seekStart} max={span} label={t(status.seekEnd == null ? 'web.progress' : 'web.castLiveWindow')}
+                step={10000} format={clock} onCommit={ms => seek(seekStart + ms)} disabled={!status.seekable} />
             </View>}
             <View className="flex-row items-center justify-center gap-3 py-2">
               {status.mode === 'youtube' && <MaterialButton name="skip-previous" accessibilityLabel={t('web.castPrevious')} onPress={() => void command('previous')} />}
               <MaterialButton name="replay-10" size={32} accessibilityLabel={t('web.castBack')} disabled={!status.seekable}
                 style={{ opacity: status.seekable ? 1 : 0.3 }} onPress={() => skip(-10000)} />
-              <Pressable accessibilityRole="button" accessibilityLabel={playLabel} accessibilityHint={status.rateSupported ? t('web.castHold') : undefined}
-                onPress={toggle} delayLongPress={350} onLongPress={status.rateSupported && status.playing ? hold : undefined} onPressOut={release}
+              <Pressable accessibilityRole="button" accessibilityLabel={playLabel} accessibilityHint={canBoost ? t('web.castHold') : undefined}
+                onPress={toggle} delayLongPress={350} onLongPress={canBoost && status.playing ? hold : undefined} onPressOut={release}
                 className={`h-20 w-20 items-center justify-center rounded-full ${boosting ? 'bg-indigo-400' : 'bg-indigo-600'} active:bg-indigo-500`}>
                 <MaterialIcons name={boosting ? 'fast-forward' : playIcon} size={44} color="white" />
               </Pressable>
@@ -211,9 +271,14 @@ export function CastRemoteModal() {
                 style={{ opacity: status.seekable ? 1 : 0.3 }} onPress={() => skip(10000)} />
               {status.mode === 'youtube' && <MaterialButton name="skip-next" accessibilityLabel={t('web.castNext')} onPress={() => void command('next')} />}
             </View>
-            <NouText className="pb-4 pt-1 text-center text-xs text-zinc-500 dark:text-zinc-400">{t(status.rateSupported ? 'web.castHold' : 'web.castNoRate')}</NouText>
-            {status.rateSupported && <View className="mb-5 flex-row flex-wrap justify-center gap-1.5">
-              {[0.5, 1, 1.25, 1.5, 1.75, 2].map(speed => {
+            {!status.seekable && !status.buffering && <NouText className="pb-2 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              {t('web.castNoSeek')}
+            </NouText>}
+            {!status.buffering && (canBoost || rates.length <= 1) && <NouText className="pb-4 pt-1 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              {t(canBoost ? 'web.castHold' : 'web.castNoRate')}
+            </NouText>}
+            {rates.length > 1 && <View className="mb-5 flex-row flex-wrap justify-center gap-1.5">
+              {rates.map(speed => {
                 const selected = (boosting ? 2 : status.rate) === speed
                 return <Pressable key={speed} disabled={boosting} accessibilityRole="button" accessibilityState={{ selected }}
                   onPress={() => void command('rate', speed)}

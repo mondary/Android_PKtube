@@ -2,9 +2,11 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.170** · Android · arm64
+Version **2026.12.171** · Android · arm64
 
-La télécommande Cast s’ouvre après la connexion. Réduisez-la avec la flèche ou Retour, puis touchez la pastille de la TV pour la retrouver. Seul **Arrêter la diffusion** coupe la session. Selon le récepteur : lecture/pause, sauts de 10 s, progression, volume, sourdine, vitesse, **appui long sur lecture pour 2×**, luminosité DLNA et choix du flux.
+La télécommande Cast s’ouvre après la connexion. Réduisez-la avec la flèche ou Retour, puis touchez la bulle de la TV pour la retrouver. Glissez la bulle pour la déplacer : elle garde sa position. Sur YouTube comme dans PK Vidéocaster, la télécommande propose les sauts de 10 s, la barre de lecture et les vitesses que le flux et le récepteur permettent. L’appui long sur lecture passe temporairement à 2× quand cette vitesse est acceptée. Le choix de la source reste accessible dans PK Vidéocaster.
+
+L’application s’ouvre en thème sombre, qui économise la batterie sur écran OLED. Le thème du système ou le thème clair se choisissent dans **Paramètres → Interface → Thème**.
 
 PKTube est une application Android pour YouTube et YouTube Music.
 

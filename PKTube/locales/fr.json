@@ -178,7 +178,7 @@
       "system": "Système",
       "dark": "Sombre",
       "light": "Clair",
-      "hint": "S'applique à l'application et à YouTube. Redémarrez manuellement si la modification n'apparaît pas dans la vue Web."
+      "hint": "Sombre par défaut, moins gourmand sur écran OLED. S’applique à l’application et à YouTube ; redémarre si la vue Web ne change pas."
     },
     "login": {
       "label": "Essayez ceci si vous ne parvenez pas à vous connecter depuis Webview",
@@ -783,6 +783,7 @@
     "castUnavailable": "La diffusion n’est pas disponible sur cet appareil.",
     "tabPlaying": "En lecture",
     "castRemote": "Télécommande Cast",
+    "castBubbleHint": "Glisse la bulle pour la déplacer.",
     "castWaiting": "En attente de la vidéo…",
     "castDisconnected": "Appareil Cast déconnecté.",
     "castBack": "Reculer de 10 secondes",
@@ -802,7 +803,9 @@
     "castYouTubeFailed": "Impossible de lancer la vidéo sur la télévision. Réessayez.",
     "castDevices": "Appareils détectés",
     "castBuffering": "Mise en mémoire sur la TV…",
-    "castNoRate": "Cette TV ne propose pas le réglage de vitesse.",
+    "castLiveWindow": "Fenêtre du direct",
+    "castNoSeek": "Ce flux ne permet pas l’avance ou le retour.",
+    "castNoRate": "Ce récepteur ne permet pas de changer la vitesse de ce flux.",
     "castDevice": "la télévision",
     "castStartedOn": "Lancement sur {{device}}…",
     "castPickerHintYouTube": "La vidéo part sur l’application YouTube de l’appareil choisi, à la position en cours.",

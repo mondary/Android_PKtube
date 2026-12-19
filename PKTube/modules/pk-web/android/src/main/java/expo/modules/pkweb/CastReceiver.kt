@@ -41,7 +41,6 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
     const val COMMAND_SEEK = 2
     const val COMMAND_STREAM_VOLUME = 4
     const val COMMAND_STREAM_MUTE = 8
-    const val COMMAND_PLAYBACK_RATE = 8192
 
     fun supports(status: JSONObject?, command: Int): Boolean {
       val entry = status?.optJSONArray("status")?.optJSONObject(0) ?: return false
@@ -67,6 +66,16 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
         apps.add(CastApp(appId, app.optString("displayName"), transportId, app.optString("sessionId")))
       }
       return apps
+    }
+
+    fun liveSeekRange(entry: JSONObject?): LongRange? {
+      val window = entry?.optJSONObject("liveSeekableRange") ?: return null
+      val start = window.optDouble("start")
+      val end = window.optDouble("end")
+      if (!start.isFinite() || !end.isFinite() || start < 0 || end <= start) return null
+      val lower = (start * 1_000).toLong()
+      val upper = (end * 1_000).toLong()
+      return if (upper > lower) lower..upper else null
     }
 
     fun volumeOf(status: JSONObject?): Pair<Double, Boolean>? {

@@ -2,9 +2,11 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.170** · Android · arm64
+Version **2026.12.171** · Android · arm64
 
-The Cast remote opens after connecting. Minimize it with the down arrow or Back, then tap the TV chip to return. Only **Stop casting** ends the session. Depending on the receiver: play/pause, 10-second skips, seeking, volume, mute, speed, **hold the playback button for 2×**, DLNA brightness and stream selection.
+The Cast remote opens after connecting. Minimize it with the down arrow or Back, then tap the TV bubble to return. Drag the bubble to move it; it keeps its position. For YouTube and PK Vidéocaster, the remote offers 10-second skips, a timeline and the playback speeds the stream and receiver allow. Hold the playback button for temporary 2× on supported devices. Source selection remains available in PK Vidéocaster.
+
+The app opens in dark theme, which saves battery on OLED screens. The system theme or the light theme is chosen in **Settings → Interface → Theme**.
 
 PKTube is an Android app for YouTube and YouTube Music.
 

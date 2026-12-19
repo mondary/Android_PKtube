@@ -36,6 +36,80 @@ class DlnaClientTest {
   }
 
   @Test
+  fun keepsNativeFractionalSpeedAcrossPauseAndDoesNotResumeWhenSelectingWhilePaused() {
+    var paused = false
+    var speed = "1"
+    val spec = """<scpd xmlns="urn:schemas-upnp-org:service-1-0"><serviceStateTable>
+      <stateVariable><name>TransportPlaySpeed</name><allowedValueList><allowedValue>1</allowedValue>
+      <allowedValue>1/2</allowedValue><allowedValue>3/2</allowedValue><allowedValue>2</allowedValue>
+      <allowedValue>1/0</allowedValue><allowedValue>-2</allowedValue>
+      </allowedValueList></stateVariable></serviceStateTable></scpd>"""
+    renderer(transportSpec = spec, answer = { action, xml ->
+      when (action) {
+        "Play" -> {
+          paused = false
+          speed = xml.substringAfter("<Speed>").substringBefore("</Speed>")
+          response(action)
+        }
+        "Pause" -> { paused = true; response(action) }
+        "GetTransportInfo" -> response(action, "<CurrentTransportState>${if (paused) "PAUSED_PLAYBACK" else "PLAYING"}</CurrentTransportState><CurrentSpeed>$speed</CurrentSpeed>")
+        "GetPositionInfo" -> response(action, "<RelTime>00:00:20</RelTime><TrackDuration>00:10:00</TrackDuration>")
+        else -> response(action)
+      }
+    }) { client, calls ->
+      client.poll()
+      assertEquals(listOf(0.5, 1.0, 1.5, 2.0), client.rates)
+      assertTrue(client.control("rate", 1.5))
+      assertTrue(calls.last().xml.contains("<Speed>3/2</Speed>"))
+      assertTrue(client.control("rate", 2.0))
+      assertEquals(2.0, client.rate, 0.0)
+      assertTrue(client.control("rate", 1.5))
+      assertTrue(calls.last().xml.contains("<Speed>3/2</Speed>"))
+      assertTrue(client.control("pause", 0.0))
+      assertFalse(client.poll()!!.playing)
+      val before = calls.size
+      assertTrue(client.control("rate", 0.5))
+      assertEquals(before, calls.size)
+      assertTrue(client.control("play", 0.0))
+      assertTrue(calls.last().xml.contains("<Speed>1/2</Speed>"))
+      assertTrue(client.poll()!!.playing)
+      assertEquals(0.5, client.rate, 0.0)
+      assertFalse(client.control("rate", 1.25))
+    }
+  }
+
+  @Test
+  fun returnsARealSpeedRejectionAndHidesTimeNavigationWhenBothSeekModesFail() {
+    renderer(answer = { action, _ ->
+      when (action) {
+        "GetTransportInfo" -> response(action, "<CurrentTransportState>PLAYING</CurrentTransportState><CurrentSpeed>1</CurrentSpeed>")
+        "GetPositionInfo" -> response(action, "<RelTime>00:00:25</RelTime><TrackDuration>NOT_IMPLEMENTED</TrackDuration>")
+        "GetMediaInfo" -> response(action, "<MediaDuration>00:12:34</MediaDuration>")
+        "GetCurrentTransportActions" -> response(action, "<Actions>Play, Pause, Stop</Actions>")
+        "Play" -> fault(717)
+        "Seek" -> fault(710)
+        else -> response(action)
+      }
+    }) { client, calls ->
+      val state = client.poll()!!
+      assertEquals(754_000L, state.durationMs)
+      assertTrue(state.seekable)
+      assertFalse(client.control("rate", 2.0))
+      assertTrue(calls.last().xml.contains("<Speed>2</Speed>"))
+      assertEquals(1.0, client.rate, 0.0)
+      assertFalse(2.0 in client.rates)
+      assertFalse(client.control("seek", 35_000.0))
+      val seeks = calls.filter { it.action == "Seek" }
+      assertEquals(2, seeks.size)
+      assertTrue(seeks[0].xml.contains("<Unit>REL_TIME</Unit><Target>00:00:35</Target>"))
+      assertTrue(seeks[1].xml.contains("<Unit>ABS_TIME</Unit><Target>00:00:35</Target>"))
+      assertFalse(client.poll()!!.seekable)
+      assertFalse(client.control("seek", 15_000.0))
+      assertEquals(2, calls.count { it.action == "Seek" })
+    }
+  }
+
+  @Test
   fun pollsNamespacedPositionAndRespectsAdvertisedActionsAndDeviceScales() {
     val spec = """<scpd xmlns="urn:schemas-upnp-org:service-1-0"><actionList>
       <action><name>GetVolume</name></action><action><name>SetVolume</name></action>
@@ -58,7 +132,8 @@ class DlnaClientTest {
     }) { client, calls ->
       val state = client.poll()!!
       assertTrue(state.playing)
-      assertFalse(state.seekable)
+      // Seek is missing from the action list, but the length is known: the buttons stay usable.
+      assertTrue(state.seekable)
       assertEquals(601_250L, state.positionMs)
       assertEquals(363_600_000L, state.durationMs)
       assertEquals(0.25, state.volume!!, 0.001)
@@ -130,6 +205,7 @@ class DlnaClientTest {
 
   private fun renderer(
     spec: String? = null,
+    transportSpec: String? = null,
     answer: (String, String) -> Reply,
     test: (DlnaClient, List<Call>) -> Unit,
   ) {
@@ -140,7 +216,11 @@ class DlnaClientTest {
         val action = request.getHeader("SOAPAction")?.trim('"')?.substringAfter('#') ?: "scpd"
         val body = request.body.readUtf8()
         calls.add(Call(action, body))
-        val reply = if (request.path == "/spec") Reply(spec.orEmpty()) else answer(action, body)
+        val reply = when (request.path) {
+          "/spec" -> Reply(spec.orEmpty())
+          "/transport-spec" -> Reply(transportSpec.orEmpty())
+          else -> answer(action, body)
+        }
         return MockResponse().setResponseCode(reply.status).setBody(reply.xml).apply {
           if (reply.status == 307) setHeader("Location", "/redirect")
         }
@@ -149,7 +229,8 @@ class DlnaClientTest {
     server.start(InetAddress.getByName("127.0.0.1"), 0)
     try {
       val base = "http://127.0.0.1:${server.port}"
-      val transport = DlnaService("urn:schemas-upnp-org:service:AVTransport:1", "$base/transport", null)
+      val transport = DlnaService("urn:schemas-upnp-org:service:AVTransport:1", "$base/transport",
+        transportSpec?.let { "$base/transport-spec" })
       val rendering = spec?.let { DlnaService("urn:schemas-upnp-org:service:RenderingControl:2", "$base/render", "$base/spec") }
       test(DlnaClient(DlnaEndpoints(transport, rendering)), calls)
     } finally {
