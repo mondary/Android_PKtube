@@ -1,0 +1,5 @@
+<ul>
+<li>Choose Audio language and Subtitles independently in the Cast remote for YouTube and streaming. Select Off to hide subtitles. Choices depend on the video and receiver.</li>
+<li>Use Audio for volume and language, and CC for captions in the YouTube fullscreen toolbar. The streaming player also has both track menus.</li>
+<li>YouTube Cast now tries the player volume separately from the TV output. For direct control, update PKTube TV and use Receive.</li>
+</ul>

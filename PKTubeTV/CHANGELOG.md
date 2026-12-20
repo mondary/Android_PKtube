@@ -1,5 +1,15 @@
 # Changelog PKTube TV
 
+## [2026.12.174] - 2026-12-20
+
+### Added
+
+- **Recevoir** : langues audio et sous-titres indépendants sur YouTube et en streaming. Le zoom conserve le texte à l’écran.
+
+### Fixed
+
+- **YouTube** : le réglage du volume et la sourdine sont aussi appliqués au lecteur YouTube lors des changements de voix.
+
 ## [2026.12.173] - 2026-12-20
 
 ### Added

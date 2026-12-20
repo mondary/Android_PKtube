@@ -1,8 +1,8 @@
 # PKTube TV — prototype
 
-Version **2026.12.173** · Android TV
+Version **2026.12.174** · Android TV
 
-En mode **Recevoir**, la télécommande du téléphone affiche les pistes audio de YouTube et la voix active. Utilisez **Piste audio** pour choisir la voix originale ou un doublage disponible, sans changer les sous-titres.
+En mode **Recevoir**, utilisez **Langue audio** et **Sous-titres** dans la télécommande du téléphone pour YouTube et le streaming. Choisissez une voix et une langue de sous-titres indépendamment, ou **Désactivés** pour masquer le texte. Les sous-titres restent dans l’écran même avec le zoom. Mettez aussi PKTube à jour sur le téléphone.
 
 Pour recevoir YouTube ou un flux PK Vidéocaster, choisissez **Recevoir · PKTube** sur la TV. Sur le téléphone, ouvrez **Cast → PKTube TV**, puis saisissez le code à six chiffres. En cas de besoin, saisissez l’adresse IP indiquée sur l’écran. Utilisez uniquement un réseau local de confiance : la liaison directe n’est pas chiffrée. **Retour** sur la TV ferme la session. Cette réception locale ne nécessite pas Cast Connect et permet de régler la luminosité de l’image et le cadrage depuis le téléphone.
 

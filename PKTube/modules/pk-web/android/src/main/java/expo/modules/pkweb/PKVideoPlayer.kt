@@ -1,6 +1,7 @@
 package expo.modules.pkweb
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -65,6 +66,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
+import expo.modules.pkweb.mediatracks.MediaTracks
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.exp
@@ -252,6 +254,11 @@ object PKVideoPlayer {
     // player view clips its content frame by default, so both levels open up.
     val view = LayoutInflater.from(activity).inflate(R.layout.pk_video_view, null) as PKPlayerView
     view.player = player
+    // PlayerView feeds text and bitmap cues to its own SubtitleView, a sibling
+    // of the zoomed texture, independent of controller visibility.
+    val subtitles = view.subtitleView
+    val languages = MediaTracks(player)
+    var languageDialog: AlertDialog? = null
     view.setBackgroundColor(Color.BLACK)
     view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
     // The timeline keeps the played part indigo, the buffer cyan and the rest
@@ -690,6 +697,16 @@ object PKVideoPlayer {
 
     fun loadStream(index: Int, positionMs: Long = C.TIME_UNSET, playWhenReady: Boolean = true) {
       val source = sources[index]
+      languageDialog?.dismiss()
+      subtitles?.setCues(null)
+      if (currentIndex != index) {
+        // Overrides identify groups in the old manifest. Keep quality and the
+        // user's explicit subtitle Off preference, not the old group bindings.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+          .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+          .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+          .build()
+      }
       currentIndex = index
       currentStarted = false
       reportedAt = -1L
@@ -808,10 +825,11 @@ object PKVideoPlayer {
     }
     // Assigned once rebuild exists: a button redraws the row it sits in.
     var rebuild: () -> Unit = {}
-    fun chip(label: String, selected: Boolean, select: () -> Unit) {
+    fun chip(label: String, selected: Boolean, redraw: Boolean = true, description: String? = null, select: () -> Unit) {
       val look = { color: Int -> GradientDrawable().apply { cornerRadius = 30 * density; setColor(color) } }
       val button = Button(activity).apply {
         text = label
+        contentDescription = description
         isAllCaps = false
         typeface = Typeface.DEFAULT_BOLD
         textSize = 12f
@@ -835,7 +853,7 @@ object PKVideoPlayer {
         }
         setOnClickListener {
           select()
-          rebuild()
+          if (redraw) rebuild()
         }
       }
       pill.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 34.dp()).apply { setMargins(1.dp(), 0, 1.dp(), 0) })
@@ -859,6 +877,39 @@ object PKVideoPlayer {
       )
     }
 
+    fun languageChip(text: Boolean) {
+      val menu = languages.menu(text)
+      val tracks = menu.getJSONArray("tracks")
+      if (tracks.length() == 0) return
+      val title = if (!text) "Audio" else if (french) "Sous-titres" else "Subtitles"
+      val off = if (french) "Désactivés" else "Off"
+      val current = if (menu.has("currentId")) menu.getString("currentId") else null
+      val offset = if (text) 1 else 0
+      var checked = if (text && current == "") 0 else -1
+      for (index in 0 until tracks.length()) {
+        if (tracks.getJSONObject(index).getString("id") == current) {
+          checked = index + offset
+          break
+        }
+      }
+      fun label(row: Int) = if (row < offset) off else tracks.getJSONObject(row - offset).getString("name")
+      val description = if (checked < 0) title else "$title · ${label(checked)}"
+      val compact = activity.resources.configuration.screenWidthDp < 550
+      val button = if (!compact) description else if (text) "CC" else "Audio"
+      chip(button, compact && text && checked > 0, redraw = false, description = description) {
+        val labels = Array(tracks.length() + offset) { label(it) }
+        languageDialog = AlertDialog.Builder(activity)
+          .setTitle(title)
+          .setSingleChoiceItems(labels, checked) { dialog, row ->
+            val id = if (row < offset) "" else tracks.getJSONObject(row - offset).getString("id")
+            dialog.dismiss()
+            languages.select(text, id)
+          }
+          .setOnDismissListener { languageDialog = null }
+          .show()
+      }
+    }
+
     rebuild = {
       // Keep the row where the user scrolled it: rebuilding jumps back to the start.
       val scrolled = scroller.scrollX
@@ -876,6 +927,8 @@ object PKVideoPlayer {
           player.setPlaybackSpeed(speed)
         }
       }
+      languageChip(text = false)
+      languageChip(text = true)
       if (options.showQuality) {
       divider()
       val formats = videoFormats()
@@ -1336,7 +1389,11 @@ object PKVideoPlayer {
       }
 
       override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-        if (tracks.groups.isEmpty()) return
+        languageDialog?.dismiss()
+        if (tracks.groups.isEmpty()) {
+          rebuild()
+          return
+        }
         // The rendition list arrives with the stream: the quality buttons follow it.
         if (wantedHeight == LOWEST_BITRATE) applyQuality()
         else if (wantedHeight != null && wantedHeight !in heights()) {
@@ -1394,6 +1451,7 @@ object PKVideoPlayer {
 
     fun setPipMode(inPictureInPicture: Boolean) {
       if (inPictureInPicture) {
+        languageDialog?.dismiss()
         topBar.animate().cancel()
         topBar.visibility = View.GONE
         hideGestureHud()
@@ -1467,6 +1525,7 @@ object PKVideoPlayer {
         val length = durationMs()
         activeSession = null
         backCallback?.remove()
+        languageDialog?.dismiss()
         content.removeView(root)
         showSystemBars()
         window.attributes = window.attributes.apply { screenBrightness = originalBrightness }

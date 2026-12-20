@@ -331,7 +331,7 @@ function setBoost(value: number) {
 }
 
 // Whichever volume control this platform can actually offer, or nothing.
-function getVolumeControl() {
+export function getVolumeControl() {
   if (hasNativeVolume()) {
     const steps = getVolumeSteps()
     return steps ? { native: true, max: steps, value: getVolumeIndex() } : undefined
@@ -352,6 +352,16 @@ function getVolumeControl() {
 function setWebVolume(value: number) {
   setPlayerVolume(Math.min(value, 100))
   setBoost(value <= 100 ? 1 : value / 100)
+}
+
+export function changeVolume(value: number, native: boolean) {
+  if (native) {
+    window.NouTubeI?.setVolumeIndex?.(bridgeToken(), value)
+    const player = getPlayer()
+    if (value > 0 && player?.isMuted?.()) player.unMute?.()
+  } else {
+    setWebVolume(value)
+  }
 }
 
 const formatVolume = (value: number, max: number) =>
@@ -508,11 +518,7 @@ function renderPanelContent(panel: HTMLElement) {
   const volumeValue = panel.querySelector<HTMLElement>('#_nou_fs_volume_value')
   volumeInput?.addEventListener('input', () => {
     const value = Number(volumeInput.value)
-    if (volume?.native) {
-      window.NouTubeI?.setVolumeIndex?.(bridgeToken(), value)
-    } else {
-      setWebVolume(value)
-    }
+    changeVolume(value, !!volume?.native)
     paintSlider(volumeInput)
     if (volumeValue) {
       volumeValue.textContent = formatVolume(value, volume!.max)

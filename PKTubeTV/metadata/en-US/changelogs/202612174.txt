@@ -1,0 +1,1 @@
+In Receive mode, use the phone remote to choose the audio language and subtitles independently for YouTube and streaming. Subtitles stay on screen when zooming. YouTube volume and mute now also follow the player controls. Update the PKTube phone app as well.

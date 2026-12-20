@@ -14,6 +14,7 @@ import kotlin.concurrent.thread
 /** The receiving half of one YouTube Lounge BrowserChannel. */
 internal class LoungeChannel {
   data class Pairing(val screenId: String, val name: String, val token: String)
+  data class Subtitles(val language: String, val kind: String, val name: String, val vssId: String)
 
   data class State(
     val position: Double? = null,
@@ -28,6 +29,7 @@ internal class LoungeChannel {
     val rateAt: Long = 0L,
     val audioTrackId: String? = null,
     val playbackAt: Long = 0L,
+    val subtitles: Subtitles? = null,
   )
 
   companion object {
@@ -246,18 +248,15 @@ internal class LoungeChannel {
         val data = event.optJSONObject(1)
         when (name) {
           "stop", "close", "loungeScreenDisconnected" -> active = false
-          "onVolumeChanged" -> if (data != null) {
-            val previous = state
-            val percent = data.number("volume")?.takeIf { it <= 100 }
-            val muted = when (data.optString("muted")) {
-              "true", "1" -> true
-              "false", "0" -> false
-              else -> previous.muted
-            }
-            state = previous.copy(volume = percent?.div(100) ?: previous.volume, muted = muted)
-          }
+          "onVolumeChanged" -> if (data != null) state = state.withVolume(data)
           "onAudioTrackChanged" -> if (data != null && (data.text("videoId") ?: state.videoId) == state.videoId) {
             data.text("audioTrackId")?.let { state = state.copy(audioTrackId = it) }
+          }
+          "onSubtitlesTrackChanged" -> if (data != null && (data.text("videoId") ?: state.videoId) == state.videoId) {
+            state = state.copy(subtitles = Subtitles(
+              data.text("languageCode") ?: data.text("sourceLanguageCode").orEmpty(),
+              data.text("kind").orEmpty(), data.text("trackName").orEmpty(), data.text("vss_id").orEmpty(),
+            ))
           }
           "nowPlaying", "onStateChange", "onPlaybackSpeedChanged" ->
             if (data != null) playback(name, data)
@@ -267,12 +266,22 @@ internal class LoungeChannel {
       }
     }
 
+    private fun State.withVolume(data: JSONObject): State {
+      if (!data.has("volume") && !data.has("muted")) return this
+      val percent = data.number("volume")?.takeIf { it in 0.0..100.0 }
+      return copy(volume = percent?.div(100) ?: volume, muted = when (data.optString("muted")) {
+        "true", "1" -> true
+        "false", "0" -> false
+        else -> muted
+      })
+    }
+
     private fun playback(name: String, data: JSONObject) {
       val video = data.text("videoId")
       val status = data.optString("state").lowercase()
       val idle = name == "nowPlaying" && video == null &&
         (data.has("videoId") || status == "-1" || (!data.has("currentTime") && status.isEmpty()))
-      val current = state
+      val current = state.withVolume(data)
       val previous = if (idle || (video != null && video != current.videoId)) {
         State(videoId = video, volume = current.volume, muted = current.muted)
       } else current

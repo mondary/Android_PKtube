@@ -6,6 +6,7 @@ import {
 import { playDefaultAudio, restoreLastPlaying } from './player'
 import { getPlayerFormats } from './player-formats'
 import { readCastAudio } from './cast-audio'
+import { readCastCaptions } from './cast-captions'
 import { navigateWatch } from './split-view'
 import { refreshMobileHome } from './home-refresh'
 import { getVideoLinkTitle } from './link-title'
@@ -279,7 +280,9 @@ export function initNouTube() {
       try {
         title = player?.getVideoData?.()?.title || document.title?.replace(/ - YouTube( Music)?$/, '') || ''
       } catch {}
-      return { url, current, title, audio: forCast ? readCastAudio(player) : undefined }
+      const audio = forCast ? readCastAudio(player) : undefined
+      const captions = forCast ? readCastCaptions(player) : undefined
+      return { url, current, title, audio: captions ? { ...(audio ?? { tracks: [], currentId: '' }), captions } : audio }
     },
     getPlaybackRate: () => getPlayer()?.getPlaybackRate?.(),
     setPlaybackRate: (rate: number) => getPlayer()?.setPlaybackRate?.(rate),

@@ -5,13 +5,14 @@ plugins {
 android {
     namespace = "com.mondary.pktubetv"
     compileSdk = 37
+    sourceSets.getByName("main").kotlin.directories.add("../../PKTube/modules/pk-web/android/src/main/java/expo/modules/pkweb/mediatracks")
 
     defaultConfig {
         applicationId = "com.mondary.pktubetv"
         minSdk = 24
         targetSdk = 36
-        versionCode = 202612173
-        versionName = "2026.12.173"
+        versionCode = 202612174
+        versionName = "2026.12.174"
     }
 
     buildTypes {

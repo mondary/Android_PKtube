@@ -1,7 +1,8 @@
 import { originalLabels } from './audio'
+import type { PlayerCaptions } from './cast-captions'
 
 export type CastVoice = { id: string; name: string; original: boolean; autoDubbed: boolean }
-export type PlayerAudio = { tracks: CastVoice[]; currentId: string }
+export type PlayerAudio = { tracks: CastVoice[]; currentId: string; captions?: PlayerCaptions }
 
 type AudioPlayer = {
   matches?(selector: string): boolean

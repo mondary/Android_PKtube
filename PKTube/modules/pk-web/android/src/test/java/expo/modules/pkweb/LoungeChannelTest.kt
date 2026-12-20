@@ -67,6 +67,22 @@ class LoungeChannelTest {
   }
 
   @Test
+  fun nowPlayingVolumeAndCaptionEventsAreIndependentOfThePreviousVideo() {
+    val session = LoungeChannel.Session { 1000L }
+    session.read("""[[1,["nowPlaying",{"videoId":"one","volume":"32","muted":"1"}]],
+      [2,["onSubtitlesTrackChanged",{"videoId":"one","languageCode":"fr","kind":"asr","vss_id":"a.fr"}]],
+      [3,["onSubtitlesTrackChanged",{"videoId":"old","languageCode":"en"}]]]""".reader())
+    assertEquals(0.32, session.state.volume)
+    assertEquals(true, session.state.muted)
+    assertEquals(LoungeChannel.Subtitles("fr", "asr", "", "a.fr"), session.state.subtitles)
+    session.read("""[[4,["onSubtitlesTrackChanged",{"videoId":"one","languageCode":""}]]]""".reader())
+    assertEquals("", session.state.subtitles?.language)
+    session.read("""[[5,["nowPlaying",{"videoId":"two"}]]]""".reader())
+    assertNull(session.state.subtitles)
+    assertEquals(0.32, session.state.volume)
+  }
+
+  @Test
   fun transitionsUsePreviousRateAndDoNotCountPausedOrBufferingTime() {
     var now = 1_000L
     val session = LoungeChannel.Session { now }

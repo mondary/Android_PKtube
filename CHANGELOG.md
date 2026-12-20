@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.174] - 2026-12-20
+
+### Added
+
+- **Langues** : choix séparé de la langue audio et des sous-titres, avec désactivation, sur YouTube et en streaming, sur le téléphone et dans la télécommande Cast.
+
+### Fixed
+
+- **Son YouTube** : réglage du volume dans le menu Audio en plein écran. En diffusion, la télécommande essaie le volume du lecteur indépendamment de la sortie TV, selon les commandes acceptées.
+
 ## [2026.12.173] - 2026-12-20
 
 ### Added

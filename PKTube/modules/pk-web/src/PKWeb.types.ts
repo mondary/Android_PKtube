@@ -98,6 +98,7 @@ export type CastStatus = {
   volumeSupported?: boolean
   muteSupported?: boolean
   volumeLocked?: boolean
+  volumePending?: boolean
   playerVolume?: boolean
   ratePending?: boolean
   rateUnconfirmed?: boolean
@@ -105,6 +106,10 @@ export type CastStatus = {
   audioTracks?: CastVoice[]
   audioTrackId?: string
   requestedAudioId?: string
+  subtitleTracks?: { id: string; name: string }[]
+  /** Empty string means Off; missing means the TV hasn't reported a selection. */
+  subtitleTrackId?: string
+  requestedSubtitleId?: string
   /** TV brightness for DLNA, video brightness for PKTube TV, normalized to 0..1. */
   brightness?: number
   /** -1 width, -2 height. Otherwise fit-to-fill on PKTube TV, percent on DLNA. */

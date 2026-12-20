@@ -1,4 +1,7 @@
 import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
+import { readCastAudio } from './cast-audio'
+import { readCastCaptions } from './cast-captions'
+import { changeVolume, getVolumeControl } from './fullscreen-controls'
 import { PIP_ICON_SVG } from './pip-icon'
 import { emit, nouPolicy } from './utils'
 
@@ -18,6 +21,7 @@ let selectedQuality: string | null = null
 let refreshJob: any = 0
 let observer: MutationObserver | null = null
 let bar: HTMLElement | null = null
+let languagePanel: HTMLElement | null = null
 
 const enabled = () => (window.NouTube?.getSettings?.() as any)?.fullscreenToolbarV9 === true
 const fs = () => document.fullscreenElement || (document as any).webkitFullscreenElement
@@ -91,6 +95,88 @@ function setQuality(q: string) {
   }
 }
 
+function closeLanguages() {
+  languagePanel?.remove()
+  languagePanel = null
+}
+
+function openLanguages(subtitles: boolean, french: boolean) {
+  closeLanguages()
+  const root = fs()
+  const p = player()
+  if (!root || !p) return
+  const menu = subtitles ? readCastCaptions(p) : readCastAudio(p)
+  const panel = document.createElement('div')
+  panel.id = `${ID}-languages`
+  panel.setAttribute('data-nou-toolbar', '')
+  const card = document.createElement('div')
+  panel.append(card)
+  panel.addEventListener('click', e => {
+    e.stopPropagation()
+    if (e.target === panel) closeLanguages()
+  })
+  const title = document.createElement('button')
+  title.type = 'button'
+  title.textContent = (subtitles ? (french ? 'Sous-titres' : 'Subtitles') : (french ? 'Langue audio' : 'Audio language')) + '   ×'
+  title.onclick = closeLanguages
+  card.append(title)
+  const volume = !subtitles && getVolumeControl()
+  if (volume) {
+    const row = document.createElement('label')
+    const range = document.createElement('input')
+    range.type = 'range'
+    range.min = '0'
+    range.max = String(volume.max)
+    range.step = '1'
+    range.value = String(volume.value)
+    const value = document.createElement('span')
+    const update = () => { value.textContent = Math.round(Number(range.value) * 100 / volume.max) + '%' }
+    range.oninput = () => {
+      changeVolume(Number(range.value), volume.native)
+      update()
+    }
+    update()
+    row.append('Volume', range, value)
+    card.append(row)
+  }
+  const note = document.createElement('div')
+  const videoId = p.getVideoData?.()?.video_id
+  function choice(id: string, name: string) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = name
+    button.setAttribute('aria-pressed', String(menu?.currentId === id))
+    button.onclick = () => {
+      if (p !== player() || p.getVideoData?.()?.video_id !== videoId) return closeLanguages()
+      if (subtitles ? readCastCaptions(p, id) : readCastAudio(p, id)) closeLanguages()
+      else note.textContent = french ? 'Piste indisponible' : 'Track unavailable'
+    }
+    card.append(button)
+  }
+  if (subtitles && menu?.tracks.length) choice('', french ? 'Désactivés' : 'Off')
+  for (const track of menu?.tracks ?? []) choice(track.id, track.name)
+  if (!menu?.tracks.length) note.textContent = french ? 'Aucune piste disponible' : 'No tracks available'
+  card.append(note)
+  isolate(panel)
+  root.appendChild(panel)
+  languagePanel = panel
+}
+
+function addLanguageButtons(el: HTMLElement) {
+  const french = (document.documentElement.lang || navigator.language).startsWith('fr')
+  for (const subtitles of [false, true]) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = subtitles ? 'CC' : 'Audio'
+    button.setAttribute('aria-label', subtitles ? (french ? 'Sous-titres' : 'Subtitles') : (french ? 'Volume et langue audio' : 'Volume and audio language'))
+    button.onclick = e => {
+      e.stopPropagation()
+      openLanguages(subtitles, french)
+    }
+    el.append(button)
+  }
+}
+
 function create() {
   const root = fs()
   if (!root || root.querySelector('#' + ID)) return
@@ -127,7 +213,9 @@ function create() {
     })
     qualities.appendChild(b)
   }
-  el.append(speeds, sep, qualities)
+  el.append(speeds, sep)
+  if (window.isAndroid) addLanguageButtons(el)
+  el.append(qualities)
   if (window.isAndroid || (window as any).NouTubeIOS) {
     const pipSep = document.createElement('span')
     pipSep.className = 'sep'
@@ -168,6 +256,13 @@ function create() {
     framing.append(range, value)
     el.append(sep2, framing)
   }
+  isolate(el)
+  root.appendChild(el)
+  bar = el
+  refresh()
+}
+
+function isolate(el: HTMLElement) {
   for (const type of [
     'pointerdown',
     'pointermove',
@@ -182,12 +277,23 @@ function create() {
   ]) {
     el.addEventListener(type, (e) => e.stopPropagation())
   }
-  root.appendChild(el)
-  bar = el
-  refresh()
 }
 
 const styleText = `
+  #${ID}-languages{position:absolute!important;inset:0!important;z-index:2147483647!important;
+    display:grid!important;place-items:center!important;background:rgba(0,0,0,.4)!important;pointer-events:auto!important}
+  #${ID}-languages>div{box-sizing:border-box!important;width:min(330px,90vw)!important;max-height:85vh!important;
+    overflow-y:auto!important;overscroll-behavior:contain!important;background:#18181c!important;
+    padding:8px!important;border-radius:20px!important;color:white!important;font:500 15px Arial,sans-serif!important}
+  #${ID}-languages button,#${ID}-languages label{display:flex!important;align-items:center!important;
+    box-sizing:border-box!important;width:100%!important;padding:12px!important;min-height:44px!important;
+    border:0!important;border-radius:12px!important;background:transparent!important;color:inherit!important;
+    gap:10px!important;font:inherit!important;text-align:left!important}
+  #${ID}-languages button:first-child{position:sticky!important;top:0!important;background:#18181c!important;
+    font-weight:700!important;justify-content:center!important}
+  #${ID}-languages button[aria-pressed=true]{background:#5952d9!important}
+  #${ID}-languages input{min-width:0!important;flex:1!important;accent-color:#a7adff!important}
+  #${ID}-languages div>div:not(:empty){padding:12px!important;color:#ccc!important}
   #${ID}{display:none!important;position:absolute!important;left:50%!important;
     top:9%!important;transform:translateX(-50%)!important;
     max-width:calc(100% - 70px)!important;box-sizing:border-box!important;
@@ -231,6 +337,7 @@ function sync() {
     refreshJob = setInterval(refresh, 1400)
     observer?.observe(root, { childList: true, subtree: true })
   } else {
+    closeLanguages()
     bar?.remove()
     bar = null
   }
@@ -269,6 +376,7 @@ function uninstall() {
   document.removeEventListener('fullscreenchange', onFullscreen)
   document.removeEventListener('webkitfullscreenchange', onFullscreen)
   document.removeEventListener('ratechange', onRate, true)
+  closeLanguages()
   bar?.remove()
   bar = null
   document.getElementById(ID + '-css')?.remove()

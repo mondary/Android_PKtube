@@ -33,6 +33,7 @@
 
   function restore() {
     if (!presented) return
+    window.__pkPresentCaptions?.(presented, null)
     presented.removeAttribute('data-pk-video')
     frame.removeAttribute('data-pk-frame')
     frame.style.removeProperty('--pk-scale')
@@ -45,7 +46,7 @@
     presented = frame = null
   }
 
-  function present(video) {
+  function present(player, video) {
     if (presented !== video || frame !== video.parentElement) {
       restore()
       if (!css.isConnected) document.documentElement.appendChild(css)
@@ -78,6 +79,7 @@
     const zoom = settings.zoom
     const scale = zoom === -1 ? x : zoom === -2 ? y : fit + (Math.max(x, y) - fit) * zoom / 100
     frame.style.setProperty('--pk-scale', String(scale / fit))
+    window.__pkPresentCaptions?.(player, frame)
   }
 
   function visible(selector) {
@@ -121,8 +123,9 @@
     const ready = !prompt && !failed && location.pathname === '/watch' && !ad && video && video.readyState >= 1
     const info = !ad && player?.getVideoData?.()
     const videoId = info?.video_id || new URLSearchParams(location.search).get('v')
-    let ok = action !== 'audio' || (ready && videoId === settings.audioVideoId)
-    let audio
+    const selecting = action === 'audio' || action === 'subtitles'
+    let ok = !selecting || (ready && videoId === settings.id)
+    let audio, subtitles
     if (audioReload && (failed || videoId !== audioReload.id || (ready && video.duration > 0))) audioReload = undefined
     if (ready) {
       // Apply the phone position before selecting a voice: changing audio
@@ -134,7 +137,15 @@
         }
         started = true
       }
-      const track = action === 'audio' ? settings.audioTrackId : initial ? settings.initialAudio : null
+      if (ok && action) {
+        const captions = window.__pkCastCaptions?.(player, action === 'subtitles' ? settings.trackId : undefined)
+        if (!captions && action === 'subtitles') ok = false
+        if (captions) subtitles = {
+          currentId: captions.currentId,
+          tracks: captions.tracks.map(({ id, name }) => ({ id, name })),
+        }
+      }
+      const track = action === 'audio' ? settings.trackId : initial ? settings.initialAudio : null
       if (ok && (action || track)) audio = window.__pkCastAudio?.(player)
       if (ok && track && track !== audio?.currentId) {
         const previous = { id: videoId, position: video.currentTime, duration: video.duration }
@@ -146,6 +157,13 @@
       }
     }
     if (video) {
+      if (action === 'volume' || action === 'mute') {
+        // Synchronize YouTube's own mixer too: it reapplies its saved volume
+        // after audio-track changes, ads and playlist transitions.
+        if (action === 'volume') player.setVolume?.(Math.round(settings.volume * 100))
+        if (settings.muted) player.mute?.()
+        else player.unMute?.()
+      }
       if (video.volume !== settings.volume) video.volume = settings.volume
       if (video.muted !== settings.muted) video.muted = settings.muted
     }
@@ -182,7 +200,7 @@
     if (ready && !video.paused) playBlocked = false
     if (!audioReload || prompt || playBlocked) {
       if (!ready || playBlocked || !video.videoWidth || !video.videoHeight || !innerWidth || !innerHeight) restore()
-      else present(video)
+      else present(player, video)
     }
     if (!action) return
     const buffering = !failed && (!!audioReload || !ready || video.seeking || (!video.paused && video.readyState < 3))
@@ -192,7 +210,7 @@
       ok: ok && (!failed || action === 'status'), started, failed, buffering, zoomProgress,
       volume: video?.volume ?? settings.volume, muted: video?.muted ?? settings.muted,
       rate: ready && !audioReload ? video.playbackRate : settings.rate, autoplay: settings.autoplay,
-      presented: !!presented, videoId, title: info?.title || '', audio,
+      presented: !!presented, videoId, title: info?.title || '', audio, subtitles,
       playing: !!ready && !buffering && !video.paused && !video.ended,
       position: audioReload ? Math.round(audioReload.position * 1000) : ready ? Math.round(video.currentTime * 1000) : settings.start,
       duration: Math.round((audioReload?.duration || (ready && Number.isFinite(video.duration) && video.duration) || 0) * 1000),

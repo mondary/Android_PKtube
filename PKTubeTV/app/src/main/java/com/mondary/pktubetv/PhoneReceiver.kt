@@ -18,6 +18,7 @@ import android.net.Uri
 import java.security.SecureRandom
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -98,7 +99,7 @@ internal class PhoneReceiver(
               // Keep each reply isolated: late callbacks cannot answer the next poll.
               val reply = result.poll(4, TimeUnit.SECONDS)
               if (reply == null) main.removeCallbacks(dispatch)
-              output.writeUTF(reply?.toString() ?: """{"ok":false}""")
+              output.writeUTF(encodeReply(reply))
             }
           }
           if (paired) break
@@ -111,6 +112,26 @@ internal class PhoneReceiver(
         main.post { if (!closed) finish(paired) }
       }
     }, "pktube-receive").start()
+  }
+
+  // Each writeUTF frame holds 65,535 bytes. Keep the active track in unusually
+  // large menus and leave the player's cached snapshots intact.
+  private fun encodeReply(reply: JSONObject?): String {
+    if (reply == null) return """{"ok":false}"""
+    val json = reply.toString()
+    if (json.length <= 65535 / 3 || json.sumOf { if (it.code < 128) 1L else if (it.code < 2048) 2L else 3L } <= 65535) return json
+    for (key in listOf("audio", "subtitles")) {
+      val menu = reply.optJSONObject(key) ?: continue
+      val list = menu.optJSONArray("tracks") ?: continue
+      val current = menu.optString("currentId")
+      val limited = JSONArray()
+      for (i in 0 until list.length()) {
+        val item = list.getJSONObject(i)
+        if (i < 40 || item.optString("id") == current) limited.put(item)
+      }
+      reply.put(key, JSONObject().put("tracks", limited).put("currentId", menu.opt("currentId")))
+    }
+    return reply.toString()
   }
 
   private fun unpublish() {

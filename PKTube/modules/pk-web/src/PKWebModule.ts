@@ -73,7 +73,7 @@ class PKWebModule {
   ): Promise<CastResult> {
     return Promise.resolve({ started: false, reason: 'unavailable' })
   }
-  castAudioTrack(_videoId: string, _trackId: string): Promise<boolean> {
+  castTrack(_source: string, _kind: 'audio' | 'subtitles', _trackId: string): Promise<boolean> {
     return Promise.resolve(false)
   }
   castStatus(): Promise<CastStatus> {

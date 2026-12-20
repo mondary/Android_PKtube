@@ -18,13 +18,16 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.SubtitleView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import expo.modules.pkweb.mediatracks.MediaTracks
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -36,6 +39,8 @@ import kotlin.math.min
 internal class RemotePlayer(private val activity: MainActivity, private val root: FrameLayout) {
   private var player: ExoPlayer? = null
   private var texture: TextureView? = null
+  private var tracks: MediaTracks? = null
+  private var captions: SubtitleView? = null
   private var shade: View? = null
   private var web: WebView? = null
   private var webFailed = false
@@ -61,9 +66,15 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     val value = message.optDouble("value", Double.NaN)
     when (action) {
       "status", "play", "pause", "previous", "next" -> Unit
-      "audio" -> {
-        val track = message.optString("audioTrackId", "")
-        if (web == null || message.optString("videoId") != videoId || !AUDIO_ID.matches(track)) return reply(denied())
+      "audio", "subtitles" -> {
+        val text = action == "subtitles"
+        val track = message.opt(if (text) "subtitleTrackId" else "audioTrackId") as? String ?: return reply(denied())
+        if (message.optString("videoId", "") != videoId || track.length > 80) return reply(denied())
+        player?.let { exo ->
+          if (tracks?.select(text, track) != true) return reply(denied())
+          return reply(mediaState(exo))
+        }
+        if (web == null || (!text && !AUDIO_ID.matches(track))) return reply(denied())
         return controlYouTube(action, 0, reply, track)
       }
       "seek" -> if (!value.isFinite() || value < 0) return reply(denied())
@@ -160,8 +171,14 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     texture = view
     root.addView(view)
     exo.setVideoTextureView(view)
+    tracks = MediaTracks(exo)
+    // Keep text above the navigation bar, independent of the video crop.
+    val subtitles = SubtitleView(activity).apply { setBottomPaddingFraction(0.105f) }
+    captions = subtitles
+    root.addView(subtitles)
     exo.addListener(object : Player.Listener {
       override fun onVideoSizeChanged(videoSize: VideoSize) = resize()
+      override fun onCues(cueGroup: CueGroup) = subtitles.setCues(cueGroup.cues)
     })
     exo.volume = if (muted) 0f else volume.toFloat()
     exo.setPlaybackSpeed(rate.toFloat())
@@ -243,6 +260,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     .put("position", exo.currentPosition.coerceAtLeast(0)).put("duration", exo.duration.coerceAtLeast(0))
     .put("seekable", exo.isCurrentMediaItemSeekable).put("ended", exo.playbackState == Player.STATE_ENDED)
     .put("rate", exo.playbackParameters.speed.toDouble())
+    .put("audio", tracks?.menu(false)).put("subtitles", tracks?.menu(true))
     .put("zoomProgress", zoomProgress(exo.videoSize))
     .put("error", if (exo.playerError != null) "load" else JSONObject.NULL)
 
@@ -347,7 +365,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
       .put("id", videoId).put("start", startMs).put("rate", rate).put("volume", volume)
       .put("muted", muted).put("zoom", zoom)
     config.put("initialAudio", initialAudio)
-    if (track != null) config.put("audioTrackId", track).put("audioVideoId", videoId)
+    if (track != null) config.put("trackId", track)
     view.evaluateJavascript("window.__pkRemote && window.__pkRemote($config)") { raw ->
       if (web !== view || webFailed) return@evaluateJavascript reply(if (webFailed) state() else denied())
       val result = try { JSONObject(raw ?: "null") } catch (_: JSONException) { null }
@@ -375,6 +393,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
         .put("seekable", result.optBoolean("seekable")).put("ended", result.optBoolean("ended"))
         .put("zoomProgress", result.optInt("zoomProgress", 0))
         .put("audio", result.optJSONObject("audio"))
+        .put("subtitles", result.optJSONObject("subtitles"))
         .put("volume", result.optDouble("volume").takeIf { it in 0.0..1.0 } ?: volume)
         .put("muted", result.optBoolean("muted", muted))
         .put("rate", result.optDouble("rate").takeIf { it in 0.5..2.0 } ?: rate)
@@ -404,6 +423,9 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
   fun release() {
     player?.release()
     player = null
+    tracks = null
+    captions?.let { root.removeView(it) }
+    captions = null
     texture?.let { root.removeView(it) }
     texture = null
     shade?.let { root.removeView(it) }
@@ -426,6 +448,6 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     val YOUTUBE_ORIGINS = setOf("https://www.youtube.com", "https://youtube.com", "https://m.youtube.com")
     val LOGIN_HOSTS = setOf("accounts.google.com", "accounts.youtube.com", "consent.google.com", "consent.youtube.com")
     val AUDIO_ID = Regex("[a-zA-Z]{2,3}(?:[-_][\\w-]+)?(?:\\.\\d+)?")
-    val MEDIA_ONLY = setOf("seek", "skip", "toggle", "next", "previous", "audio")
+    val MEDIA_ONLY = setOf("seek", "skip", "toggle", "next", "previous", "audio", "subtitles")
   }
 }

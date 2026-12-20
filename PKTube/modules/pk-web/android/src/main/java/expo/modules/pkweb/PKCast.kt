@@ -66,7 +66,7 @@ object PKCast {
   }
 
   private fun castToBox(
-    context: Context, deviceId: String, title: String, videoId: String = "", url: String = "", audio: CastAudio? = null,
+    context: Context, deviceId: String, title: String, videoId: String = "", url: String = "", tracks: CastTracks = CastTracks(),
     makeRequest: (CastDevice) -> JSONObject?,
   ): Map<String, Any> {
     val id = "tv:" + deviceId.removePrefix("tv:").substringBefore(':')
@@ -84,12 +84,11 @@ object PKCast {
       existing.title = title
       existing.videoId = videoId
       existing.url = url
-      existing.audio = audio
+      existing.tracks = tracks
       existing.resetPlayback()
       return mapOf("started" to true, "reason" to "connected")
     }
-    val session = Session(id, target, title, url = url, videoId = videoId)
-    session.audio = audio
+    val session = Session(id, target, title, url = url, videoId = videoId, tracks = tracks)
     return launch(context, session) {
       val link = try { PKTubeLink.connect(target.host, deviceId.substringAfterLast(':')) }
         catch (_: java.io.IOException) { return@launch "connect" } ?: return@launch "pairing"
@@ -138,10 +137,10 @@ object PKCast {
   ): Map<String, Any> {
     val cleanId = videoId.trim()
     if (!YouTubeLounge.isValidVideoId(cleanId)) return failed("unsupported")
-    val audio = CastAudio(cleanId, JSONObject(audioJson))
-    if (deviceId.startsWith("tv:")) return castToBox(context, deviceId, title, videoId = cleanId, audio = audio) {
+    val tracks = CastTracks(cleanId, JSONObject(audioJson))
+    if (deviceId.startsWith("tv:")) return castToBox(context, deviceId, title, videoId = cleanId, tracks = tracks) {
       JSONObject().put("action", "load").put("videoId", cleanId).put("listId", listId)
-        .put("audioTrackId", audio.preferredId())
+        .put("audioTrackId", tracks.preferredId())
         .put("title", title.take(400)).put("position", (positionSec * 1000).toLong().coerceAtLeast(0)).put("rate", 1.0)
     }
     val current = active
@@ -150,7 +149,7 @@ object PKCast {
       if (!sent) return failed("lounge")
       current.title = title
       current.videoId = cleanId
-      current.audio = audio
+      current.tracks = tracks
       current.resetPlayback()
       return mapOf("started" to true, "reason" to "connected")
     }
@@ -158,8 +157,7 @@ object PKCast {
     val target = if (byCode) null else find(deviceId) ?: return failed("nodevice")
     if (target != null && target.castPort == null && target.dialAppsUrl == null) return failed("dial")
     // The short-lived TV code never leaves the pairing exchange in a status or a log.
-    val session = Session(if (byCode) "paired" else deviceId, target, title, videoId = cleanId)
-    session.audio = audio
+    val session = Session(if (byCode) "paired" else deviceId, target, title, videoId = cleanId, tracks = tracks)
     return launch(context, session) {
       val lounge = YouTubeLounge()
       session.lounge = lounge
@@ -197,8 +195,11 @@ object PKCast {
     }
   }
 
-  fun selectAudio(videoId: String, trackId: String) =
-    runCatching { active?.selectAudio(videoId, trackId) == true }.getOrDefault(false)
+  fun selectTrack(source: String, kind: String, trackId: String): Boolean {
+    val session = active ?: return false
+    if (kind != "audio" && kind != "subtitles") return false
+    return runCatching { session.selectTrack(source, kind == "subtitles", trackId) }.getOrDefault(false)
+  }
 
   fun control(action: String, value: Double): Boolean {
     val session = active ?: return false
@@ -211,6 +212,7 @@ object PKCast {
 
   private class Session(
     val id: String, val target: CastDevice?, var title: String, var url: String = "", var videoId: String = "",
+    var tracks: CastTracks = CastTracks(),
   ) {
     val youtube get() = videoId.isNotBlank()
     var link: PKTubeLink? = null
@@ -226,11 +228,13 @@ object PKCast {
     private var duration = 0L
     private var sampledAt = 0L
     private var heldRate: Double? = null
-    var audio: CastAudio? = null
     private var videoStarted = false
     private var feedback = CastFeedback()
-    private val sound = CastSound()
+    private var sound = CastSound()
     private var lastSoundRequest = 0L
+    private var queriedVolume = false
+    private var volumePending = false
+    private var mediaVolumeCommand = "SET_VOLUME"
     private var castRate: Double? = null
     private var castRateAt = 0L
     private var poll: ScheduledFuture<*>? = null
@@ -248,11 +252,17 @@ object PKCast {
       castRate = null
       castRateAt = 0
       feedback = CastFeedback()
+      sound = CastSound()
+      lastSoundRequest++
+      volumePending = false
     }
 
-    private fun syncAudio() {
-      val voices = audio ?: return
+    private fun syncTracks() {
       val tv = link?.state
+      if (!youtube) {
+        if (tv != null) tracks.updateBox(tv)
+        return
+      }
       val yt = lounge?.channel?.state
       val current = tv?.optString("videoId")?.ifBlank { null } ?: yt?.videoId
         ?: entry()?.optJSONObject("media")?.optString("contentId")?.takeIf { it == videoId } ?: return
@@ -261,38 +271,47 @@ object PKCast {
         if (!videoStarted || !YouTubeLounge.isValidVideoId(current)) return
         videoId = current
         title = ""
-        audio = voices.next(current)
+        tracks = tracks.next(current)
         resetPlayback()
       }
-      val options = audio ?: return
       videoStarted = true
       if (tv != null) {
-        val info = tv.optJSONObject("audio") ?: return
-        options.updateBox(info)
-        if (tv.optBoolean("buffering")) return
+        tracks.updateBox(tv)
+        if (tv.optBoolean("buffering") || !tv.has("audio")) return
       } else {
-        options.report(yt?.audioTrackId)
+        if (yt != null) tracks.updateLounge(yt)
         if (yt?.buffering == true || (yt?.playing == null && entry()?.optString("playerState") !in listOf("PLAYING", "PAUSED"))) return
       }
-      options.initial()?.let { selectAudio(current, it) }
+      tracks.initial()?.let { selectTrack(current, false, it) }
     }
 
-    fun selectAudio(video: String, track: String): Boolean {
-      val options = audio ?: return false
+    fun selectTrack(source: String, text: Boolean, track: String): Boolean {
       val yt = lounge
-      if (video != videoId || (yt != null && yt.channel.state.videoId?.let { it != video } == true)) return false
-      if (!options.request(video, track)) return false
-      link?.let { tv ->
-        val ok = tv.exchange(JSONObject().put("action", "audio").put("videoId", video).put("audioTrackId", track))
-        if (ok) tv.state.optJSONObject("audio")?.let { options.updateBox(it) }
-        return ok
+      if (source != (if (youtube) videoId else url) || yt?.channel?.state?.videoId?.let { it != source } == true) return false
+      if (!tracks.request(text, track)) return false
+      var accepted = false
+      try {
+        link?.let { tv ->
+          val request = JSONObject().put("action", if (text) "subtitles" else "audio")
+            .put(if (text) "subtitleTrackId" else "audioTrackId", track)
+          if (youtube) request.put("videoId", videoId)
+          accepted = tv.exchange(request)
+          if (accepted) tracks.updateBox(tv.state)
+          return accepted
+        }
+        tracks.castSelection(text, track)?.let { selection ->
+          val reply = confirmCurrent("EDIT_TRACKS_INFO", "activeTrackIds" to selection)
+          if (reply != null && (!reply.has("activeTrackIds") || tracks.confirmed(text, track))) {
+            accepted = true
+            return true
+          }
+        }
+        val params = tracks.loungeParams(text, track) ?: return false
+        accepted = yt?.sendCommand(if (text) "setSubtitlesTrack" else "setAudioTrack", params) == true
+        return accepted
+      } finally {
+        if (!accepted) tracks.reject(text)
       }
-      val selection = options.castSelection(track)
-      if (selection != null && confirmCurrent("EDIT_TRACKS_INFO", "activeTrackIds" to selection)?.has("activeTrackIds") == true) {
-        val selected = entry()?.optJSONArray("activeTrackIds")
-        if (selected != null && (0 until selected.length()).any { selected.optLong(it) == selection.optLong(selection.length() - 1) }) return true
-      }
-      return yt?.sendCommand("setAudioTrack", YouTubeLounge.audioParams(video, track)) == true
     }
 
     fun connectCast(appId: String): String? {
@@ -364,8 +383,8 @@ object PKCast {
       if (youtube) {
         val content = entry.optJSONObject("media")?.optString("contentId").orEmpty()
         if (YouTubeLounge.isValidVideoId(content) && content != videoId) return
-        if (content == videoId || lounge?.channel?.state?.videoId == videoId) audio?.updateMedia(entry)
-      }
+        if (content == videoId || lounge?.channel?.state?.videoId == videoId) tracks.updateMedia(entry)
+      } else tracks.updateMedia(entry)
       entry.optDouble("playbackRate").takeIf { it.isFinite() && it > 0 }?.let {
         castRate = it
         castRateAt = receivedAt
@@ -415,7 +434,7 @@ object PKCast {
         if (!it.command("status")) return true
         if (it.state.optString("error") == "load") end(this, false, "load")
         else if (it.state.optBoolean("ended")) end(this, false)
-        else if (youtube) syncAudio()
+        else syncTracks()
         return true
       }
       renderer?.let {
@@ -429,7 +448,11 @@ object PKCast {
       if (cast != null && (!cast.isConnected || !cast.requestMediaStatus(app?.transportId ?: return false))) return false
       val yt = lounge
       if (yt != null) {
-        syncAudio()
+        syncTracks()
+        if (!queriedVolume && yt.channel.active && yt.channel.state.volume == null) {
+          queriedVolume = true
+          yt.sendCommand("getVolume")
+        }
         val now = System.currentTimeMillis()
         if (!yt.channel.active || now >= nextSync) {
           if (dial != null && dial?.state()?.running == false) { end(this, false); return true }
@@ -449,6 +472,14 @@ object PKCast {
     private fun supports(command: Int) = CastReceiver.supports(media, command)
     private fun soundRoute(mute: Boolean) = sound.route(mute, receiver, media, picture, lounge?.channel?.state)
 
+    private fun soundLevel(route: CastSound.Route?) = when (route) {
+      CastSound.Route.STREAM -> entry()?.optJSONObject("volume")?.optDouble("level")
+      CastSound.Route.DEVICE -> CastReceiver.volumeOf(receiver?.lastStatus)?.first
+      CastSound.Route.RENDERING -> picture?.volumeLevel
+      CastSound.Route.LOUNGE -> lounge?.channel?.state?.volume
+      null -> null
+    }
+
     private fun speed(): Double {
       link?.let { return it.state.optDouble("rate", 1.0) }
       renderer?.let { return it.rate }
@@ -466,7 +497,7 @@ object PKCast {
         return buildMap {
           tv.putStatus(this)
           put("playerVolume", true)
-          audio?.putStatus(this)
+          tracks.putStatus(this)
           put("connected", true); put("loaded", true); put("mode", if (youtube) "youtube" else "media")
           put("transport", "PKTube TV"); put("device", name); put("deviceId", id); put("rates", RATES)
           put("title", tv.state.optString("title").ifBlank { title }); put("url", url)
@@ -496,22 +527,14 @@ object PKCast {
       val position = pending ?: actual
       val seekable = if (renderer != null) rendererState?.seekable == true
         else liveRange != null || total > 0 || (!youtube && supports(CastReceiver.COMMAND_SEEK))
-      val deviceVolume = CastReceiver.volumeOf(receiver?.lastStatus)
-      val streamVolume = item?.optJSONObject("volume")
       val volumeRoute = soundRoute(false)
-      val level = rendererState?.volume ?: when (volumeRoute) {
-        CastSound.Route.STREAM -> streamVolume?.optDouble("level", 1.0)
-        CastSound.Route.DEVICE -> deviceVolume?.first
-        CastSound.Route.RENDERING -> picture?.volumeLevel
-        CastSound.Route.LOUNGE -> yt?.volume
-        null -> null
-      }
-      val muted = rendererState?.muted ?: when (soundRoute(true)) {
-        CastSound.Route.STREAM -> streamVolume?.optBoolean("muted")
-        CastSound.Route.DEVICE -> deviceVolume?.second
+      val level = rendererState?.volume ?: soundLevel(volumeRoute)
+      val muted = rendererState?.muted ?: if (sound.silencedByGain(volumeRoute, level)) true else when (soundRoute(true)) {
+        CastSound.Route.STREAM -> item?.optJSONObject("volume")?.optBoolean("muted")
+        CastSound.Route.DEVICE -> CastReceiver.volumeOf(receiver?.lastStatus)?.second
         CastSound.Route.RENDERING -> picture?.muted
         CastSound.Route.LOUNGE -> yt?.muted
-        null -> null
+        null -> if (youtube && level != null && level > 0) false else null
       }
       val transport = when { renderer != null -> "DLNA"; dial != null -> "DIAL"; receiver != null -> "Cast"; else -> "YouTube TV" }
       return buildMap {
@@ -525,9 +548,10 @@ object PKCast {
         put("seekPending", pending != null)
         put("ratePending", feedback.pendingRate != null); put("rateUnconfirmed", feedback.rateUnconfirmed)
         put("volumeSupported", level != null); put("muteSupported", muted != null)
-        put("volumeLocked", level == null && muted == null && !buffering)
-        put("playerVolume", volumeRoute == CastSound.Route.STREAM)
-        audio?.putStatus(this)
+        put("volumeLocked", level == null && !buffering)
+        put("volumePending", volumePending)
+        put("playerVolume", volumeRoute == CastSound.Route.STREAM || volumeRoute == CastSound.Route.LOUNGE)
+        tracks.putStatus(this)
         put("volume", level ?: 0.0); put("muted", muted ?: false)
         picture?.let { screen ->
           screen.brightnessLevel?.let { put("brightness", it) }
@@ -539,38 +563,59 @@ object PKCast {
 
     private fun adjustSound(action: String, level: Double): Boolean {
       val mute = action == "mute"
-      val route = soundRoute(mute) ?: return false
+      val gain = soundRoute(false)
+      val current = soundLevel(gain)
+      val restore = sound.silencedByGain(gain, current)
+      if (!mute) sound.clearGainMute()
+      // Don't copy a high player gain to a quieter hardware output on fallback.
+      while (true) {
+        val route = soundRoute(mute)
+        if (mute && youtube && gain != null && current != null &&
+          (restore || route == null || (route == CastSound.Route.LOUNGE && lounge?.channel?.state?.muted != true))) {
+          return sound.toggleGain(gain, current, level > 0.5) { sendSound(gain, false, it) }
+        }
+        if (route == null) return false
+        if (!mute && route != gain && level > (soundLevel(route) ?: return false)) return false
+        if (sendSound(route, mute, level)) return true
+        sound.reject(route, mute)
+        if (route != CastSound.Route.RENDERING) picture?.pollSound()
+      }
+    }
+
+    private fun sendSound(route: CastSound.Route, mute: Boolean, level: Double): Boolean {
       val target = if (mute) null else level
       val muted = if (mute) level > 0.5 else null
-      val ok = when (route) {
+      return when (route) {
         CastSound.Route.DEVICE -> receiver?.setVolume(target, muted) == true
-        CastSound.Route.RENDERING -> picture?.adjustSound(action, level) == true
+        CastSound.Route.RENDERING -> picture?.adjustSound(if (mute) "mute" else "volume", level) == true
         CastSound.Route.STREAM -> {
           val volume = JSONObject().put("level", target).put("muted", muted)
-          val result = confirmCurrent("SET_VOLUME", "volume" to volume)
-          CastReceiver.volumeMatches(result?.optJSONObject("volume"), target, muted)
+          // CAF names this SET_VOLUME; older media receivers use VOLUME.
+          fun set(command: String): Boolean {
+            val result = confirmCurrent(command, "volume" to volume)
+            if (!CastReceiver.volumeMatches(result?.optJSONObject("volume"), target, muted)) return false
+            mediaVolumeCommand = command
+            return true
+          }
+          set(mediaVolumeCommand) || set(if (mediaVolumeCommand == "SET_VOLUME") "VOLUME" else "SET_VOLUME")
         }
         CastSound.Route.LOUNGE -> {
           val yt = lounge ?: return false
           val current = yt.channel.state.volume ?: return false
           val percent = ((target ?: current) * 100).roundToInt()
           val request = ++lastSoundRequest
-          val sent = yt.sendCommand("setVolume", mapOf("volume" to percent.toString(),
-            "delta" to (percent - (current * 100).roundToInt()).toString(), "muted" to (muted ?: false).toString()))
+          val sent = yt.sendCommand("setVolume", mapOf("volume" to percent.toString(), "muted" to (muted ?: false).toString()))
+          volumePending = sent
           if (sent) worker.schedule({
             if (active === this && request == lastSoundRequest) {
               val state = yt.channel.state
+              volumePending = false
               if (if (mute) state.muted != muted else abs((state.volume ?: -1.0) - level) > 0.03) sound.reject(route, mute)
             }
           }, 2500, TimeUnit.MILLISECONDS)
           sent
         }
       }
-      if (!ok) {
-        sound.reject(route, mute)
-        picture?.pollSound()
-      }
-      return ok
     }
 
     private fun setCastRate(value: Double): Boolean {

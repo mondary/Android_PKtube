@@ -4,9 +4,15 @@ import { intercept } from '../../PKTube/content/intercept'
 import { installAdSkipFallback } from '../../PKTube/content/ad-skip-fallback'
 import { installTvJsonFilter } from './tv-json'
 import { readCastAudio } from '../../PKTube/content/cast-audio'
+import { readCastCaptions } from '../../PKTube/content/cast-captions'
+import { presentCaptions } from './remote-captions'
 
 // The receiver's watch script uses the same language IDs as the phone.
-Object.assign(window, { __pkCastAudio: readCastAudio })
+Object.assign(window, {
+  __pkCastAudio: readCastAudio,
+  __pkCastCaptions: readCastCaptions,
+  __pkPresentCaptions: presentCaptions,
+})
 
 try {
   installTvJsonFilter()

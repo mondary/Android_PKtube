@@ -153,46 +153,59 @@ function voiceLabel(voice: CastVoice) {
   return voice.autoDubbed ? `${name} · ${t('web.castAutoDub')}` : voice.original ? `${name} · ${t('web.castOriginal')}` : name
 }
 
-function VoicePicker({ status, colors }: { status: CastStatus; colors: Palette }) {
+function TrackPicker({ status, colors, subtitles = false }: { status: CastStatus; colors: Palette; subtitles?: boolean }) {
   const [expanded, setExpanded] = useState(false)
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
-  const tracks = status.audioTracks ?? []
-  const active = tracks.find(track => track.id === status.audioTrackId)
-  const requested = tracks.find(track => track.id === status.requestedAudioId)
+  const source = status.mode === 'youtube' ? status.videoId : status.url
+  const tracks = subtitles ? status.subtitleTracks : status.audioTracks
+  const active = subtitles ? status.subtitleTrackId : status.audioTrackId
+  const requested = subtitles ? status.requestedSubtitleId : status.requestedAudioId
+  const label = (track: { id: string; name: string }) =>
+    !subtitles && status.mode === 'youtube' ? voiceLabel(track as CastVoice) : track.name
+  const name = (id?: string) => {
+    if (subtitles && id === '') return t('web.castSubtitlesOff')
+    const track = tracks?.find(item => item.id === id)
+    return track && label(track)
+  }
   const choose = async (id: string) => {
-    if (!status.videoId || sending) return
+    if (!source || sending) return
     setSending(true)
-    const ok = await PKWebModule.castAudioTrack(status.videoId, id).catch(() => false)
+    const ok = await PKWebModule.castTrack(source, subtitles ? 'subtitles' : 'audio', id).catch(() => false)
     await refreshCastStatus()
     setFailed(!ok)
     setSending(false)
     if (ok) setExpanded(false)
   }
-  const title = active ? `${t('web.castVoice')} · ${voiceLabel(active)}` : t('web.castVoice')
+  const title = t(subtitles ? 'web.castSubtitles' : 'web.castVoice')
+  const current = name(active)
+  const pending = name(requested)
   return (
     <View style={{ gap: 8 }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
         style={[styles.row, { backgroundColor: colors.key, borderRadius: 18, minHeight: 54, paddingHorizontal: 14 }]}>
-        <MaterialIcons name="record-voice-over" size={25} color={colors.accent} />
+        <MaterialIcons name={subtitles ? 'closed-caption' : 'record-voice-over'} size={25} color={colors.accent} />
         <Text style={[styles.label, { flex: 1, color: colors.text }]}>{title}</Text>
+        {!!current && <Text numberOfLines={2} style={[styles.label, { flexShrink: 1, maxWidth: '50%', color: colors.accent }]}>{current}</Text>}
         {sending ? <ActivityIndicator color={colors.accent} /> :
           <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={28} color={colors.text} />}
       </Pressable>
-      {(failed || requested) && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: failed ? colors.danger : colors.secondary }]}>
-        {failed ? t('web.castAudioFailed') : t('web.castVoiceRequested', { voice: requested && voiceLabel(requested) })}
+      {(failed || !!pending) && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: failed ? colors.danger : colors.secondary }]}>
+        {failed ? t('web.castTrackFailed') : t('web.castTrackRequested', { track: pending })}
       </Text>}
       {expanded && <>
-        {tracks.length > 0 && <View style={styles.grid}>
-          {tracks.map(voice => {
-            const label = voiceLabel(voice)
-            return <RemoteKey key={voice.id} colors={colors} label={label} text={label} columns={2} height={66}
-              selected={voice.id === status.audioTrackId} disabled={sending} onPress={() => void choose(voice.id)} />
+        {subtitles && (!!tracks?.length || status.mode === 'youtube') &&
+          <RemoteKey colors={colors} label={t('web.castSubtitlesOff')} text={t('web.castSubtitlesOff')}
+            icon="subtitles-off" selected={active === ''} disabled={sending} onPress={() => void choose('')} />}
+        {tracks?.length ? <ScrollView nestedScrollEnabled style={{ maxHeight: 284 }} contentContainerStyle={styles.grid}>
+          {tracks.map(track => {
+            const text = label(track)
+            return <RemoteKey key={track.id} colors={colors} label={text} text={text} columns={2} height={66}
+              selected={track.id === active} disabled={sending} onPress={() => void choose(track.id)} />
           })}
-        </View>}
-        <Text style={[styles.note, { color: colors.secondary }]}>
-          {t(tracks.length ? 'web.castVoiceHint' : 'web.castVoiceUnavailable')}
-        </Text>
+        </ScrollView> : <Text style={[styles.note, { color: colors.secondary }]}>
+          {t(subtitles ? 'web.castNoSubtitles' : 'web.castNoAudio')}
+        </Text>}
       </>}
     </View>
   )
@@ -426,7 +439,11 @@ export function CastRemoteModal() {
             </View>}
             {status.volumeSupported && <Level colors={colors} sound label={t(status.playerVolume ? 'web.castPlayerVolume' : 'web.castVolume')} value={status.volume ?? 0} onChange={volume} />}
             {status.volumeLocked && <Text style={note}>{t('web.castVolumeLocked')}</Text>}
-            {status.mode === 'youtube' && <VoicePicker key={status.videoId} status={status} colors={colors} />}
+            {status.volumePending && <Text accessibilityLiveRegion="polite" style={note}>{t('web.castCheckingRate')}</Text>}
+            <React.Fragment key={status.videoId || status.url}>
+              <TrackPicker status={status} colors={colors} />
+              <TrackPicker status={status} colors={colors} subtitles />
+            </React.Fragment>
             {!status.seekable && !status.buffering && <Text style={note}>{t('web.castNoSeek')}</Text>}
             {rates.length > 1 ? <View style={{ gap: 8 }}>
               <View style={[styles.row, { flexWrap: 'wrap', justifyContent: 'space-between', gap: 2 }]}>

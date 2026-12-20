@@ -133,8 +133,8 @@ class PKWebModule : Module() {
     AsyncFunction("castYouTube") Coroutine { videoId: String, title: String, positionSec: Double, listId: String, deviceId: String, audio: String ->
       withContext(PKCast.dispatcher) { PKCast.castYouTube(context(), deviceId, videoId, title, positionSec, listId, audio) }
     }
-    AsyncFunction("castAudioTrack") Coroutine { videoId: String, trackId: String ->
-      withContext(PKCast.dispatcher) { PKCast.selectAudio(videoId, trackId) }
+    AsyncFunction("castTrack") Coroutine { source: String, kind: String, trackId: String ->
+      withContext(PKCast.dispatcher) { PKCast.selectTrack(source, kind, trackId) }
     }
 
     AsyncFunction("castStatus") Coroutine { ->
