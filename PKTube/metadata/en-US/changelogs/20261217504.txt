@@ -1,0 +1,5 @@
+<ul>
+<li>Choose Resolution (Auto or a maximum height) for YouTube and streams on PKTube TV. The remote shows the actual resolution and buffer ahead.</li>
+<li>Buffer ahead, stream disk cache and stream pre-download settings now apply to PKTube TV casts for smoother playback and instant rewinds.</li>
+<li>Update both PKTube and PKTube TV to use the new controls.</li>
+</ul>

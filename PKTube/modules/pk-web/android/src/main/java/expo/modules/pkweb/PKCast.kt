@@ -101,6 +101,7 @@ object PKCast {
   fun cast(
     context: Context, deviceId: String, url: String, title: String, positionMs: Double,
     rate: Double, referer: String, userAgent: String, cookies: String,
+    bufferMinutes: Int = 5, cacheMb: Int = 0, prefetchMinutes: Int = 10,
   ): Map<String, Any> {
     val mime = mimeType(url) ?: return failed("unsupported")
     if (deviceId.startsWith("tv:")) return castToBox(context, deviceId, title, url = url) { target ->
@@ -108,6 +109,8 @@ object PKCast {
       if (stream == url) return@castToBox null
       JSONObject().put("action", "load").put("url", stream).put("mime", mime)
         .put("title", title.take(400)).put("position", positionMs.toLong().coerceAtLeast(0)).put("rate", rate.coerceIn(0.5, 2.0))
+        .put("quality", 0).put("bufferMinutes", bufferMinutes.coerceIn(1, 30))
+        .put("cacheMb", cacheMb.coerceIn(0, 8192)).put("prefetchMinutes", prefetchMinutes.coerceIn(0, 120))
     }
     val target = find(deviceId) ?: return failed("nodevice")
     if (target.castPort == null && target.dlna == null) return failed("nocast")
@@ -665,6 +668,7 @@ object PKCast {
           "rate" -> abs(it.state.optDouble("rate") - value) < 0.001
           "volume" -> abs(it.state.optDouble("volume") - level) < 0.01
           "mute" -> it.state.optBoolean("muted") == (level > 0.5)
+          "quality" -> value % 1 == 0.0 && value in 0.0..4320.0 && it.state.optInt("videoQuality", -1) == value.toInt()
           else -> true
         }
       }

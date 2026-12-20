@@ -3,6 +3,8 @@ package com.mondary.pktubetv
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.TextureView
 import android.view.View
@@ -14,23 +16,35 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.SubtitleView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import expo.modules.pkweb.mediatracks.MediaTracks
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 import kotlin.math.min
 
@@ -55,6 +69,24 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
   private var muted = false
   private var brightness = 1.0
   private var zoom = 0
+  private var quality = 0
+  private var bufferMinutes = 5
+  private var cacheMb = 0
+  private var prefetchMinutes = 10
+  private var currentUri: Uri? = null
+  private var currentMime = ""
+  private val handler = Handler(Looper.getMainLooper())
+  private var prefetchCancelled = AtomicBoolean(true)
+  private val activeWriter = AtomicReference<CacheWriter?>(null)
+  private var prefetchThread: Thread? = null
+  private var prefetchKey = ""
+  private val prefetchCheck = object : Runnable {
+    override fun run() {
+      val exo = player ?: return
+      maybeStartPrefetch(exo)
+      handler.postDelayed(this, 5_000L)
+    }
+  }
 
   fun request(message: JSONObject, reply: (JSONObject) -> Unit) {
     val action = message.optString("action")
@@ -76,6 +108,20 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
         }
         if (web == null || (!text && !AUDIO_ID.matches(track))) return reply(denied())
         return controlYouTube(action, 0, reply, track)
+      }
+      "quality" -> {
+        if (!value.isFinite() || value % 1 != 0.0 || value < 0.0 || value > 4320.0) return reply(denied())
+        val cap = value.toInt()
+        val exo = player
+        if (exo != null) {
+          if (exo.playerError != null) return reply(denied())
+          val heights = videoHeights(exo)
+          if (cap > 0 && cap !in heights) return reply(denied())
+          quality = cap
+          applyExoQuality(exo, cap)
+          return reply(mediaState(exo))
+        }
+        return controlYouTube("quality", cap.toLong(), reply)
       }
       "seek" -> if (!value.isFinite() || value < 0) return reply(denied())
       "zoom" -> {
@@ -116,6 +162,10 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     val speed = message.optDouble("rate", rate)
     val position = message.optLong("position", 0).coerceAtLeast(0)
     if (speed !in 0.5..2.0) return denied()
+    val wantedQuality = optionalInt(message, "quality", 0, 4320, 0)
+    val wantedBufferMinutes = optionalInt(message, "bufferMinutes", 1, 30, 5)
+    val wantedCacheMb = optionalInt(message, "cacheMb", 0, 8192, 0)
+    val wantedPrefetchMinutes = optionalInt(message, "prefetchMinutes", 0, 120, 10)
     val uri = if (id.isNotEmpty()) {
       if (url.isNotEmpty() || !VIDEO_ID.matches(id) || !LIST_ID.matches(list)) return denied()
       Uri.Builder().scheme("https").authority("www.youtube.com").path("watch")
@@ -132,6 +182,10 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
       source
     }
     release()
+    quality = wantedQuality
+    bufferMinutes = wantedBufferMinutes
+    cacheMb = wantedCacheMb
+    prefetchMinutes = wantedPrefetchMinutes
     title = message.optString("title", "")
     videoId = id
     initialAudio = message.optString("audioTrackId", "").takeIf { AUDIO_ID.matches(it) }
@@ -150,18 +204,37 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
   }
 
   private fun openMedia(uri: Uri, mime: String) {
+    currentUri = uri
+    currentMime = mime.lowercase()
     // Never let a manifest switch Media3 to a file/content source. All HLS
     // resources use the phone proxy; DASH may also name an HTTPS CDN.
-    val source = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { spec ->
-      val url = spec.uri
-      val proxy = url.scheme == "http" && url.encodedAuthority == uri.encodedAuthority &&
-        url.encodedPath.orEmpty().startsWith("/s/")
-      if (!proxy && !(mime == MimeTypes.APPLICATION_MPD && url.scheme == "https")) {
-        throw IOException("Unexpected media origin")
-      }
-      spec
+    val upstream = resolvingFactory(uri, mime)
+    val diskCache = StreamCache.get(activity, cacheMb)
+    val source: DataSource.Factory = if (diskCache != null) {
+      CacheDataSource.Factory()
+        .setCache(diskCache)
+        .setUpstreamDataSourceFactory(upstream)
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    } else {
+      upstream
     }
-    val exo = ExoPlayer.Builder(activity).setMediaSourceFactory(DefaultMediaSourceFactory(source)).build()
+    val trackSelector = DefaultTrackSelector(activity)
+    val aheadMs = bufferMinutes.coerceIn(1, 30) * 60_000
+    val loadControl = DefaultLoadControl.Builder()
+      .setBufferDurationsMs(
+        /* minBufferMs = */ aheadMs,
+        /* maxBufferMs = */ aheadMs,
+        /* bufferForPlaybackMs = */ 2_500,
+        /* bufferForPlaybackAfterRebufferMs = */ 5_000,
+      )
+      .setBackBuffer((aheadMs / 2).coerceAtLeast(30_000), true)
+      .setPrioritizeTimeOverSizeThresholds(true)
+      .build()
+    val exo = ExoPlayer.Builder(activity)
+      .setTrackSelector(trackSelector)
+      .setLoadControl(loadControl)
+      .setMediaSourceFactory(DefaultMediaSourceFactory(source))
+      .build()
     player = exo
     val view = TextureView(activity).apply {
       isOpaque = false
@@ -179,15 +252,70 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     exo.addListener(object : Player.Listener {
       override fun onVideoSizeChanged(videoSize: VideoSize) = resize()
       override fun onCues(cueGroup: CueGroup) = subtitles.setCues(cueGroup.cues)
+      override fun onTracksChanged(tracks: Tracks) = syncExoQuality(exo)
     })
     exo.volume = if (muted) 0f else volume.toFloat()
     exo.setPlaybackSpeed(rate.toFloat())
     val item = MediaItem.Builder().setUri(uri).apply {
       if (mime == MimeTypes.APPLICATION_M3U8 || mime == MimeTypes.APPLICATION_MPD) setMimeType(mime)
     }.build()
+    if (quality > 0) applyExoQuality(exo, quality)
     if (startMs > 0) exo.setMediaItem(item, startMs) else exo.setMediaItem(item)
     exo.prepare()
     exo.play()
+    prefetchCancelled = AtomicBoolean(false)
+    handler.removeCallbacks(prefetchCheck)
+    handler.postDelayed(prefetchCheck, 5_000L)
+  }
+
+  private fun resolvingFactory(uri: Uri, mime: String): DataSource.Factory =
+    ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { spec ->
+      val url = spec.uri
+      val proxy = url.scheme == "http" && url.encodedAuthority == uri.encodedAuthority &&
+        url.encodedPath.orEmpty().startsWith("/s/")
+      if (!proxy && !(mime == MimeTypes.APPLICATION_MPD && url.scheme == "https")) {
+        throw IOException("Unexpected media origin")
+      }
+      spec
+    }
+
+  private fun videoHeights(exo: ExoPlayer): List<Int> = exo.currentTracks.groups
+    .filter { it.type == C.TRACK_TYPE_VIDEO }
+    .flatMap { group ->
+      (0 until group.length).mapNotNull { index ->
+        if (group.isTrackSupported(index)) group.getTrackFormat(index).height.takeIf { it > 0 } else null
+      }
+    }
+    .distinct()
+    .sorted()
+
+  private fun videoHeight(exo: ExoPlayer): Int {
+    val formatHeight = exo.videoFormat?.height ?: 0
+    if (formatHeight > 0) return formatHeight
+    return exo.videoSize.height.coerceAtLeast(0)
+  }
+
+  private fun clampQuality(cap: Int, heights: List<Int>): Int {
+    if (cap <= 0) return 0
+    if (heights.isEmpty()) return cap
+    return heights.lastOrNull { it <= cap } ?: heights.first()
+  }
+
+  private fun applyExoQuality(exo: ExoPlayer, cap: Int) {
+    val parameters = exo.trackSelectionParameters.buildUpon()
+    if (cap > 0) parameters.setMaxVideoSize(Int.MAX_VALUE, cap)
+    else parameters.clearVideoSizeConstraints()
+    exo.trackSelectionParameters = parameters.build()
+  }
+
+  private fun syncExoQuality(exo: ExoPlayer) {
+    val cap = quality
+    if (cap <= 0) return
+    val heights = videoHeights(exo)
+    if (heights.isEmpty() || cap in heights) return
+    val clamped = clampQuality(cap, heights)
+    quality = clamped
+    applyExoQuality(exo, clamped)
   }
 
   // TextureView normally stretches the decoded frame to its bounds. Undo
@@ -255,19 +383,30 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     reply(mediaState(exo))
   }
 
-  private fun mediaState(exo: ExoPlayer) = state()
-    .put("playing", exo.isPlaying).put("buffering", exo.playbackState == Player.STATE_BUFFERING)
-    .put("position", exo.currentPosition.coerceAtLeast(0)).put("duration", exo.duration.coerceAtLeast(0))
-    .put("seekable", exo.isCurrentMediaItemSeekable).put("ended", exo.playbackState == Player.STATE_ENDED)
-    .put("rate", exo.playbackParameters.speed.toDouble())
-    .put("audio", tracks?.menu(false)).put("subtitles", tracks?.menu(true))
-    .put("zoomProgress", zoomProgress(exo.videoSize))
-    .put("error", if (exo.playerError != null) "load" else JSONObject.NULL)
+  private fun mediaState(exo: ExoPlayer): JSONObject {
+    syncExoQuality(exo)
+    val qualities = JSONArray()
+    videoHeights(exo).forEach { qualities.put(it) }
+    return state()
+      .put("playing", exo.isPlaying).put("buffering", exo.playbackState == Player.STATE_BUFFERING)
+      .put("position", exo.currentPosition.coerceAtLeast(0)).put("duration", exo.duration.coerceAtLeast(0))
+      .put("seekable", exo.isCurrentMediaItemSeekable).put("ended", exo.playbackState == Player.STATE_ENDED)
+      .put("rate", exo.playbackParameters.speed.toDouble())
+      .put("audio", tracks?.menu(false)).put("subtitles", tracks?.menu(true))
+      .put("zoomProgress", zoomProgress(exo.videoSize))
+      .put("error", if (exo.playerError != null) "load" else JSONObject.NULL)
+      .put("videoQualities", qualities)
+      .put("videoQuality", quality)
+      .put("videoHeight", videoHeight(exo))
+      .put("bufferAheadMs", exo.totalBufferedDuration.coerceAtLeast(0L))
+  }
 
   private fun state() = JSONObject().put("ok", true)
     .put("playing", false).put("buffering", !webFailed).put("position", startMs).put("duration", 0L)
     .put("seekable", false).put("ended", false).put("rate", rate).put("volume", volume).put("muted", muted)
     .put("brightness", brightness).put("zoom", zoom).put("error", if (webFailed) "load" else JSONObject.NULL)
+    .put("videoQualities", JSONArray()).put("videoQuality", quality)
+    .put("videoHeight", 0).put("bufferAheadMs", 0L)
     .apply {
       if (videoId.isNotEmpty()) put("videoId", videoId)
       if (title.isNotEmpty()) put("title", title)
@@ -361,15 +500,22 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     if (!isYouTube(Uri.parse(view.url.orEmpty()))) {
       return reply(if (action in MEDIA_ONLY) denied() else state())
     }
+    val qualityAction = action == "quality"
+    val previousQuality = quality
+    if (qualityAction) quality = value.toInt().coerceIn(0, 4320)
     val config = JSONObject().put("action", action).put("value", value).put("autoplay", autoplay)
       .put("id", videoId).put("start", startMs).put("rate", rate).put("volume", volume)
-      .put("muted", muted).put("zoom", zoom)
+      .put("muted", muted).put("zoom", zoom).put("quality", quality)
     config.put("initialAudio", initialAudio)
     if (track != null) config.put("trackId", track)
     view.evaluateJavascript("window.__pkRemote && window.__pkRemote($config)") { raw ->
-      if (web !== view || webFailed) return@evaluateJavascript reply(if (webFailed) state() else denied())
+      if (web !== view || webFailed) {
+        if (qualityAction && web === view) quality = previousQuality
+        return@evaluateJavascript reply(if (webFailed) state() else denied())
+      }
       val result = try { JSONObject(raw ?: "null") } catch (_: JSONException) { null }
       if (result == null) {
+        if (qualityAction) quality = previousQuality
         // Navigation or a consent page. Keep the requested settings for the
         // watch document, but don't claim to have controlled a missing video.
         reply(if (action in MEDIA_ONLY) denied() else state())
@@ -380,7 +526,10 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
         startMs = 0
         initialAudio = null
       }
-      if (!result.optBoolean("ok")) return@evaluateJavascript reply(denied())
+      if (!result.optBoolean("ok")) {
+        if (qualityAction) quality = previousQuality
+        return@evaluateJavascript reply(denied())
+      }
       if (action == "toggle") autoplay = result.optBoolean("autoplay")
       val id = result.optString("videoId", "")
       if (VIDEO_ID.matches(id)) {
@@ -388,7 +537,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
         videoId = id
         result.optString("title", "").takeIf { it.isNotBlank() }?.let { title = it.take(512) }
       }
-      reply(state().put("playing", result.optBoolean("playing")).put("buffering", result.optBoolean("buffering"))
+      val replyState = state().put("playing", result.optBoolean("playing")).put("buffering", result.optBoolean("buffering"))
         .put("position", result.optLong("position", startMs)).put("duration", result.optLong("duration"))
         .put("seekable", result.optBoolean("seekable")).put("ended", result.optBoolean("ended"))
         .put("zoomProgress", result.optInt("zoomProgress", 0))
@@ -397,8 +546,105 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
         .put("volume", result.optDouble("volume").takeIf { it in 0.0..1.0 } ?: volume)
         .put("muted", result.optBoolean("muted", muted))
         .put("rate", result.optDouble("rate").takeIf { it in 0.5..2.0 } ?: rate)
-        .put("error", if (result.optBoolean("failed")) "load" else JSONObject.NULL))
+        .put("error", if (result.optBoolean("failed")) "load" else JSONObject.NULL)
+      if (result.has("videoQualities") && !result.isNull("videoQualities")) {
+        val rawQualities = result.optJSONArray("videoQualities")
+        if (rawQualities != null) {
+          val heights = sortedSetOf<Int>()
+          for (i in 0 until rawQualities.length()) {
+            val height = rawQualities.optInt(i, 0)
+            if (height > 0) heights.add(height)
+          }
+          val array = JSONArray()
+          heights.forEach { array.put(it) }
+          replyState.put("videoQualities", array)
+        }
+      }
+      if (result.has("videoQuality") && !result.isNull("videoQuality")) {
+        val selected = result.optInt("videoQuality", -1)
+        if (selected in 0..4320) {
+          quality = selected
+          replyState.put("videoQuality", selected)
+        }
+      }
+      if (result.has("videoHeight") && !result.isNull("videoHeight")) {
+        val height = result.optInt("videoHeight", -1)
+        if (height >= 0) replyState.put("videoHeight", height)
+      }
+      if (result.has("bufferAheadMs") && !result.isNull("bufferAheadMs")) {
+        val ahead = result.optLong("bufferAheadMs", -1L)
+        if (ahead >= 0L) replyState.put("bufferAheadMs", ahead)
+      }
+      reply(replyState)
     }
+  }
+
+  private fun maybeStartPrefetch(exo: ExoPlayer) {
+    if (prefetchCancelled.get() || prefetchMinutes <= 0 || cacheMb <= 0) return
+    if (prefetchThread != null || exo.playerError != null) return
+    val uri = currentUri ?: return
+    if (uri.scheme != "http" || !PROXY_PATH.matches(uri.encodedPath.orEmpty())) return
+    val mime = currentMime
+    if (mime.contains("mpegurl") || mime.contains("dash+xml")) return
+    if (exo.isCurrentMediaItemLive) return
+    if (exo.duration <= 0) return
+    if (exo.currentPosition < prefetchMinutes * 60_000L) return
+    val url = uri.toString()
+    if (prefetchKey == url) return
+    val cache = StreamCache.get(activity, cacheMb) ?: return
+    startPrefetch(cache, url, uri, mime)
+  }
+
+  private fun startPrefetch(cache: SimpleCache, url: String, uri: Uri, mime: String) {
+    prefetchKey = url
+    val cancelled = prefetchCancelled
+    prefetchThread = Thread({
+      try {
+        val upstream = resolvingFactory(uri, mime)
+        val dataSource = CacheDataSource.Factory()
+          .setCache(cache)
+          .setUpstreamDataSourceFactory(upstream)
+          .createDataSource() as CacheDataSource
+        val spec = DataSpec.Builder()
+          .setUri(Uri.parse(url))
+          .setLength(C.LENGTH_UNSET.toLong())
+          .build()
+        val writer = CacheWriter(dataSource, spec, ByteArray(512 * 1024), null)
+        if (!cancelled.get()) {
+          activeWriter.set(writer)
+          try {
+            while (!cancelled.get() && !Thread.currentThread().isInterrupted) {
+              try {
+                writer.cache()
+                break
+              } catch (_: IOException) {
+                if (cancelled.get()) break
+                Thread.sleep(2_000L)
+              }
+            }
+          } finally {
+            activeWriter.compareAndSet(writer, null)
+          }
+        }
+      } catch (_: Exception) {
+        // A closed player or an interrupted read simply ends the prefetch.
+      }
+    }, "pk-tv-prefetch").apply { isDaemon = true; start() }
+  }
+
+  private fun cancelPrefetch() {
+    prefetchCancelled.set(true)
+    runCatching { activeWriter.getAndSet(null)?.cancel() }
+    prefetchThread?.interrupt()
+    prefetchThread = null
+    prefetchKey = ""
+  }
+
+  private fun optionalInt(message: JSONObject, key: String, min: Int, max: Int, default: Int): Int {
+    if (!message.has(key) || message.isNull(key)) return default
+    val number = message.optDouble(key, Double.NaN)
+    if (!number.isFinite() || number % 1.0 != 0.0) return default
+    return number.coerceIn(min.toDouble(), max.toDouble()).toInt()
   }
 
   fun key(code: Int): Boolean {
@@ -421,6 +667,10 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
   }
 
   fun release() {
+    handler.removeCallbacks(prefetchCheck)
+    cancelPrefetch()
+    currentUri = null
+    currentMime = ""
     player?.release()
     player = null
     tracks = null
@@ -448,6 +698,6 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     val YOUTUBE_ORIGINS = setOf("https://www.youtube.com", "https://youtube.com", "https://m.youtube.com")
     val LOGIN_HOSTS = setOf("accounts.google.com", "accounts.youtube.com", "consent.google.com", "consent.youtube.com")
     val AUDIO_ID = Regex("[a-zA-Z]{2,3}(?:[-_][\\w-]+)?(?:\\.\\d+)?")
-    val MEDIA_ONLY = setOf("seek", "skip", "toggle", "next", "previous", "audio", "subtitles")
+    val MEDIA_ONLY = setOf("seek", "skip", "toggle", "next", "previous", "audio", "subtitles", "quality")
   }
 }

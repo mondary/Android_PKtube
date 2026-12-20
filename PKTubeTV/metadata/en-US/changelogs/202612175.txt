@@ -1,0 +1,1 @@
+In Receive mode, the phone remote now caps the resolution for YouTube and streams and displays the actual resolution and buffer ahead. The stream player applies the phone's buffer, disk cache and pre-download settings, keeps playback smooth and uses cached data for rewinds. Update the PKTube phone app as well.

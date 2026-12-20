@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.174** · Android · arm64
+Version **2026.12.175** · Android · arm64
 
 On the phone, use **Audio** for volume and language or **CC** for subtitles in the YouTube fullscreen toolbar. The streaming player offers both menus in its top toolbar.
 
@@ -10,7 +10,9 @@ The Cast remote has separate **Audio language** and **Subtitles** menus for YouT
 
 The Cast remote has a **black background by default**, even if the app is light. Tap the sun to switch to white or use **Settings → Interface → Theme → Light Cast remote**.
 
-For direct player control, open **Recevoir · PKTube** in [PKTube TV](https://github.com/mondary/Android_PKtube/releases/tag/tv-v2026.12.174) on your box. Choose **Cast → PKTube TV** on the phone and enter the six digits on the TV. If needed, enter the displayed IP address too. Only use a trusted local network. For YouTube and PK Vidéocaster: player volume, speed, picture brightness, fit, fill, 100% width, 100% height and fine zoom without stretching. Standard receivers only offer the controls the TV exposes.
+For direct player control, open **Recevoir · PKTube** in [PKTube TV](https://github.com/mondary/Android_PKtube/releases/tag/tv-v2026.12.175) on your box. Choose **Cast → PKTube TV** on the phone and enter the six digits on the TV. If needed, enter the displayed IP address too. Only use a trusted local network. For YouTube and PK Vidéocaster: player volume, speed, resolution, picture brightness, fit, fill, 100% width, 100% height and fine zoom without stretching. Standard receivers only offer the controls the TV exposes.
+
+In the remote, **Resolution** caps the video bandwidth for YouTube or the stream (Auto or maximum height) and shows the actual resolution being decoded plus buffer ahead. The **Buffer ahead**, **Stream disk cache** and **Stream pre-download** settings apply to PKTube TV reception: the player keeps ahead buffered, reuses the disk cache and downloads the rest after the configured watch time. Other receivers manage their own quality and buffer.
 
 The Cast remote opens after connecting. Minimize it with the down arrow or Back, then tap the TV bubble to return. Drag the bubble to move it; it keeps its position. For YouTube and PK Vidéocaster, the remote offers 10-second skips, a timeline and the playback speeds the stream and receiver allow. Hold the playback button for temporary 2× on supported devices. Source selection remains available in PK Vidéocaster.
 

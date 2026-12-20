@@ -103,6 +103,14 @@ export type CastStatus = {
   ratePending?: boolean
   rateUnconfirmed?: boolean
   seekPending?: boolean
+  /** Maximum video heights offered by the receiver, in pixels (ascending). */
+  videoQualities?: number[]
+  /** Selected video cap in pixels; 0 lets the receiver adapt automatically. */
+  videoQuality?: number
+  /** Current video height actually being decoded by the receiver. */
+  videoHeight?: number
+  /** Media buffered ahead of the current position on the receiver, in milliseconds. */
+  bufferAheadMs?: number
   audioTracks?: CastVoice[]
   audioTrackId?: string
   requestedAudioId?: string

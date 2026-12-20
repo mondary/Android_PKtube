@@ -1,5 +1,12 @@
 # Changelog PKTube
 
+## [2026.12.175] - 2026-12-20
+
+### Added
+
+- **Résolution** : choix Auto ou hauteur maximale pour YouTube et le streaming sur PKTube TV, avec résolution réellement lue et avance du tampon dans la télécommande.
+- **Cache et préchargement en Cast** : les réglages Avance gardée, Cache disque des flux et Pré-téléchargement des flux sont transmis à la réception PKTube TV et appliqués au lecteur de flux.
+
 ## [2026.12.174] - 2026-12-20
 
 ### Added

@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.174** · Android · arm64
+Version **2026.12.175** · Android · arm64
 
 Sur le téléphone, en plein écran YouTube, ouvrez **Audio** pour régler le volume et choisir la voix, ou **CC** pour les sous-titres. Le lecteur de streaming propose aussi les deux menus dans sa barre supérieure.
 
@@ -10,7 +10,9 @@ Dans la télécommande Cast, **Langue audio** et **Sous-titres** se règlent sé
 
 La télécommande a son propre **fond noir par défaut**, même si l’application est claire. Touchez le soleil pour passer au blanc, ou activez **Paramètres → Interface → Thème → Télécommande Cast claire**.
 
-Pour piloter directement le lecteur, ouvrez **Recevoir · PKTube** dans [PKTube TV](https://github.com/mondary/Android_PKtube/releases/tag/tv-v2026.12.174) sur la box. Sur le téléphone, choisissez **Cast → PKTube TV** et saisissez les six chiffres affichés. Si nécessaire, entrez aussi l’adresse IP affichée. Utilisez un réseau local de confiance. Pour YouTube et PK Vidéocaster : volume du lecteur, vitesse, luminosité de l’image, image entière, remplissage, 100 % largeur, 100 % hauteur et zoom progressif sans déformation. En diffusion classique, seuls les réglages exposés par la TV sont disponibles.
+Pour piloter directement le lecteur, ouvrez **Recevoir · PKTube** dans [PKTube TV](https://github.com/mondary/Android_PKtube/releases/tag/tv-v2026.12.175) sur la box. Sur le téléphone, choisissez **Cast → PKTube TV** et saisissez les six chiffres affichés. Si nécessaire, entrez aussi l’adresse IP affichée. Utilisez un réseau local de confiance. Pour YouTube et PK Vidéocaster : volume du lecteur, vitesse, résolution, luminosité de l’image, image entière, remplissage, 100 % largeur, 100 % hauteur et zoom progressif sans déformation. En diffusion classique, seuls les réglages exposés par la TV sont disponibles.
+
+Dans la télécommande, **Résolution** plafonne le débit vidéo de YouTube ou du flux (Auto ou hauteur maximale) et affiche la résolution réellement lue ainsi que l’avance du tampon. Les réglages **Avance gardée**, **Cache disque des flux** et **Pré-téléchargement des flux** s’appliquent à la réception sur PKTube TV : le lecteur garde de l’avance, réutilise le cache disque et télécharge le reste après le temps de visionnage configuré. Les autres récepteurs gèrent eux-mêmes leur qualité et leur tampon.
 
 La télécommande Cast s’ouvre après la connexion. Réduisez-la avec la flèche ou Retour, puis touchez la bulle de la TV pour la retrouver. Glissez la bulle pour la déplacer : elle garde sa position. Sur YouTube comme dans PK Vidéocaster, la télécommande propose les sauts de 10 s, la barre de lecture et les vitesses que le flux et le récepteur permettent. L’appui long sur lecture passe temporairement à 2× quand cette vitesse est acceptée. Le choix de la source reste accessible dans PK Vidéocaster.
 

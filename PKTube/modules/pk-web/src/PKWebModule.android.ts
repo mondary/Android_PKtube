@@ -58,7 +58,8 @@ declare class PKWebModule {
     deviceId?: string,
     referer?: string,
     userAgent?: string,
-    cookies?: string,
+    /** JSON: cookies, bufferMinutes, cacheMb and prefetchMinutes. */
+    options?: string,
   ): Promise<CastResult>
   /** Sends a YouTube video to YouTube's own receiver (CASTV2) or application (DIAL) of the device. */
   castYouTube(videoId: string, title: string, positionSec: number, listId: string, deviceId: string, audio: string): Promise<CastResult>

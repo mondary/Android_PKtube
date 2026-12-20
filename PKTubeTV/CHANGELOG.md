@@ -1,5 +1,12 @@
 # Changelog PKTube TV
 
+## [2026.12.175] - 2026-12-20
+
+### Added
+
+- **Résolution** : plafond de résolution pour YouTube et le streaming, résolution réelle et avance du tampon renvoyées à la télécommande.
+- **Chargement** : avance du lecteur, cache disque LRU et préchargement des flux progressifs configurés depuis le téléphone, avec reprise sur cache et lecture protégée des coupures.
+
 ## [2026.12.174] - 2026-12-20
 
 ### Added

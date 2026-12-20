@@ -18,6 +18,7 @@ import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
+import org.json.JSONObject
 import expo.modules.kotlin.records.Record
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -126,8 +127,12 @@ class PKWebModule : Module() {
     // A stream goes to the Cast or DLNA receiver of the chosen device. The
     // page's Referer, user agent and cookies travel with it: the local proxy
     // replays them, which a receiver cannot do on its own.
-    AsyncFunction("castVideo") Coroutine { url: String, title: String, positionMs: Double, rate: Double, deviceId: String, referer: String, userAgent: String, cookies: String ->
-      withContext(PKCast.dispatcher) { PKCast.cast(context(), deviceId, url, title, positionMs, rate, referer, userAgent, cookies) }
+    AsyncFunction("castVideo") Coroutine { url: String, title: String, positionMs: Double, rate: Double, deviceId: String, referer: String, userAgent: String, optionsJson: String ->
+      val options = runCatching { JSONObject(optionsJson) }.getOrElse { JSONObject() }
+      withContext(PKCast.dispatcher) {
+        PKCast.cast(context(), deviceId, url, title, positionMs, rate, referer, userAgent, options.optString("cookies"),
+          options.optInt("bufferMinutes", 5), options.optInt("cacheMb", 0), options.optInt("prefetchMinutes", 10))
+      }
     }
     // A YouTube video goes to YouTube's own receiver, over CASTV2 or DIAL.
     AsyncFunction("castYouTube") Coroutine { videoId: String, title: String, positionSec: Double, listId: String, deviceId: String, audio: String ->

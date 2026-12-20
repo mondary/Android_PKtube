@@ -57,11 +57,12 @@ internal class PKTubeLink private constructor(private val socket: Socket) {
   fun command(action: String, value: Double = 0.0) = exchange(JSONObject().put("action", action).put("value", value))
 
   fun putStatus(dest: MutableMap<String, Any>) {
-    val duration = state.optLong("duration").coerceAtLeast(0)
-    val playing = state.optBoolean("playing")
-    val buffering = state.optBoolean("buffering")
-    val rate = state.optDouble("rate", 1.0)
-    val pos = PKCast.estimatePosition(state.optLong("position"), duration, System.currentTimeMillis() - receivedAt, rate, playing && !buffering)
+    val reply = state
+    val duration = reply.optLong("duration").coerceAtLeast(0)
+    val playing = reply.optBoolean("playing")
+    val buffering = reply.optBoolean("buffering")
+    val rate = reply.optDouble("rate", 1.0)
+    val pos = PKCast.estimatePosition(reply.optLong("position"), duration, System.currentTimeMillis() - receivedAt, rate, playing && !buffering)
     with(dest) {
       put("playing", playing); put("buffering", buffering); put("position", pos); put("duration", duration)
       put("seekable", state.optBoolean("seekable")); put("rate", rate)
@@ -69,7 +70,16 @@ internal class PKTubeLink private constructor(private val socket: Socket) {
       put("volume", state.optDouble("volume", 1.0).coerceIn(0.0, 1.0)); put("muted", state.optBoolean("muted"))
       put("brightness", state.optDouble("brightness", 1.0).coerceIn(0.0, 1.0))
       put("zoom", state.optInt("zoom")); put("zoomLevels", zoomLevels)
-      put("zoomProgress", state.optInt("zoomProgress", state.optInt("zoom")).coerceIn(0, 100))
+      put("zoomProgress", reply.optInt("zoomProgress", reply.optInt("zoom")).coerceIn(0, 100))
+      reply.optJSONArray("videoQualities")?.let { array ->
+        val heights = (0 until array.length()).mapNotNull { i ->
+          array.optInt(i, -1).takeIf { it in 1..4320 }
+        }.distinct().sorted()
+        if (heights.isNotEmpty()) put("videoQualities", heights)
+      }
+      reply.optInt("videoQuality", -1).takeIf { it in 0..4320 }?.let { put("videoQuality", it) }
+      reply.optInt("videoHeight", 0).takeIf { it in 1..8192 }?.let { put("videoHeight", it) }
+      if (reply.has("bufferAheadMs")) put("bufferAheadMs", reply.optLong("bufferAheadMs", 0).coerceAtLeast(0))
     }
   }
 

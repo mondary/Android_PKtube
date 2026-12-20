@@ -1,8 +1,8 @@
 # PKTube TV — prototype
 
-Version **2026.12.174** · Android TV
+Version **2026.12.175** · Android TV
 
-In **Receive** mode, use **Audio language** and **Subtitles** on the phone remote for YouTube and streaming. Choose them independently or use **Off** to hide subtitles. Subtitles stay on screen when zooming. Update PKTube on the phone too.
+In **Receive** mode, the phone remote also sets the **Resolution** (Auto or maximum height), shows the actual resolution and buffer ahead, and passes the **buffer**, **disk cache** and **pre-download** settings to the player. Use **Audio language** and **Subtitles** for YouTube and streaming, or **Off** to hide text. Subtitles stay on screen when zooming. Update PKTube on the phone too.
 
 To receive YouTube or a PK Vidéocaster stream, choose **Recevoir · PKTube** on the TV. On the phone, open **Cast → PKTube TV** and enter the six digits on screen. Enter the displayed IP address if needed. Use a trusted local network only: the direct connection is not encrypted. **Back** on the TV closes the session. This mode does not require Google Cast Connect and offers picture brightness and framing from the phone.
 

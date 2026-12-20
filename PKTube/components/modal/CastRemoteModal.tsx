@@ -375,6 +375,8 @@ export function CastRemoteModal() {
 
   const pkTv = status.transport === 'PKTube TV'
   const levels = status.zoomLevels ?? []
+  const videoQualities = status.videoQualities ?? []
+  const canPickQuality = status.videoQuality !== undefined && videoQualities.length > 0
   const primarySize = Math.min(132, Math.round((width - insets.left - insets.right - 50) * 0.38))
   const muteLabel = t(status.muted ? 'web.castUnmute' : 'web.castMute')
   const note = [styles.note, { color: colors.secondary }]
@@ -460,6 +462,24 @@ export function CastRemoteModal() {
                   onPress={() => void command('rate', speed)} />)}
               </View>
             </View> : !status.buffering && <Text style={note}>{t('web.castNoRate')}</Text>}
+            {canPickQuality && <View style={{ gap: 8 }}>
+              <View style={[styles.row, { justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }]}>
+                <Text style={[styles.label, { color: colors.text }]}>{t('web.castResolution')}</Text>
+                <Text style={note}>
+                  {[status.videoHeight ? t('web.castResolutionActual', { height: status.videoHeight }) : '',
+                    status.bufferAheadMs != null ? t('web.castBufferAhead', { seconds: Math.max(0, Math.round(status.bufferAheadMs / 1000)) }) : ''
+                  ].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <View style={styles.grid}>
+                <RemoteKey colors={colors} columns={3} label={t('web.castResolutionAuto')} text={t('web.castResolutionAuto')}
+                  selected={status.videoQuality === 0} onPress={() => void command('quality', 0)} />
+                {videoQualities.map(height => <RemoteKey key={height} colors={colors} columns={3}
+                  label={`${height}p`} text={`${height}p`} selected={status.videoQuality === height}
+                  onPress={() => void command('quality', height)} />)}
+              </View>
+              <Text style={note}>{t('web.castResolutionHint')}</Text>
+            </View>}
             {status.brightness != null && <Level colors={colors} label={t(pkTv ? 'web.castImageBrightness' : 'web.castBrightness')}
               value={status.brightness} onChange={brightness} />}
             {levels.length > 0 && <View style={{ gap: 8 }}>

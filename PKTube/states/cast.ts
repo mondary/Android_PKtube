@@ -6,7 +6,7 @@ export type CastStreamOption = VideoSource & { title: string }
 
 type PendingCast =
   | { kind: 'youtube'; videoId: string; title: string; positionSec: number; listId: string; audio?: PlayerAudio }
-  | (CastStreamOption & { kind: 'stream'; positionMs: number; rate: number })
+  | (CastStreamOption & { kind: 'stream'; positionMs: number; rate: number; bufferMinutes: number; cacheMb: number; prefetchMinutes: number })
 
 export const cast$ = observable<{
   status: CastStatus

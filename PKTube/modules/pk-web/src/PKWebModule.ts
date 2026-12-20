@@ -59,7 +59,7 @@ class PKWebModule {
     _deviceId?: string,
     _referer?: string,
     _userAgent?: string,
-    _cookies?: string,
+    _options?: string,
   ): Promise<CastResult> {
     return Promise.resolve({ started: false, reason: 'unavailable' })
   }

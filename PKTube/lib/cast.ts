@@ -48,17 +48,21 @@ async function start(id: string, send: () => Promise<CastResult>): Promise<CastR
 
 export async function castWebStream(
   video: CastStreamOption,
-  options: { positionMs?: number; rate?: number; deviceId?: string } = {},
+  options: { positionMs?: number; rate?: number; deviceId?: string; bufferMinutes?: number; cacheMb?: number; prefetchMinutes?: number } = {},
 ): Promise<CastResult> {
   const { url, title, referer = '', userAgent = '', cookies = '' } = video
   const positionMs = Math.max(0, options.positionMs ?? 0)
   const rate = options.rate ?? 1
+  const bufferMinutes = Math.max(1, Math.min(30, Math.round(options.bufferMinutes ?? settings$.streamBufferMinutes.peek())))
+  const cacheMb = Math.max(0, Math.min(8192, Math.round(options.cacheMb ?? settings$.streamCacheMb.peek())))
+  const prefetchMinutes = Math.max(0, Math.min(120, Math.round(options.prefetchMinutes ?? settings$.streamPrefetchMinutes.peek())))
   if (!options.deviceId) {
-    cast$.pending.set({ kind: 'stream', url, title, positionMs, rate, referer, userAgent, cookies })
+    cast$.pending.set({ kind: 'stream', url, title, positionMs, rate, bufferMinutes, cacheMb, prefetchMinutes, referer, userAgent, cookies })
     cast$.pickerOpen.set(true)
     return { started: false, reason: 'unavailable' }
   }
-  return start(url, () => PKWebModule.castVideo(url, title, positionMs, rate, options.deviceId, referer, userAgent, cookies))
+  const nativeOptions = JSON.stringify({ cookies, bufferMinutes, cacheMb, prefetchMinutes })
+  return start(url, () => PKWebModule.castVideo(url, title, positionMs, rate, options.deviceId, referer, userAgent, nativeOptions))
 }
 
 export async function castYouTubeVideo(
@@ -80,5 +84,8 @@ export async function castPendingTo(deviceId: string): Promise<CastResult> {
   const pending = cast$.pending.peek()
   if (!pending) return { started: false, reason: 'unavailable' }
   if (pending.kind === 'youtube') return castYouTubeVideo(pending, deviceId)
-  return castWebStream(pending, { positionMs: pending.positionMs, rate: pending.rate, deviceId })
+  return castWebStream(pending, {
+    positionMs: pending.positionMs, rate: pending.rate, deviceId,
+    bufferMinutes: pending.bufferMinutes, cacheMb: pending.cacheMb, prefetchMinutes: pending.prefetchMinutes,
+  })
 }

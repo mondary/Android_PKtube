@@ -29,6 +29,9 @@
   let audioReload
   let playBlocked = false
   let failedSince = 0
+  let qualityPlayer, qualityVideo, qualityVideoId
+  let qualityApplied = 0
+  let qualityDone = false
   const hosts = []
 
   function restore() {
@@ -100,6 +103,92 @@
     return true
   }
 
+  const QUALITY_HEIGHTS = {
+    tiny: 144, small: 240, medium: 360, large: 480,
+    hd720: 720, hd1080: 1080, hd1440: 1440,
+    hd2160: 2160, hd2880: 2880, highres: 4320,
+  }
+
+  function qualityHeight(name) {
+    if (typeof name !== 'string') return 0
+    const key = name.toLowerCase()
+    if (Object.prototype.hasOwnProperty.call(QUALITY_HEIGHTS, key)) return QUALITY_HEIGHTS[key]
+    const match = /^hd(\d+)$/.exec(key)
+    if (!match) return 0
+    const height = Number(match[1])
+    return Number.isSafeInteger(height) && height > 0 ? height : 0
+  }
+
+  function qualityCap(value) {
+    if (typeof value === 'number') return value
+    if (typeof value === 'string' && value.trim() !== '') return Number(value)
+    return NaN
+  }
+
+  function offeredQualities(player, ad) {
+    if (ad || !player || typeof player.getAvailableQualityLevels !== 'function') return []
+    const raw = player.getAvailableQualityLevels()
+    if (!Array.isArray(raw)) return []
+    const levels = []
+    const seen = new Set()
+    for (const name of raw) {
+      if (typeof name !== 'string' || name.toLowerCase() === 'auto') continue
+      const height = qualityHeight(name)
+      if (!height || seen.has(height)) continue
+      seen.add(height)
+      levels.push({ name, height })
+    }
+    levels.sort((a, b) => a.height - b.height)
+    return levels
+  }
+
+  function applyQuality(player, levels, cap) {
+    const target = cap === 0 ? null : levels.find(level => level.height === cap)
+    if (cap !== 0 && !target) return false
+    if (typeof player.setPlaybackQualityRange === 'function') {
+      const result = cap === 0
+        ? player.setPlaybackQualityRange('auto', 'auto')
+        : player.setPlaybackQualityRange(levels[0].name, target.name)
+      return result !== false
+    }
+    if (typeof player.setPlaybackQuality === 'function') {
+      return player.setPlaybackQuality(cap === 0 ? 'auto' : target.name) !== false
+    }
+    return false
+  }
+
+  function playbackHeight(player, video) {
+    if (player && typeof player.getPlaybackQuality === 'function') {
+      const height = qualityHeight(player.getPlaybackQuality())
+      if (height) return height
+    }
+    const width = Number(video?.videoWidth) || 0
+    const height = Number(video?.videoHeight) || 0
+    if (width > 0 && height > 0) return Math.round(Math.min(width, height))
+    return height > 0 ? Math.round(height) : 0
+  }
+
+  function bufferAheadMs(video) {
+    const ranges = video?.buffered
+    if (!ranges || !ranges.length) return 0
+    const time = Number(video.currentTime)
+    if (!Number.isFinite(time)) return 0
+    for (let i = 0; i < ranges.length; i++) {
+      const start = Number(ranges.start(i))
+      let end = Number(ranges.end(i))
+      if (!Number.isFinite(start) || !Number.isFinite(end)) continue
+      if (start > time + 1e-3 || end < time) continue
+      for (let j = i + 1; j < ranges.length; j++) {
+        const nextStart = Number(ranges.start(j))
+        const nextEnd = Number(ranges.end(j))
+        if (!Number.isFinite(nextStart) || !Number.isFinite(nextEnd) || nextStart > end + 0.25) break
+        if (nextEnd > end) end = nextEnd
+      }
+      return Math.max(0, Math.round((end - time) * 1000))
+    }
+    return 0
+  }
+
   function sync(action, value) {
     if (!settings) return
     const player = document.getElementById('movie_player')
@@ -123,6 +212,8 @@
     const ready = !prompt && !failed && location.pathname === '/watch' && !ad && video && video.readyState >= 1
     const info = !ad && player?.getVideoData?.()
     const videoId = info?.video_id || new URLSearchParams(location.search).get('v')
+    const qualityMatches = qualityDone && qualityPlayer === player &&
+      qualityVideo === video && qualityVideoId === videoId
     const selecting = action === 'audio' || action === 'subtitles'
     let ok = !selecting || (ready && videoId === settings.id)
     let audio, subtitles
@@ -197,17 +288,52 @@
       }
     } else if (['next', 'previous', 'seek', 'skip', 'toggle'].includes(action)) ok = false
 
+    let levels
+    let qualityOk = true
+    if (action === 'quality') {
+      levels = offeredQualities(player, ad)
+      const cap = qualityCap(value)
+      const valid = Number.isInteger(cap) && (cap === 0 || levels.some(level => level.height === cap))
+      if (!player || !valid) qualityOk = false
+      else if (applyQuality(player, levels, cap)) {
+        qualityPlayer = player
+        qualityVideo = video
+        qualityVideoId = videoId
+        qualityApplied = cap
+        qualityDone = true
+      } else qualityOk = false
+    } else if (!ad && ready && !audioReload && player && video && !qualityMatches) {
+      levels = offeredQualities(player, ad)
+      const desired = qualityCap(settings.quality)
+      // A listed cap waits for YouTube to publish its levels instead of
+      // falling back to Auto when the first ready frame arrives too early.
+      const known = desired === 0 || (levels.length > 0 && Number.isInteger(desired))
+      if (known) {
+        const offered = desired === 0 || levels.some(level => level.height === desired)
+        const cap = offered ? desired : 0
+        const applied = applyQuality(player, levels, cap)
+        qualityPlayer = player
+        qualityVideo = video
+        qualityVideoId = videoId
+        qualityApplied = applied ? cap : 0
+        qualityDone = true
+      }
+    }
+
     if (ready && !video.paused) playBlocked = false
     if (!audioReload || prompt || playBlocked) {
       if (!ready || playBlocked || !video.videoWidth || !video.videoHeight || !innerWidth || !innerHeight) restore()
       else present(player, video)
     }
     if (!action) return
+    if (!levels) levels = offeredQualities(player, ad)
+    const videoQuality = qualityDone && qualityPlayer === player &&
+      qualityVideo === video && qualityVideoId === videoId ? qualityApplied : 0
     const buffering = !failed && (!!audioReload || !ready || video.seeking || (!video.paused && video.readyState < 3))
     const wider = video && video.videoWidth * innerHeight > video.videoHeight * innerWidth
     const zoomProgress = settings.zoom >= 0 ? settings.zoom : (settings.zoom === -2) === wider ? 100 : 0
     return {
-      ok: ok && (!failed || action === 'status'), started, failed, buffering, zoomProgress,
+      ok: ok && qualityOk && (!failed || action === 'status'), started, failed, buffering, zoomProgress,
       volume: video?.volume ?? settings.volume, muted: video?.muted ?? settings.muted,
       rate: ready && !audioReload ? video.playbackRate : settings.rate, autoplay: settings.autoplay,
       presented: !!presented, videoId, title: info?.title || '', audio, subtitles,
@@ -215,6 +341,8 @@
       position: audioReload ? Math.round(audioReload.position * 1000) : ready ? Math.round(video.currentTime * 1000) : settings.start,
       duration: Math.round((audioReload?.duration || (ready && Number.isFinite(video.duration) && video.duration) || 0) * 1000),
       seekable: !audioReload && !!ready && video.seekable.length > 0, ended: !audioReload && !!ready && video.ended,
+      videoQualities: levels.map(level => level.height), videoQuality,
+      videoHeight: playbackHeight(player, video), bufferAheadMs: bufferAheadMs(video),
     }
   }
 
