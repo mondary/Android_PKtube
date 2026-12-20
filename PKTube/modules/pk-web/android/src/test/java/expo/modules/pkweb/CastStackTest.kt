@@ -75,6 +75,17 @@ class CastReceiverTest {
   }
 
   @Test
+  fun fixedOutputIsNotAnAdjustableVolumeAndUnchangedRepliesAreNotSuccess() {
+    val locked = JSONObject("""{"status":{"volume":{"level":1,"muted":false,"controlType":"FIXED"}}}""")
+    assertNull(CastReceiver.volumeOf(locked))
+    val volume = JSONObject("""{"level":0.6,"stepInterval":0.1,"muted":false}""")
+    assertFalse(CastReceiver.volumeMatches(volume, null, true))
+    assertFalse(CastReceiver.volumeMatches(volume, 0.3, null))
+    assertTrue(CastReceiver.volumeMatches(volume, 0.58, false))
+    assertFalse(CastReceiver.volumeMatches(JSONObject(), 0.5, null))
+  }
+
+  @Test
   fun readsTheMediaCommandsAReceiverAnnounces() {
     // What the Freebox Player POP's Default Media Receiver answered: pause, seek,
     // stream volume and mute.

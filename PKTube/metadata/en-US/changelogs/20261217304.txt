@@ -1,0 +1,6 @@
+<ul>
+<li>YouTube Cast now requests French audio when available, including automatic dubs. Turn off French priority to follow the phone or choose a voice under Audio track. Subtitles are unchanged.</li>
+<li>The remote follows TV playback more closely, distinguishes confirmed speeds from pending requests and explains when the TV requires its own volume controls.</li>
+<li>The TV session stays connected through a slow receiver response or a brief playback error.</li>
+<li>For direct control on Android TV, update PKTube TV and use Receive.</li>
+</ul>

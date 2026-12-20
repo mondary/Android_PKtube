@@ -79,6 +79,13 @@ describe('resolveYouTubeCastInput', () => {
     })
   })
 
+  it('transfers voices only for the video being sent, not a stale player behind a Short', () => {
+    const audio = { currentId: 'fr.4', tracks: [{ id: 'fr.4', name: 'Français', original: true, autoDubbed: false }] }
+    const info = { url: 'https://www.youtube.com/watch?v=OLD_VIDEO_1', audio }
+    expect(resolveYouTubeCastInput(info.url, info)?.audio).toEqual(audio)
+    expect(resolveYouTubeCastInput('https://m.youtube.com/shorts/SHORT_ID_11', info)?.audio).toBeUndefined()
+  })
+
   it('always starts live streams at 0', () => {
     expect(
       resolveYouTubeCastInput('https://m.youtube.com/live/LIVE_ID_123', {

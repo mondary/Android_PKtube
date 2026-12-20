@@ -6,6 +6,7 @@ import { t } from 'i18next'
 import MaterialIcons from '@react-native-vector-icons/material-icons'
 import PKWebModule from '@/modules/pk-web'
 import { cast$ } from '@/states/cast'
+import { settings$ } from '@/states/settings'
 import { castErrorKey, castPendingTo } from '@/lib/cast'
 import { claimPlayback } from '@/lib/playback-coordinator'
 import { MaterialButton } from '../button/IconButtons'
@@ -22,6 +23,7 @@ function DeviceList() {
   const pairedId = active.connected && active.transport === 'PKTube TV' ? active.deviceId : undefined
   const codeField = useRef<ComponentRef<typeof TextInput>>(null)
   const pending = useValue(cast$.pending)
+  const preferFrench = useValue(settings$.castPreferFrench) !== false
   const connecting = useValue(cast$.connecting)
   const insets = useSafeAreaInsets()
   const [scan, setScan] = useState(0)
@@ -108,6 +110,16 @@ function DeviceList() {
               <NouText className="pb-2 text-sm text-zinc-500 dark:text-zinc-400">
                 {t(youtube ? 'web.castPickerHintYouTube' : 'web.castPickerHintStream')}
               </NouText>
+              {youtube && <Pressable accessibilityRole="switch" accessibilityState={{ checked: preferFrench }}
+                onPress={() => settings$.castPreferFrench.set(!preferFrench)} className="flex-row items-center gap-3 py-3">
+                <MaterialIcons name={preferFrench ? 'toggle-on' : 'toggle-off'} size={36} color={preferFrench ? '#818cf8' : '#888894'} />
+                <View className="flex-1">
+                  <NouText className="font-semibold">{t('web.castFrench')}</NouText>
+                  <NouText className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {t(preferFrench ? 'web.castFrenchHint' : 'web.castFollowPhone')}
+                  </NouText>
+                </View>
+              </Pressable>}
               {pairedId && (
                 <Pressable accessibilityRole="button" onPress={() => void choose(pairedId, active.device || 'PKTube TV')}
                   className="flex-row items-center gap-3 border-b border-zinc-200 py-3 dark:border-zinc-800">

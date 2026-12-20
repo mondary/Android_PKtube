@@ -1,3 +1,5 @@
+import type { CastVoice } from '../../../content/cast-audio'
+
 export type PKWebState = {
   url: string
   title: string
@@ -95,6 +97,14 @@ export type CastStatus = {
   muted?: boolean
   volumeSupported?: boolean
   muteSupported?: boolean
+  volumeLocked?: boolean
+  playerVolume?: boolean
+  ratePending?: boolean
+  rateUnconfirmed?: boolean
+  seekPending?: boolean
+  audioTracks?: CastVoice[]
+  audioTrackId?: string
+  requestedAudioId?: string
   /** TV brightness for DLNA, video brightness for PKTube TV, normalized to 0..1. */
   brightness?: number
   /** -1 width, -2 height. Otherwise fit-to-fill on PKTube TV, percent on DLNA. */

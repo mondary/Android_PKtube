@@ -41,6 +41,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
   private var webFailed = false
   private var webPresented = false
   private var videoId = ""
+  private var initialAudio: String? = null
   private var title = ""
   private var startMs = 0L
   private var autoplay = true
@@ -60,6 +61,11 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     val value = message.optDouble("value", Double.NaN)
     when (action) {
       "status", "play", "pause", "previous", "next" -> Unit
+      "audio" -> {
+        val track = message.optString("audioTrackId", "")
+        if (web == null || message.optString("videoId") != videoId || !AUDIO_ID.matches(track)) return reply(denied())
+        return controlYouTube(action, 0, reply, track)
+      }
       "seek" -> if (!value.isFinite() || value < 0) return reply(denied())
       "zoom" -> {
         if (value !in -2.0..100.0 || value % 1 != 0.0) return reply(denied())
@@ -117,6 +123,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     release()
     title = message.optString("title", "")
     videoId = id
+    initialAudio = message.optString("audioTrackId", "").takeIf { AUDIO_ID.matches(it) }
     startMs = position
     rate = speed
     autoplay = true
@@ -287,7 +294,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
       }
 
       override fun onPageCommitVisible(view: WebView, url: String) {
-        if (documentStart && web === view && isYouTube(Uri.parse(url))) controlYouTube("status", 0L) {}
+        if (documentStart && web === view && isYouTube(Uri.parse(url))) controlYouTube("status", 0L, {})
       }
 
       override fun onPageFinished(view: WebView, url: String) {
@@ -297,7 +304,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
           val guard = "location.origin === ${JSONObject.quote(origin)} && !window.__pkRemote"
           view.evaluateJavascript("if ($guard) { $blocker\n$script\n}", null)
         }
-        controlYouTube("status", 0L) {}
+        controlYouTube("status", 0L, {})
       }
 
       override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -328,7 +335,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
   private fun origin(uri: Uri) = "${uri.scheme}://${uri.encodedAuthority}"
   private fun isYouTube(uri: Uri) = origin(uri) in YOUTUBE_ORIGINS
 
-  private fun controlYouTube(action: String, value: Long, reply: (JSONObject) -> Unit) {
+  private fun controlYouTube(action: String, value: Long, reply: (JSONObject) -> Unit, track: String? = null) {
     if (webFailed) return reply(if (action == "status") state() else denied())
     val view = web ?: return reply(denied())
     if (action == "play") autoplay = true
@@ -339,6 +346,8 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     val config = JSONObject().put("action", action).put("value", value).put("autoplay", autoplay)
       .put("id", videoId).put("start", startMs).put("rate", rate).put("volume", volume)
       .put("muted", muted).put("zoom", zoom)
+    config.put("initialAudio", initialAudio)
+    if (track != null) config.put("audioTrackId", track).put("audioVideoId", videoId)
     view.evaluateJavascript("window.__pkRemote && window.__pkRemote($config)") { raw ->
       if (web !== view || webFailed) return@evaluateJavascript reply(if (webFailed) state() else denied())
       val result = try { JSONObject(raw ?: "null") } catch (_: JSONException) { null }
@@ -349,7 +358,10 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
         return@evaluateJavascript
       }
       webPresented = result.optBoolean("presented")
-      if (result.optBoolean("started")) startMs = 0
+      if (result.optBoolean("started")) {
+        startMs = 0
+        initialAudio = null
+      }
       if (!result.optBoolean("ok")) return@evaluateJavascript reply(denied())
       if (action == "toggle") autoplay = result.optBoolean("autoplay")
       val id = result.optString("videoId", "")
@@ -362,6 +374,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
         .put("position", result.optLong("position", startMs)).put("duration", result.optLong("duration"))
         .put("seekable", result.optBoolean("seekable")).put("ended", result.optBoolean("ended"))
         .put("zoomProgress", result.optInt("zoomProgress", 0))
+        .put("audio", result.optJSONObject("audio"))
         .put("volume", result.optDouble("volume").takeIf { it in 0.0..1.0 } ?: volume)
         .put("muted", result.optBoolean("muted", muted))
         .put("rate", result.optDouble("rate").takeIf { it in 0.5..2.0 } ?: rate)
@@ -412,6 +425,7 @@ internal class RemotePlayer(private val activity: MainActivity, private val root
     val PROXY_PATH = Regex("/s/[a-zA-Z0-9_-]+(?:/manifest\\.mpd)?")
     val YOUTUBE_ORIGINS = setOf("https://www.youtube.com", "https://youtube.com", "https://m.youtube.com")
     val LOGIN_HOSTS = setOf("accounts.google.com", "accounts.youtube.com", "consent.google.com", "consent.youtube.com")
-    val MEDIA_ONLY = setOf("seek", "skip", "toggle", "next", "previous")
+    val AUDIO_ID = Regex("[a-zA-Z]{2,3}(?:[-_][\\w-]+)?(?:\\.\\d+)?")
+    val MEDIA_ONLY = setOf("seek", "skip", "toggle", "next", "previous", "audio")
   }
 }

@@ -1,6 +1,8 @@
 import { t } from 'i18next'
 import PKWebModule, { type CastResult } from '@/modules/pk-web'
 import { cast$, refreshCastStatus, type CastStreamOption } from '@/states/cast'
+import { settings$ } from '@/states/settings'
+import type { PlayerAudio } from '@/content/cast-audio'
 import { claimPlayback } from './playback-coordinator'
 import { showToast } from './toast'
 
@@ -60,17 +62,18 @@ export async function castWebStream(
 }
 
 export async function castYouTubeVideo(
-  video: { videoId: string; title?: string; positionSec?: number; listId?: string },
+  video: { videoId: string; title?: string; positionSec?: number; listId?: string; audio?: PlayerAudio },
   deviceId?: string,
 ): Promise<CastResult> {
   const { videoId, title = '', listId = '' } = video
   const positionSec = Math.max(0, Math.floor(video.positionSec ?? 0))
   if (!deviceId) {
-    cast$.pending.set({ kind: 'youtube', videoId, title, positionSec, listId })
+    cast$.pending.set({ kind: 'youtube', videoId, title, positionSec, listId, audio: video.audio })
     cast$.pickerOpen.set(true)
     return { started: false, reason: 'unavailable' }
   }
-  return start(videoId, () => PKWebModule.castYouTube(videoId, title, positionSec, listId, deviceId))
+  const audio = JSON.stringify({ ...video.audio, preferFrench: settings$.castPreferFrench.peek() !== false })
+  return start(videoId, () => PKWebModule.castYouTube(videoId, title, positionSec, listId, deviceId, audio))
 }
 
 export async function castPendingTo(deviceId: string): Promise<CastResult> {

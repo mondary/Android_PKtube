@@ -26,7 +26,9 @@
 
   let settings, current, currentId, presented, frame
   let started = false
+  let audioReload
   let playBlocked = false
+  let failedSince = 0
   const hosts = []
 
   function restore() {
@@ -107,29 +109,51 @@
     const prompt = status === 'LOGIN_REQUIRED' || status === 'AGE_CHECK_REQUIRED' ||
       status === 'CONTENT_CHECK_REQUIRED' || status === 'LIVE_STREAM_OFFLINE' ||
       visible('tp-yt-paper-dialog:not([aria-hidden="true"]), [role="dialog"][aria-modal="true"], ytd-consent-bump-v2-lightbox, ytm-consent-bump-renderer')
-    const failed = !ad && !prompt && (status === 'UNPLAYABLE' || status === 'ERROR' ||
+    // YouTube briefly swaps players and error containers around ads and input.
+    // Keep a playing video alive; a real failure must persist before the phone drops the cast.
+    const bad = !ad && !prompt && (status === 'UNPLAYABLE' || status === 'ERROR' ||
       !!video?.error || visible('.ytp-error .ytp-error-content-wrap, ytd-playability-error-supported-renderers'))
+    const now = performance.now()
+    if (!bad) failedSince = 0
+    else if (!failedSince) failedSince = now
+    const active = !!video && !video.paused && !video.ended && video.readyState >= 2 && !video.error
+    const failed = bad && (!!video?.error || (!active && now - failedSince > 2000))
     const ready = !prompt && !failed && location.pathname === '/watch' && !ad && video && video.readyState >= 1
     const info = !ad && player?.getVideoData?.()
     const videoId = info?.video_id || new URLSearchParams(location.search).get('v')
-    if (video) {
-      if (video.volume !== settings.volume) video.volume = settings.volume
-      if (video.muted !== settings.muted) video.muted = settings.muted
-    }
-    let ok = true
+    let ok = action !== 'audio' || (ready && videoId === settings.audioVideoId)
+    let audio
+    if (audioReload && (failed || videoId !== audioReload.id || (ready && video.duration > 0))) audioReload = undefined
     if (ready) {
-      // A watch navigation can replace the element or reuse it for a new ID.
-      // Apply the phone position only once, never on a subsequent playlist item.
-      if (Math.abs(video.playbackRate - settings.rate) > 0.001) video.playbackRate = settings.rate
-      const first = video !== current || currentId !== videoId
-      current = video
-      currentId = videoId
-      if (!started && videoId === settings.id) {
+      // Apply the phone position before selecting a voice: changing audio
+      // can synchronously empty the video and reset its duration and volume.
+      const initial = !started && videoId === settings.id
+      if (initial) {
         if (settings.start > 0 && Number.isFinite(video.duration)) {
           video.currentTime = Math.min(video.duration, settings.start / 1000)
         }
         started = true
       }
+      const track = action === 'audio' ? settings.audioTrackId : initial ? settings.initialAudio : null
+      if (ok && (action || track)) audio = window.__pkCastAudio?.(player)
+      if (ok && track && track !== audio?.currentId) {
+        const previous = { id: videoId, position: video.currentTime, duration: video.duration }
+        const selected = window.__pkCastAudio?.(player, track)
+        if (selected) {
+          audio = selected
+          if (!(video.duration > 0) && previous.duration > 0) audioReload = previous
+        } else if (action === 'audio') ok = false
+      }
+    }
+    if (video) {
+      if (video.volume !== settings.volume) video.volume = settings.volume
+      if (video.muted !== settings.muted) video.muted = settings.muted
+    }
+    if (ready && !audioReload) {
+      if (Math.abs(video.playbackRate - settings.rate) > 0.001) video.playbackRate = settings.rate
+      const first = video !== current || currentId !== videoId
+      current = video
+      currentId = videoId
       if (action === 'next' || action === 'previous') ok = navigate(player, action === 'previous')
       if (action === 'seek' || action === 'skip') {
         const ranges = video.seekable
@@ -156,21 +180,23 @@
     } else if (['next', 'previous', 'seek', 'skip', 'toggle'].includes(action)) ok = false
 
     if (ready && !video.paused) playBlocked = false
-    if (!ready || playBlocked || !video.videoWidth || !video.videoHeight || !innerWidth || !innerHeight) restore()
-    else present(video)
+    if (!audioReload || prompt || playBlocked) {
+      if (!ready || playBlocked || !video.videoWidth || !video.videoHeight || !innerWidth || !innerHeight) restore()
+      else present(video)
+    }
     if (!action) return
-    const buffering = !failed && (!ready || video.seeking || (!video.paused && video.readyState < 3))
+    const buffering = !failed && (!!audioReload || !ready || video.seeking || (!video.paused && video.readyState < 3))
     const wider = video && video.videoWidth * innerHeight > video.videoHeight * innerWidth
     const zoomProgress = settings.zoom >= 0 ? settings.zoom : (settings.zoom === -2) === wider ? 100 : 0
     return {
       ok: ok && (!failed || action === 'status'), started, failed, buffering, zoomProgress,
       volume: video?.volume ?? settings.volume, muted: video?.muted ?? settings.muted,
-      rate: ready ? video.playbackRate : settings.rate, autoplay: settings.autoplay,
-      presented: !!presented, videoId, title: info?.title || '',
+      rate: ready && !audioReload ? video.playbackRate : settings.rate, autoplay: settings.autoplay,
+      presented: !!presented, videoId, title: info?.title || '', audio,
       playing: !!ready && !buffering && !video.paused && !video.ended,
-      position: ready ? Math.round(video.currentTime * 1000) : settings.start,
-      duration: ready && Number.isFinite(video.duration) ? Math.round(video.duration * 1000) : 0,
-      seekable: !!ready && video.seekable.length > 0, ended: !!ready && video.ended,
+      position: audioReload ? Math.round(audioReload.position * 1000) : ready ? Math.round(video.currentTime * 1000) : settings.start,
+      duration: Math.round((audioReload?.duration || (ready && Number.isFinite(video.duration) && video.duration) || 0) * 1000),
+      seekable: !audioReload && !!ready && video.seekable.length > 0, ended: !audioReload && !!ready && video.ended,
     }
   }
 

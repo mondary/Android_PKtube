@@ -68,9 +68,13 @@ class PKWebModule {
     _title: string,
     _positionSec: number,
     _listId: string,
-    _deviceId?: string,
+    _deviceId: string,
+    _audio: string,
   ): Promise<CastResult> {
     return Promise.resolve({ started: false, reason: 'unavailable' })
+  }
+  castAudioTrack(_videoId: string, _trackId: string): Promise<boolean> {
+    return Promise.resolve(false)
   }
   castStatus(): Promise<CastStatus> {
     return Promise.resolve({ connected: false })

@@ -41,6 +41,7 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
     const val COMMAND_SEEK = 2
     const val COMMAND_STREAM_VOLUME = 4
     const val COMMAND_STREAM_MUTE = 8
+    const val COMMAND_PLAYBACK_RATE = 8192
 
     fun supports(status: JSONObject?, command: Int): Boolean {
       val entry = status?.optJSONArray("status")?.optJSONObject(0) ?: return false
@@ -80,7 +81,16 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
 
     fun volumeOf(status: JSONObject?): Pair<Double, Boolean>? {
       val volume = status?.optJSONObject("status")?.optJSONObject("volume") ?: return null
-      return volume.optDouble("level", 1.0) to volume.optBoolean("muted", false)
+      if (volume.optString("controlType").equals("fixed", true)) return null
+      val level = volume.optDouble("level").takeIf { it in 0.0..1.0 } ?: return null
+      return level to volume.optBoolean("muted", false)
+    }
+
+    fun volumeMatches(volume: JSONObject?, level: Double?, muted: Boolean?): Boolean {
+      if (volume == null) return false
+      if (muted != null && (!volume.has("muted") || volume.optBoolean("muted") != muted)) return false
+      val step = volume.optDouble("stepInterval", 0.0).coerceIn(0.0, 1.0)
+      return level == null || kotlin.math.abs(volume.optDouble("level") - level) <= maxOf(0.01, step / 2)
     }
   }
 
@@ -190,7 +200,14 @@ internal class CastReceiver(val device: CastDeviceInfo) : Closeable {
     val volume = JSONObject()
     level?.let { volume.put("level", it.coerceIn(0.0, 1.0)) }
     muted?.let { volume.put("muted", it) }
-    return socket.send(CastProto.RECEIVER_NS, CastProto.json("SET_VOLUME", socket.nextId(), "volume" to volume))
+    val payload = CastProto.json("SET_VOLUME", 0, "volume" to volume)
+    val reply = socket.request(CastProto.RECEIVER_NS, payload, timeoutMs = 1500) { json, _ ->
+      json.optString("type") in setOf("RECEIVER_STATUS", "INVALID_REQUEST", "ERROR")
+    } ?: return false
+    val response = parse(reply.payload) ?: return false
+    if (response.optString("type") != "RECEIVER_STATUS") return false
+    lastStatus = response
+    return volumeOf(response) != null && volumeMatches(response.optJSONObject("status")?.optJSONObject("volume"), level, muted)
   }
 
   fun requestMediaStatus(transportId: String): Boolean {

@@ -92,9 +92,13 @@ internal class PhoneReceiver(
                 continue
               }
               val result = ArrayBlockingQueue<JSONObject>(1)
-              main.post { if (!closed) request(message) { result.offer(it) } }
-              val reply = result.poll(4, TimeUnit.SECONDS) ?: break
-              output.writeUTF(reply.toString())
+              val dispatch = Runnable { if (!closed) request(message) { result.offer(it) } }
+              main.post(dispatch)
+              // A slow WebView frame is a missed sample, not a lost connection.
+              // Keep each reply isolated: late callbacks cannot answer the next poll.
+              val reply = result.poll(4, TimeUnit.SECONDS)
+              if (reply == null) main.removeCallbacks(dispatch)
+              output.writeUTF(reply?.toString() ?: """{"ok":false}""")
             }
           }
           if (paired) break

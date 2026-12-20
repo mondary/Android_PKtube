@@ -25,6 +25,9 @@ internal class LoungeChannel {
     val muted: Boolean? = null,
     val rate: Double? = null,
     val positionAt: Long = 0L,
+    val rateAt: Long = 0L,
+    val audioTrackId: String? = null,
+    val playbackAt: Long = 0L,
   )
 
   companion object {
@@ -253,6 +256,9 @@ internal class LoungeChannel {
             }
             state = previous.copy(volume = percent?.div(100) ?: previous.volume, muted = muted)
           }
+          "onAudioTrackChanged" -> if (data != null && (data.text("videoId") ?: state.videoId) == state.videoId) {
+            data.text("audioTrackId")?.let { state = state.copy(audioTrackId = it) }
+          }
           "nowPlaying", "onStateChange", "onPlaybackSpeedChanged" ->
             if (data != null) playback(name, data)
         }
@@ -268,7 +274,7 @@ internal class LoungeChannel {
         (data.has("videoId") || status == "-1" || (!data.has("currentTime") && status.isEmpty()))
       val current = state
       val previous = if (idle || (video != null && video != current.videoId)) {
-        State(videoId = video, volume = current.volume, muted = current.muted, rate = current.rate)
+        State(videoId = video, volume = current.volume, muted = current.muted)
       } else current
       if (idle) {
         state = previous
@@ -281,7 +287,8 @@ internal class LoungeChannel {
       }
       val playing = isPlaying ?: previous.playing
       val buffering = if (isPlaying == null) previous.buffering else status == "3" || status == "buffering"
-      val rate = data.number("playbackSpeed")?.takeIf { it > 0 } ?: previous.rate
+      val sampleRate = (data.number("playbackSpeed") ?: data.number("playbackRate"))?.takeIf { it > 0 }
+      val rate = sampleRate ?: previous.rate
       val duration = data.number("duration")?.takeIf { it > 0 } ?: previous.duration
       val time = now()
       var position = data.number("currentTime")
@@ -300,6 +307,9 @@ internal class LoungeChannel {
         position = if (duration != null) position?.coerceAtMost(duration) else position,
         positionAt = if (position != null) at else 0,
         duration = duration, playing = playing, buffering = buffering, rate = rate,
+        rateAt = if (sampleRate != null) time else previous.rateAt,
+        playbackAt = if (isPlaying != null) time else previous.playbackAt,
+        audioTrackId = data.text("audioTrackId") ?: previous.audioTrackId,
       )
     }
   }

@@ -69,6 +69,8 @@ internal class YouTubeLounge {
       return buildCommandForm("setPlaylist", params)
     }
 
+    fun audioParams(videoId: String, trackId: String) = mapOf("videoId" to videoId, "audioTrackId" to trackId)
+
     /** Note the double underscore on `req0__sc` vs single underscore on payload fields. */
     fun buildCommandForm(command: String, params: Map<String, String> = emptyMap()): String {
       val parts = mutableListOf(

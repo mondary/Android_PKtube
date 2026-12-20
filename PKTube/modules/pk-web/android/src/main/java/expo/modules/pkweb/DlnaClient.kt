@@ -46,6 +46,8 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
   private var transformsUnsupported = false
   private var zoomValues: Map<Int, ZoomValue> = emptyMap()
   val brightnessLevel: Double? get() = brightness.value
+  val volumeLevel: Double? get() = volume.value
+  val muted: Boolean? get() = mute.value?.let { it != 0.0 }
   var zoomLevel: Int? = null
     private set
   var zoomLevels: List<Int> = emptyList()
@@ -145,6 +147,21 @@ internal class DlnaClient(private val endpoints: DlnaEndpoints) {
       (duration > 0 || seekAllowed == true || (seekAllowed == null && hasPosition))
     return State(playing && !ended, !ended && (state == "TRANSITIONING" || stopped), position, duration,
       seekable, volume.value, mute.value?.let { it != 0.0 }, ended)
+  }
+
+  /** A TV can lock its Cast output but expose an independent Master channel. */
+  fun pollSound() {
+    if (System.nanoTime() < refreshAt) return
+    volume.read()
+    mute.read()
+    refreshAt = System.nanoTime() + 6_000_000_000L
+  }
+
+  fun adjustSound(action: String, level: Double): Boolean {
+    val setting = if (action == "volume") volume else mute
+    if (!setting.set(level)) return false
+    val expected = setting.value
+    return setting.read() && setting.value == expected
   }
 
   /** Also used when another protocol owns playback and audio. Only touch RenderingControl. */

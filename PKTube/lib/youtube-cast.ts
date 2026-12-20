@@ -1,4 +1,5 @@
 import { getTimecode } from './share-link'
+import type { PlayerAudio } from '../content/cast-audio'
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{6,20}$/
 const PATH_VIDEO_RE = /^\/(?:shorts|live|embed|v)\/([A-Za-z0-9_-]{6,20})(?:\/|$)/
@@ -15,6 +16,7 @@ export type YouTubePlayerCastInfo = {
   url?: string
   current?: number
   title?: string
+  audio?: PlayerAudio
 }
 
 /** Extracts the video id, optional playlist id and start time from any YouTube video URL. */
@@ -61,7 +63,7 @@ export function extractYouTubeCastTarget(rawUrl: string): YouTubeCastTarget | nu
 export function resolveYouTubeCastInput(
   pageUrl: string,
   playerInfo?: YouTubePlayerCastInfo | null,
-): { videoId: string; listId: string; positionSec: number; title: string } | null {
+): { videoId: string; listId: string; positionSec: number; title: string; audio?: PlayerAudio } | null {
   const pageTarget = extractYouTubeCastTarget(pageUrl)
   const playerTarget = playerInfo?.url ? extractYouTubeCastTarget(playerInfo.url) : null
 
@@ -88,5 +90,6 @@ export function resolveYouTubeCastInput(
     ? playerInfo.title.replace(/ - YouTube( Music)?$/, '').trim()
     : ''
 
-  return { videoId: chosen.videoId, listId, positionSec, title }
+  return { videoId: chosen.videoId, listId, positionSec, title,
+    ...(samePlayerVideo && playerInfo?.audio ? { audio: playerInfo.audio } : {}) }
 }

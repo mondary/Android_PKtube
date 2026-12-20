@@ -179,6 +179,31 @@ class DlnaClientTest {
   }
 
   @Test
+  fun soundSideChannelConfirmsTheMasterVolumeAndRejectsAnIgnoredMute() {
+    var volume = 20
+    renderer(renderingSpec("GetVolume", "SetVolume", "GetMute", "SetMute"), answer = { action, xml ->
+      when (action) {
+        "GetVolume" -> response(action, "<CurrentVolume>$volume</CurrentVolume>")
+        "SetVolume" -> {
+          volume = xml.substringAfter("<DesiredVolume>").substringBefore("<").toInt()
+          response(action)
+        }
+        "GetMute" -> response(action, "<CurrentMute>0</CurrentMute>")
+        "SetMute" -> response(action)
+        else -> fault(401)
+      }
+    }) { client, calls ->
+      client.pollSound()
+      assertEquals(0.2, client.volumeLevel!!, 0.001)
+      assertTrue(client.adjustSound("volume", 0.6))
+      assertEquals(0.6, client.volumeLevel!!, 0.001)
+      assertFalse(client.adjustSound("mute", 1.0))
+      assertEquals(false, client.muted)
+      assertTrue(calls.none { it.action.contains("Transport") })
+    }
+  }
+
+  @Test
   fun pictureOnlyPollingAndIndexedZoomDoNotTouchPlaybackOrAudio() {
     val spec = renderingSpec(*transformActions, "GetVolume", "SetVolume", "GetMute", "SetMute",
       "GetBrightness", "SetBrightness")

@@ -61,7 +61,7 @@ class LoungeChannelTest {
     session.read(stream.buffered())
     assertEquals(5, session.aid)
     assertEquals(
-      LoungeChannel.State(42.5, 120.0, true, false, "dQw4w9WgXcQ", 0.38, false, null, 1_000L),
+      LoungeChannel.State(42.5, 120.0, true, false, "dQw4w9WgXcQ", 0.38, false, null, 1_000L, playbackAt = 1_000L),
       session.state,
     )
   }
@@ -107,6 +107,22 @@ class LoungeChannelTest {
     assertEquals(LoungeChannel.State(videoId = "new"), session.state)
     session.read("""[[5,["nowPlaying",{"listId":"queue"}]]]""".reader())
     assertNull(session.state.videoId)
+  }
+
+  @Test
+  fun aVoiceAndSpeedBelongToOneVideoAndNeverComeFromSubtitlesOrAnOldReply() {
+    var now = 100L
+    val session = LoungeChannel.Session { now }
+    session.read("""[[1,["nowPlaying",{"videoId":"first","audioTrackId":"en.10","playbackSpeed":"1"}]]]""".reader())
+    now = 200
+    session.read("""[[2,["onAudioTrackChanged",{"videoId":"first","audioTrackId":"fr.4"}]],
+      [3,["onPlaybackSpeedChanged",{"playbackSpeed":"2"}]],[4,["onSubtitlesTrackChanged",{"languageCode":"de"}]]]""".reader())
+    assertEquals("fr.4", session.state.audioTrackId)
+    assertEquals(2.0, session.state.rate)
+    assertEquals(200L, session.state.rateAt)
+    session.read("""[[5,["nowPlaying",{"videoId":"next"}]],[6,["onAudioTrackChanged",{"videoId":"first","audioTrackId":"fr.4"}]]]""".reader())
+    assertNull(session.state.audioTrackId)
+    assertNull(session.state.rate)
   }
 
   @Test

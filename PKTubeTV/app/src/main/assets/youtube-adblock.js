@@ -1443,7 +1443,187 @@ function installTvJsonFilter(json = JSON) {
   };
 }
 
+// content/audio.ts
+var l10nOriginal = {
+  en: "original",
+  es: "original",
+  fr: "originale",
+  de: "original",
+  it: "originale",
+  pt: "original",
+  ru: "оригинал",
+  ja: "オリジナル",
+  ko: "원본",
+  zh: "原始",
+  ar: "أصلي",
+  hi: "मूल",
+  bn: "মূল",
+  id: "asli",
+  tr: "orijinal",
+  vi: "nguyên bản",
+  th: "ต้นฉบับ",
+  nl: "origineel",
+  pl: "oryginalny",
+  sv: "original",
+  fi: "alkuperäinen",
+  no: "original",
+  da: "original",
+  cs: "originál",
+  el: "πρωτότυπο",
+  he: "מקורי",
+  ro: "original",
+  hu: "eredeti",
+  uk: "оригінал",
+  fa: "اصلی",
+  ms: "asal",
+  tl: "orihinal",
+  ta: "அசல்",
+  ur: "اصل",
+  hr: "izvorni",
+  bg: "оригинален",
+  sk: "originál",
+  sl: "izvirnik",
+  sr: "оригинал",
+  lt: "originalus",
+  lv: "oriģināls",
+  et: "originaal",
+  ka: "ორიგინალი",
+  az: "orijinal",
+  uz: "asl",
+  kk: "түпнұсқа",
+  hy: "բնօրինակ",
+  km: "ដើម",
+  my: "မူရ်း",
+  si: "මුල්",
+  am: "የመጀመሪያው",
+  ne: "मौलिक",
+  lo: "ຕົ້ນສະບັບ",
+  mn: "эх",
+  bo: "དངོས་གཞི།",
+  cy: "gwreiddiol",
+  eo: "originala",
+  eu: "jatorrizko",
+  gl: "orixinal",
+  gu: "મૂળ",
+  ha: "asali",
+  ig: "izugbe",
+  is: "upprunalegt",
+  jv: "asli",
+  kn: "ಮೂಲ",
+  ku: "orîjînal",
+  ky: "түп нуска",
+  lb: "original",
+  mi: "taketake",
+  ml: "യഥാർത്ഥ",
+  mr: "मूळ",
+  mt: "oriġinali",
+  or: "ମୌଳିକ",
+  pa: "ਅਸਲ",
+  ps: "اصلي",
+  sd: "اصل",
+  sm: "muamua",
+  sn: "chaicho",
+  so: "asalka ah",
+  sq: "origjinal",
+  su: "asli",
+  sw: "asili",
+  te: "అసలు",
+  tk: "asyl",
+  tt: "оригиналь",
+  ug: "ئەسلى",
+  yi: "אריגינעל",
+  yo: "atilẹba",
+  zu: "okwangempela",
+  af: "oorspronklik",
+  bs: "originalni",
+  ca: "original",
+  ceb: "orihinal",
+  co: "uriginale",
+  fy: "oarspronklik",
+  ga: "bunaidh",
+  gd: "tùsail",
+  haw: "kumu",
+  hmn: "thawj",
+  ht: "orijinal",
+  ia: "original",
+  ie: "original",
+  io: "originala",
+  kw: "gwredhek",
+  la: "originalis",
+  ln: "ya liboso",
+  mg: "tany am-boalohany",
+  mk: "оригинален",
+  ny: "yoyamba",
+  oc: "original",
+  qu: "qallariy",
+  rm: "original",
+  rw: "cy'umwimerere",
+  sa: "मूल",
+  sc: "originale",
+  st: "ea pele",
+  tg: "аслӣ",
+  to: "ʻuluaki",
+  wo: "njëkk",
+  xh: "yokuqala",
+  "zh-tw": "原始"
+};
+var originalLabels = [...new Set(Object.values(l10nOriginal))];
+
+// content/cast-audio.ts
+function isLanguage(value) {
+  return !!value && typeof value === "object" && (("getId" in value) && typeof value.getId === "function" || ("id" in value) && typeof value.id === "string");
+}
+function describe(track) {
+  if (!track || typeof track !== "object")
+    return;
+  const info = "getLanguageInfo" in track && typeof track.getLanguageInfo === "function" ? track.getLanguageInfo() : Object.values(track).find((v) => isLanguage(v) && ("isDefault" in v)) ?? track;
+  if (!isLanguage(info))
+    return;
+  const id = info.getId?.() ?? info.id;
+  if (typeof id !== "string" || !/^[a-zA-Z]{2,3}(?:[-_][\w-]+)?(?:\.\d+)?$/.test(id) || id === "und")
+    return;
+  const name = String(info.getName?.() || info.name || info.displayName || id.split(".")[0]).slice(0, 100);
+  const autoDubbed = Boolean(info.getIsAutoDubbed?.() ?? info.isAutoDubbed ?? (("isAutoDubbed" in track) && typeof track.isAutoDubbed === "function" && track.isAutoDubbed()));
+  const lower = name.toLowerCase();
+  const original = !autoDubbed && (id.endsWith(".4") || originalLabels.some((label) => lower.includes(label)));
+  return { id, name, original, autoDubbed };
+}
+function readCastAudio(player, selectId) {
+  try {
+    if (!player || player.matches?.(".ad-showing, .ad-interrupting"))
+      return;
+    const tracks = [];
+    const seen = new Set;
+    let selected;
+    const add = (track) => {
+      const voice = describe(track);
+      if (!voice || seen.has(voice.id) || tracks.length >= 80)
+        return;
+      seen.add(voice.id);
+      tracks.push(voice);
+      if (voice.id === selectId)
+        selected = track;
+    };
+    for (const track of player.getAvailableAudioTracks?.() ?? [])
+      add(track);
+    if (selectId) {
+      if (!selected || !player.setAudioTrack || player.setAudioTrack(selected) === false)
+        return;
+    }
+    if (!tracks.length && !selectId) {
+      for (const format of player.getPlayerResponse?.()?.streamingData?.adaptiveFormats ?? [])
+        add(format.audioTrack);
+    }
+    const current = player.getAudioTrack?.();
+    add(current);
+    return { tracks, currentId: describe(current)?.id ?? "" };
+  } catch {
+    return;
+  }
+}
+
 // ../PKTubeTV/adblock/main.ts
+Object.assign(window, { __pkCastAudio: readCastAudio });
 try {
   installTvJsonFilter();
   intercept();

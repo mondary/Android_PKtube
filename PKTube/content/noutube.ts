@@ -5,6 +5,7 @@ import {
 } from './css'
 import { playDefaultAudio, restoreLastPlaying } from './player'
 import { getPlayerFormats } from './player-formats'
+import { readCastAudio } from './cast-audio'
 import { navigateWatch } from './split-view'
 import { refreshMobileHome } from './home-refresh'
 import { getVideoLinkTitle } from './link-title'
@@ -262,7 +263,7 @@ export function initNouTube() {
     // The share sheet and Cast button need URL, timestamp and title from one
     // place: the player URL stops naming the playing video once the user browses
     // away with the mini player, and Shorts run inside `#shorts-player`.
-    getShareInfo: () => {
+    getShareInfo: (forCast = false) => {
       const player: any = location.pathname.startsWith('/shorts/')
         ? document.getElementById('shorts-player') || getPlayer()
         : getPlayer()
@@ -278,7 +279,7 @@ export function initNouTube() {
       try {
         title = player?.getVideoData?.()?.title || document.title?.replace(/ - YouTube( Music)?$/, '') || ''
       } catch {}
-      return { url, current, title }
+      return { url, current, title, audio: forCast ? readCastAudio(player) : undefined }
     },
     getPlaybackRate: () => getPlayer()?.getPlaybackRate?.(),
     setPlaybackRate: (rate: number) => getPlayer()?.setPlaybackRate?.(rate),

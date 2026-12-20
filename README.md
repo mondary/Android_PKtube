@@ -2,11 +2,13 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.172** · Android · arm64
+Version **2026.12.173** · Android · arm64
+
+Pour YouTube, **Cast → Français en priorité** demande la voix française si elle existe, y compris un doublage automatique. Désactivez cette option pour reprendre la voix du téléphone. Dans la télécommande, **Piste audio** permet de choisir une autre voix sans modifier les sous-titres. Si YouTube ne confirme pas le choix, vérifiez **Paramètres → Piste audio** sur la TV. La vitesse affichée suit les retours du récepteur. Si Chromecast verrouille le volume et qu’aucun autre réglage n’est disponible, utilisez la télécommande de la TV.
 
 La télécommande a son propre **fond noir par défaut**, même si l’application est claire. Touchez le soleil pour passer au blanc, ou activez **Paramètres → Interface → Thème → Télécommande Cast claire**.
 
-Pour régler l’image, ouvrez **Recevoir · PKTube** dans [PKTube TV](https://github.com/mondary/Android_PKtube/releases/tag/tv-v2026.12.172) sur la box. Sur le téléphone, choisissez **Cast → PKTube TV** et saisissez les six chiffres affichés. Si nécessaire, entrez aussi l’adresse IP affichée. Utilisez un réseau local de confiance. Pour YouTube et PK Vidéocaster : luminosité de l’image, image entière, remplissage, 100 % largeur, 100 % hauteur et zoom progressif sans déformation. En diffusion classique, seuls les réglages exposés par la TV sont disponibles.
+Pour piloter directement le lecteur, ouvrez **Recevoir · PKTube** dans [PKTube TV](https://github.com/mondary/Android_PKtube/releases/tag/tv-v2026.12.173) sur la box. Sur le téléphone, choisissez **Cast → PKTube TV** et saisissez les six chiffres affichés. Si nécessaire, entrez aussi l’adresse IP affichée. Utilisez un réseau local de confiance. Pour YouTube et PK Vidéocaster : volume du lecteur, vitesse, luminosité de l’image, image entière, remplissage, 100 % largeur, 100 % hauteur et zoom progressif sans déformation. En diffusion classique, seuls les réglages exposés par la TV sont disponibles.
 
 La télécommande Cast s’ouvre après la connexion. Réduisez-la avec la flèche ou Retour, puis touchez la bulle de la TV pour la retrouver. Glissez la bulle pour la déplacer : elle garde sa position. Sur YouTube comme dans PK Vidéocaster, la télécommande propose les sauts de 10 s, la barre de lecture et les vitesses que le flux et le récepteur permettent. L’appui long sur lecture passe temporairement à 2× quand cette vitesse est acceptée. Le choix de la source reste accessible dans PK Vidéocaster.
 

@@ -271,7 +271,7 @@ export async function castActiveYouTubeVideo(webview: any, pageUrl: string, devi
   try {
     info = await evalWebviewJson<YouTubePlayerCastInfo>(
       webview,
-      'window.NouTube?.getShareInfo?.() ?? null',
+      'window.NouTube?.getShareInfo?.(true) ?? null',
     )
   } catch {
     // webview not ready; fall back to the page URL

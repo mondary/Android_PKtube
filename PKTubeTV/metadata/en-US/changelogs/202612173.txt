@@ -1,0 +1,1 @@
+Receive mode now shares the available YouTube audio tracks and the active voice with the phone. Choose the original language or a French dub when available, without changing subtitles. A slow response or a brief playback error keeps the session alive instead of ending the cast. Update the PKTube phone app as well.

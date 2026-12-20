@@ -130,8 +130,11 @@ class PKWebModule : Module() {
       withContext(PKCast.dispatcher) { PKCast.cast(context(), deviceId, url, title, positionMs, rate, referer, userAgent, cookies) }
     }
     // A YouTube video goes to YouTube's own receiver, over CASTV2 or DIAL.
-    AsyncFunction("castYouTube") Coroutine { videoId: String, title: String, positionSec: Double, listId: String, deviceId: String ->
-      withContext(PKCast.dispatcher) { PKCast.castYouTube(context(), deviceId, videoId, title, positionSec, listId) }
+    AsyncFunction("castYouTube") Coroutine { videoId: String, title: String, positionSec: Double, listId: String, deviceId: String, audio: String ->
+      withContext(PKCast.dispatcher) { PKCast.castYouTube(context(), deviceId, videoId, title, positionSec, listId, audio) }
+    }
+    AsyncFunction("castAudioTrack") Coroutine { videoId: String, trackId: String ->
+      withContext(PKCast.dispatcher) { PKCast.selectAudio(videoId, trackId) }
     }
 
     AsyncFunction("castStatus") Coroutine { ->

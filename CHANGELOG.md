@@ -1,5 +1,16 @@
 # Changelog PKTube
 
+## [2026.12.173] - 2026-12-20
+
+### Added
+
+- **Voix YouTube** : français en priorité dans Cast, choix de la piste originale ou doublée dans la télécommande, sans changer les sous-titres.
+
+### Fixed
+
+- **Télécommande** : suivi plus précis de la position après un saut et de la vitesse réellement signalée, y compris en appui long 2×. Lorsque le volume Chromecast est fixe, utilisation du volume du lecteur ou d’une commande TV compatible, sinon indication de la télécommande à utiliser.
+- **Liaison TV** : la télécommande garde la session pendant un ralentissement passager du récepteur, et une erreur de lecture fugace ne coupe plus la diffusion.
+
 ## [2026.12.172] - 2026-12-19
 
 ### Changed

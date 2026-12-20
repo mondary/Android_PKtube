@@ -62,6 +62,8 @@ class YouTubeLoungeTest {
   @Test
   fun buildsPlaybackCommandsWithExpectedFieldNames() {
     assertEquals("count=1&req0__sc=pause", YouTubeLounge.buildCommandForm("pause"))
+    assertEquals("count=1&req0__sc=setAudioTrack&req0_videoId=dQw4w9WgXcQ&req0_audioTrackId=fr.10",
+      YouTubeLounge.buildCommandForm("setAudioTrack", YouTubeLounge.audioParams("dQw4w9WgXcQ", "fr.10")))
     assertEquals(
       "count=1&req0__sc=seekTo&req0_newTime=123",
       YouTubeLounge.buildCommandForm("seekTo", mapOf("newTime" to "123")),

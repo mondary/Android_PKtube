@@ -1,10 +1,11 @@
 import { observable } from '@legendapp/state'
+import type { PlayerAudio } from '@/content/cast-audio'
 import PKWebModule, { type CastDevice, type CastStatus, type VideoSource } from '@/modules/pk-web'
 
 export type CastStreamOption = VideoSource & { title: string }
 
 type PendingCast =
-  | { kind: 'youtube'; videoId: string; title: string; positionSec: number; listId: string }
+  | { kind: 'youtube'; videoId: string; title: string; positionSec: number; listId: string; audio?: PlayerAudio }
   | (CastStreamOption & { kind: 'stream'; positionMs: number; rate: number })
 
 export const cast$ = observable<{

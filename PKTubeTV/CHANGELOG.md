@@ -1,5 +1,15 @@
 # Changelog PKTube TV
 
+## [2026.12.173] - 2026-12-20
+
+### Added
+
+- **Recevoir** : transmission des voix YouTube disponibles et de la piste active, choix du doublage ou de l’original depuis le téléphone.
+
+### Fixed
+
+- **Session** : une commande lente ou une erreur vidéo passagère ne ferme plus la diffusion ; la télécommande garde la main pendant le chargement.
+
 ## [2026.12.172] - 2026-12-19
 
 ### Added

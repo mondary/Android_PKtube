@@ -4,7 +4,8 @@ import MaterialIcons from '@react-native-vector-icons/material-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useValue } from '@legendapp/state/react'
 import { t } from 'i18next'
-import PKWebModule from '@/modules/pk-web'
+import PKWebModule, { type CastStatus } from '@/modules/pk-web'
+import type { CastVoice } from '@/content/cast-audio'
 import { cast$, refreshCastStatus } from '@/states/cast'
 import { settings$ } from '@/states/settings'
 import { ui$ } from '@/states/ui'
@@ -99,6 +100,7 @@ function Slider({ colors, label, value, max, step, format, onCommit, disabled = 
       onStartShouldSetPanResponder: () => !disabled,
       onPanResponderGrant: e => setPreview(at(e.nativeEvent.locationX)),
       onPanResponderMove: e => setPreview(at(e.nativeEvent.locationX)),
+      onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: e => {
         setPreview(null)
         onCommit(at(e.nativeEvent.locationX))
@@ -142,6 +144,56 @@ function Level({ colors, label, value, sound, onChange }: {
       <Slider colors={colors} label={label} value={value} max={1} step={0.05} format={percent} onCommit={onChange} />
       <RemoteKey colors={colors} label={t(sound ? 'web.castLouder' : 'web.castBrighter')}
         width={58} height={62} icon={sound ? 'volume-up' : 'brightness-high'} onPress={() => onChange(Math.min(1, value + 0.05))} />
+    </View>
+  )
+}
+
+function voiceLabel(voice: CastVoice) {
+  const name = voice.name.replace(/\s*[-–·(]?\s*(originale?|auto-dubbed|doublage automatique)\)?$/i, '').trim() || voice.name
+  return voice.autoDubbed ? `${name} · ${t('web.castAutoDub')}` : voice.original ? `${name} · ${t('web.castOriginal')}` : name
+}
+
+function VoicePicker({ status, colors }: { status: CastStatus; colors: Palette }) {
+  const [expanded, setExpanded] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const tracks = status.audioTracks ?? []
+  const active = tracks.find(track => track.id === status.audioTrackId)
+  const requested = tracks.find(track => track.id === status.requestedAudioId)
+  const choose = async (id: string) => {
+    if (!status.videoId || sending) return
+    setSending(true)
+    const ok = await PKWebModule.castAudioTrack(status.videoId, id).catch(() => false)
+    await refreshCastStatus()
+    setFailed(!ok)
+    setSending(false)
+    if (ok) setExpanded(false)
+  }
+  const title = active ? `${t('web.castVoice')} · ${voiceLabel(active)}` : t('web.castVoice')
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
+        style={[styles.row, { backgroundColor: colors.key, borderRadius: 18, minHeight: 54, paddingHorizontal: 14 }]}>
+        <MaterialIcons name="record-voice-over" size={25} color={colors.accent} />
+        <Text style={[styles.label, { flex: 1, color: colors.text }]}>{title}</Text>
+        {sending ? <ActivityIndicator color={colors.accent} /> :
+          <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={28} color={colors.text} />}
+      </Pressable>
+      {(failed || requested) && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: failed ? colors.danger : colors.secondary }]}>
+        {failed ? t('web.castAudioFailed') : t('web.castVoiceRequested', { voice: requested && voiceLabel(requested) })}
+      </Text>}
+      {expanded && <>
+        {tracks.length > 0 && <View style={styles.grid}>
+          {tracks.map(voice => {
+            const label = voiceLabel(voice)
+            return <RemoteKey key={voice.id} colors={colors} label={label} text={label} columns={2} height={66}
+              selected={voice.id === status.audioTrackId} disabled={sending} onPress={() => void choose(voice.id)} />
+          })}
+        </View>}
+        <Text style={[styles.note, { color: colors.secondary }]}>
+          {t(tracks.length ? 'web.castVoiceHint' : 'web.castVoiceUnavailable')}
+        </Text>
+      </>}
     </View>
   )
 }
@@ -227,6 +279,8 @@ export function CastRemoteModal() {
   const holding = useRef(false)
   const [boosting, setBoosting] = useState(false)
   const [rejected, setRejected] = useState(false)
+  const [seeking, setSeeking] = useState<number | null>(null)
+  const seekRequest = useRef(0)
   const [foreground, setForeground] = useState(AppState.currentState === 'active')
 
   const command = useCallback(async (action: string, value = 0) => {
@@ -235,7 +289,11 @@ export function CastRemoteModal() {
     await refreshCastStatus()
     return ok
   }, [])
-  const seek = useCallback((ms: number) => void command('seek', ms), [command])
+  const seek = useCallback((ms: number) => {
+    const id = ++seekRequest.current
+    setSeeking(ms)
+    void command('seek', ms).then(() => { if (id === seekRequest.current) setSeeking(null) })
+  }, [command])
   const volume = useCallback((level: number) => void command('volume', level), [command])
   const brightness = useCallback((level: number) => void command('brightness', level), [command])
   const release = useCallback(() => {
@@ -263,9 +321,9 @@ export function CastRemoteModal() {
     let live = true
     const tick = async () => {
       await refreshCastStatus()
-      if (live) timer = setTimeout(tick, open ? 800 : 3000)
+      if (live) timer = setTimeout(tick, open ? 450 : 3000)
     }
-    let timer = setTimeout(tick, open ? 800 : 3000)
+    let timer = setTimeout(tick, open ? 0 : 3000)
     return () => { live = false; clearTimeout(timer) }
   }, [supported, foreground, status.connected, open, connecting])
 
@@ -286,7 +344,7 @@ export function CastRemoteModal() {
 
   const video = !webOpen || webMini ? extractYouTubeCastTarget(activePageUrl) : null
   const canSend = video && video.videoId !== status.videoId && status.transport !== 'DLNA'
-  const position = status.position ?? 0
+  const position = seeking ?? status.position ?? 0
   const seekStart = status.seekStart ?? 0
   const seekEnd = status.seekEnd ?? status.duration ?? 0
   const span = seekEnd - seekStart
@@ -333,9 +391,10 @@ export function CastRemoteModal() {
             <Text style={{ color: colors.text, fontWeight: '800', fontSize: 23, lineHeight: 28 }} numberOfLines={2}>
               {status.title || status.videoId || t('web.castWaiting')}
             </Text>
+            {rejected && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.danger }]}>{t('web.castRejected')}</Text>}
             {span > 0 && <View style={{ flexDirection: 'row', marginBottom: -8 }}>
               <Slider colors={colors} value={position - seekStart} max={span}
-                label={t(status.seekEnd == null ? 'web.progress' : 'web.castLiveWindow')}
+                label={t(seeking != null || status.seekPending ? 'web.castSeeking' : status.seekEnd == null ? 'web.progress' : 'web.castLiveWindow')}
                 step={10000} format={clock} onCommit={ms => seek(seekStart + ms)} disabled={!status.seekable} />
             </View>}
             <View style={styles.row}>
@@ -350,8 +409,8 @@ export function CastRemoteModal() {
                 }}>
                 {/* Keep the touch on the same native view when the icon changes to 2×. */}
                 <View pointerEvents="none">
-                  {boosting ? <Text style={{ color: 'white', fontSize: 38, fontWeight: '800' }}>2×</Text>
-                    : status.buffering || connecting ? <ActivityIndicator size="large" color="white" accessibilityLabel={t('web.castBuffering')} />
+                  {boosting && status.rate === 2 && !status.ratePending ? <Text style={{ color: 'white', fontSize: 38, fontWeight: '800' }}>2×</Text>
+                    : status.buffering || connecting || (boosting && !status.rateUnconfirmed) ? <ActivityIndicator size="large" color="white" accessibilityLabel={t('web.castBuffering')} />
                     : <MaterialIcons name={playIcon} size={primarySize * 0.57} color="white" />}
                 </View>
               </Pressable>
@@ -361,20 +420,26 @@ export function CastRemoteModal() {
             {(status.muteSupported || status.mode === 'youtube') && <View style={styles.row}>
               {status.mode === 'youtube' && <RemoteKey colors={colors} icon="skip-previous" label={t('web.castPrevious')} onPress={() => void command('previous')} />}
               {status.muteSupported && <RemoteKey colors={colors} icon={status.muted ? 'volume-off' : 'volume-mute'}
-                label={muteLabel} selected={status.muted} text={status.mode === 'media' ? muteLabel : undefined}
+                label={muteLabel} selected={status.muted} text={muteLabel} size={24}
                 onPress={() => void command('mute', status.muted ? 0 : 1)} />}
               {status.mode === 'youtube' && <RemoteKey colors={colors} icon="skip-next" label={t('web.castNext')} onPress={() => void command('next')} />}
             </View>}
-            {status.volumeSupported && <Level colors={colors} sound label={t('web.castVolume')} value={status.volume ?? 0} onChange={volume} />}
+            {status.volumeSupported && <Level colors={colors} sound label={t(status.playerVolume ? 'web.castPlayerVolume' : 'web.castVolume')} value={status.volume ?? 0} onChange={volume} />}
+            {status.volumeLocked && <Text style={note}>{t('web.castVolumeLocked')}</Text>}
+            {status.mode === 'youtube' && <VoicePicker key={status.videoId} status={status} colors={colors} />}
             {!status.seekable && !status.buffering && <Text style={note}>{t('web.castNoSeek')}</Text>}
             {rates.length > 1 ? <View style={{ gap: 8 }}>
               <View style={[styles.row, { flexWrap: 'wrap', justifyContent: 'space-between', gap: 2 }]}>
                 <Text style={[styles.label, { color: colors.text }]}>{t('web.castSpeed')}</Text>
-                {canBoost && <Text style={note}>{t('web.castHold')}</Text>}
+                {status.ratePending ? <Text style={note}>{t('web.castCheckingRate')}</Text>
+                  : canBoost && <Text style={note}>{t('web.castHold')}</Text>}
               </View>
+              {status.rateUnconfirmed && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.danger }]}>
+                {t('web.castRateUnconfirmed')}
+              </Text>}
               <View style={styles.grid}>
                 {rates.map(speed => <RemoteKey key={speed} colors={colors} columns={3} disabled={boosting}
-                  selected={(boosting ? 2 : status.rate) === speed} label={`${speed}×`} text={`${speed}×`}
+                  selected={status.rate === speed} label={`${speed}×`} text={`${speed}×`}
                   onPress={() => void command('rate', speed)} />)}
               </View>
             </View> : !status.buffering && <Text style={note}>{t('web.castNoRate')}</Text>}
@@ -419,7 +484,6 @@ export function CastRemoteModal() {
               <Text style={[styles.note, { color: colors.accent }]}>{t('web.castPictureHelp')}</Text>
               {pictureHelp && <Text style={note}>{t('web.castPictureHint')}</Text>}
             </Pressable>}
-            {rejected && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.danger }]}>{t('web.castRejected')}</Text>}
             <View style={styles.row}>
               <RemoteKey colors={colors} stop label={t('web.castDisconnect')} text={t('web.castDisconnect')} icon="stop-circle"
                 onPress={() => { release(); void command('disconnect').then(close) }} />
