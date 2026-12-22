@@ -3,11 +3,11 @@ import { readCastAudio } from './cast-audio'
 import { readCastCaptions } from './cast-captions'
 import { changeVolume, getVolumeControl } from './fullscreen-controls'
 import { PIP_ICON_SVG } from './pip-icon'
+import { playbackRates } from '../lib/playback-rate'
 import { emit, nouPolicy } from './utils'
 
 const ID = 'pk-toolbar-v9'
 const SETTINGS_EVENT = 'noutube:settings'
-const RATES = [1, 1.25, 1.5, 1.75, 2]
 const QUALITIES = [
   ['auto', 'Auto'],
   ['small', '240'],
@@ -194,7 +194,7 @@ function create() {
   el.setAttribute('data-nou-toolbar', '')
   const speeds = document.createElement('div')
   speeds.className = 'group'
-  for (const n of RATES) {
+  for (const n of playbackRates) {
     const b = document.createElement('button')
     b.type = 'button'
     b.dataset.rate = String(n)

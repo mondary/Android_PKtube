@@ -3,7 +3,7 @@ import { formatPlaybackRate, normalizePlaybackRate, playbackRates } from './play
 
 describe('playback rates', () => {
   it('offers normal speed up to double speed only', () => {
-    expect(playbackRates).toEqual([1, 1.25, 1.5, 1.75, 2])
+    expect(playbackRates).toEqual([1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2])
   })
 
   it('moves retired slow and fast speeds to the closest offered speed', () => {

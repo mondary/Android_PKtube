@@ -6,9 +6,9 @@ import { playbackRatesWith } from './playback-rate'
 // script and PKVideoPlayer.kt each apply them).
 
 // A sideways drag becomes a speed change once it has clearly headed left or
-// right; each further 72 px moves one speed, right to go faster.
+// right; each further 48 px moves one speed (0.1×), right to go faster.
 export const SPEED_DRAG_START_PX = 24
-export const SPEED_DRAG_STEP_PX = 72
+export const SPEED_DRAG_STEP_PX = 48
 
 /** True once a drag is long enough and heads left or right rather than up or down. */
 export function isSpeedDrag(dx: number, dy: number): boolean {
@@ -18,7 +18,7 @@ export function isSpeedDrag(dx: number, dy: number): boolean {
 /** The speeds a drag steps through: PKTube's, with the one the player set spliced in. */
 export const speedDragRates = playbackRatesWith
 
-/** The speed a drag has reached: one step for each 72 px, held at either end. */
+/** The speed a drag has reached: one step for each 48 px, held at either end. */
 export function speedDragIndex(rates: readonly number[], from: number, dx: number): number {
   if (!rates.length) return 0
   return Math.min(rates.length - 1, Math.max(0, from + speedDragSteps(dx)))

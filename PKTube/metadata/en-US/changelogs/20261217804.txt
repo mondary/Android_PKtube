@@ -1,0 +1,4 @@
+<ul>
+<li>A two-finger pinch no longer triggers the hold-to-2× or a speed change in YouTube, in site players and in the stream player.</li>
+<li>The speed gesture and the speed lists now go from 1× to 2× in 0.1× steps.</li>
+</ul>

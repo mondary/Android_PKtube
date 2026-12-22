@@ -86,7 +86,7 @@ object PKVideoPlayer {
   private const val PLAYER_MEDIA_CHANNEL = "pk-player-media"
   private const val PLAYER_MEDIA_TAG = "pk-player-media"
   private const val PLAYER_MEDIA_ID = 424244
-  private val RATES = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
+  private val RATES = listOf(1f, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.6f, 1.7f, 1.8f, 1.9f, 2f)
   // The corner player keeps the size and the room of the app's other mini players.
   private const val MINI_MARGIN_DP = 12f
   private const val MINI_WIDTH_RATIO = 0.58f
@@ -105,9 +105,9 @@ object PKVideoPlayer {
   private const val GESTURE_VERTICAL_DOMINANCE = 1.2f
   // The speed drag, as in the YouTube player (lib/player-gestures.ts): a
   // sideways move becomes a speed change past this distance, and each further
-  // 72 dp moves one speed.
+  // 48 dp moves one speed (0.1×).
   private const val SPEED_DRAG_START_DP = 24f
-  private const val SPEED_DRAG_STEP_DP = 72f
+  private const val SPEED_DRAG_STEP_DP = 48f
 
   // The window brightness is linear, the system slider is not: half way on the
   // slider is about 0.07 for the window (Android's BrightnessUtils curve). The

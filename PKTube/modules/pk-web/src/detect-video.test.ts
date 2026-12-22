@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, jest, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { parseHTML } from 'linkedom'
 
@@ -175,14 +175,35 @@ describe('site player gestures', () => {
 
       page.fire('touchstart', touches([[400, 200]]))
       page.fire('touchmove', touches([[450, 201]]))
-      expect(page.video.playbackRate).toBe(1.25)
-      expect(page.player.ownerDocument.querySelector('#pk-gesture-hud .ng-percent')!.textContent).toBe('1.25×')
+      expect(page.video.playbackRate).toBe(1.1)
+      expect(page.player.ownerDocument.querySelector('#pk-gesture-hud .ng-percent')!.textContent).toBe('1.1×')
       page.fire('touchend', [], touches([[450, 201]]))
       // The release of a gesture must not click the page's player.
       const click = new (page.player.ownerDocument.defaultView!.Event)('click', { bubbles: true, cancelable: true })
       page.video.dispatchEvent(click)
       expect(click.defaultPrevented).toBe(true)
     } finally {
+      page.restore()
+    }
+  })
+
+  test('a second finger ends the hold at 2× and never turns it into a speed', () => {
+    jest.useFakeTimers()
+    const page = sitePlayer()
+    try {
+      Object.defineProperty(page.video, 'paused', { value: false, writable: true, configurable: true })
+      page.fire('touchstart', touches([[400, 200]]))
+      jest.advanceTimersByTime(520)
+      expect(page.video.playbackRate).toBe(2)
+      // The second finger lands away from the video: the hold ends, no speed change.
+      page.landOn(page.player.querySelector('button')!)
+      page.fire('touchstart', touches([[400, 200], [700, 200]]))
+      expect(page.video.playbackRate).toBe(1)
+      page.fire('touchmove', touches([[500, 200], [600, 200]]))
+      expect(page.video.playbackRate).toBe(1)
+      page.fire('touchend', [], touches([[500, 200], [600, 200]]))
+    } finally {
+      jest.useRealTimers()
       page.restore()
     }
   })

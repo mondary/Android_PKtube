@@ -104,9 +104,9 @@
   // filling the screen, a sideways drag steps the speed. The listeners sit on
   // the document, so they see the picture through the overlays sites put on it.
   const framings = new WeakMap()
-  const SPEED_RATES = [1, 1.25, 1.5, 1.75, 2]
+  const SPEED_RATES = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2]
   const SPEED_START_PX = 24
-  const SPEED_STEP_PX = 72
+  const SPEED_STEP_PX = 48
   const CONTROL_SELECTOR = 'button,a,input,select,textarea,[role="button"],[role="slider"],[contenteditable="true"]'
   const HUD_ID = 'pk-gesture-hud'
   // The YouTube player's square gauge (content/gestures-v9.ts).
@@ -133,6 +133,11 @@
   let gesturesBound = false
   // Where the first finger went down: the pinch starts with the second one.
   let primary
+  // A second finger anywhere cancels a pending hold-to-2×: a pinch is never a speed change.
+  const holdStoppers = new Set()
+  document.addEventListener('touchstart', (event) => {
+    if (event.touches.length > 1) for (const stop of holdStoppers) stop()
+  }, { capture: true, passive: true })
 
   const fullscreenVideo = () => (fullscreenPlayer?.isConnected ? fullscreenPlayer : null)
   // A control the size of the whole picture (a paused player's play overlay) is
@@ -298,6 +303,10 @@
       return
     }
     if (!speedDrag || speedDrag.video !== video) return
+    if (event.touches.length !== 1) {
+      speedDrag = undefined
+      return
+    }
     const touch = Array.from(event.touches).find(item => item.identifier === speedDrag.id)
     if (!touch) {
       speedDrag = undefined
@@ -551,7 +560,12 @@
         holdActive = false
       }
       const onHoldStart = (event) => {
-        if (!(video instanceof HTMLVideoElement) || event.touches.length !== 1 || video.paused || video.ended) return
+        if (!(video instanceof HTMLVideoElement)) return
+        if (event.touches.length !== 1) {
+          restoreHoldRate()
+          return
+        }
+        if (video.paused || video.ended) return
         const path = event.composedPath()
         if (path.some(node => node instanceof Element && node.matches('button,a,input,select,textarea,[role="button"]'))) return
         holdX = event.touches[0].clientX
@@ -626,6 +640,7 @@
       const bindHold = () => {
         if (holdBound) return
         holdBound = true
+        holdStoppers.add(restoreHoldRate)
         video.addEventListener('touchstart', onHoldStart, { capture: true, passive: true })
         video.addEventListener('touchmove', onHoldMove, { capture: true, passive: true })
         video.addEventListener('touchend', onHoldEnd, { capture: true, passive: true })
@@ -638,6 +653,7 @@
       const unbindHold = () => {
         if (!holdBound) return
         holdBound = false
+        holdStoppers.delete(restoreHoldRate)
         unbindActiveHold()
         video.removeEventListener('touchstart', onHoldStart, true)
         video.removeEventListener('touchmove', onHoldMove, true)

@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.178] - 2026-12-23
+
+### Fixed
+
+- **Pincement** : un pincement à deux doigts ne déclenche plus le 2× de l’appui long ni un changement de vitesse dans YouTube, les lecteurs des sites et le lecteur de flux.
+
+### Changed
+
+- **Vitesses fines** : le glissement de vitesse et les listes de vitesse (menu, barre plein écran, lecteur de flux, lecteur des sites) proposent 1× à 2× par pas de 0,1× ; le glissement avance d’un pas tous les 48 px.
+
 ## [2026.12.177] - 2026-12-22
 
 ### Added

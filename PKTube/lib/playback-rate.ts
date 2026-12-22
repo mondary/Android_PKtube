@@ -1,6 +1,7 @@
-// The speeds PKTube offers everywhere: normal speed to double speed.
+// The speeds PKTube offers everywhere: normal speed to double speed, in tenths
+// so the speed gesture can stop on the one the viewer wants.
 // Slow motion (below 1×) and anything past 2× are deliberately left out.
-export const playbackRates = [1, 1.25, 1.5, 1.75, 2]
+export const playbackRates = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2]
 
 export function formatPlaybackRate(rate: number) {
   return `${rate.toFixed(2).replace(/\.?0+$/, '')}x`

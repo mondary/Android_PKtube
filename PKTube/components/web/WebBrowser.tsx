@@ -32,6 +32,7 @@ import { formatStreamTime, isResumable, type WebStreamRecord } from '@/lib/web-h
 import { saveSitePreview } from '@/lib/web-site-previews'
 import { FAB_SIZE, fabStackPosition, resolveFabDock } from '@/lib/service-navigation'
 import { NOW_PLAYING_HEIGHT, cleanMediaTitle, mediaMeta, pictureOnScreen, startedSounding, type MediaMeta, type Sounding } from '@/lib/now-playing'
+import { playbackRates } from '@/lib/playback-rate'
 
 const EMPTY: PKWebState = {
   url: '',
@@ -81,7 +82,6 @@ const INITIAL_PROGRESS: Playback = { tab: '', current: 0, duration: 0, paused: t
 const NO_ARTWORK: string[] = []
 const styles = StyleSheet.create({ hidden: { display: 'none' } })
 
-const PLAYBACK_RATES = [1, 1.25, 1.5, 1.75, 2]
 const YOUTUBE_VIDEO = /^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i
 const MINI_MARGIN = 12
 const MINI_MAX_WIDTH = 260
@@ -1996,7 +1996,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           )}
            {!locked && sitePlayer && (panel === 'speed' || panel === 'resize') && (
              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>
-               {panel === 'speed' ? PLAYBACK_RATES.map(option => (
+               {panel === 'speed' ? playbackRates.map(option => (
                  <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: rate === option }}
                    className="min-h-11 justify-center rounded px-2"
                    style={{ backgroundColor: rate === option ? '#4338ca' : undefined }}

@@ -313,6 +313,13 @@ function spanOf(e: TouchEvent) {
 function onPointerGesture(event: Event) {
   const e = event as PointerEvent
   if (e.pointerType !== 'touch') return
+  if (e.type === 'pointerdown' && !e.isPrimary) {
+    // A second finger never holds at 2× and never slides the speed: it is a
+    // pinch or the page's own gesture, wherever the pinch can start.
+    holdSpeed.cancel()
+    heldVideo = null
+    drag = null
+  }
   if (pinch || drag?.active) {
     e.stopImmediatePropagation()
     return
@@ -325,8 +332,6 @@ function onPointerGesture(event: Event) {
   // The pinch starts with the second finger: the player never sees it.
   if (!primary || !cadrageEnabled()) return
   if (!onPicture(primary.x, primary.y) || !onPicture(e.clientX, e.clientY)) return
-  holdSpeed.cancel()
-  heldVideo = null
   gesture = null
   pinchZoom.start(Math.hypot(e.clientX - primary.x, e.clientY - primary.y), getCadrageLevel())
   pinch = { side: primary.x + e.clientX < innerWidth ? 'left' : 'right' }
@@ -336,12 +341,17 @@ function onPointerGesture(event: Event) {
 // Two fingers resize the picture over the framing slider's range: whole at
 // 0, filling the screen at 100.
 function onPictureTouchStart(e: TouchEvent) {
+  // Two fingers are a pinch or the page's own gesture: never the hold-to-2×,
+  // and never a speed drag, even where the pinch cannot start.
+  if (e.touches.length !== 1) {
+    holdSpeed.cancel()
+    heldVideo = null
+    drag = null
+  }
   if (
     e.touches.length === 2 && !pinch && cadrageEnabled() &&
     onPicture(e.touches[0]!.clientX, e.touches[0]!.clientY) && onPicture(e.touches[1]!.clientX, e.touches[1]!.clientY)
   ) {
-    holdSpeed.cancel()
-    heldVideo = null
     gesture = null
     pinchZoom.start(spanOf(e), getCadrageLevel())
     pinch = { side: e.touches[0]!.clientX + e.touches[1]!.clientX < innerWidth ? 'left' : 'right' }
@@ -368,6 +378,12 @@ function onPictureTouchMove(e: TouchEvent) {
     const level = Math.round(pinchZoom.move(spanOf(e)))
     if (level !== getCadrageLevel()) setCadrageLevel(level)
     paintReadout('', `${level}%`, level, pinch.side, sanitizeGestureHud(settings().gestureHud))
+    return
+  }
+  if (e.touches.length !== 1) {
+    holdSpeed.cancel()
+    heldVideo = null
+    drag = null
     return
   }
   onHoldTouchMove(e)

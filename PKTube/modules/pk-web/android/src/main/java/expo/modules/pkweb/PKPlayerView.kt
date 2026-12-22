@@ -41,11 +41,17 @@ class PKPlayerView @JvmOverloads constructor(
     if (ev.actionMasked == MotionEvent.ACTION_DOWN) longPressConsumed = false
     detector.onTouchEvent(ev)
     if (longPressConsumed) {
-      if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+      if (ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+        // A second finger ends the hold and starts a pinch, never keeps 2×.
         onLongPressEnd?.invoke()
         longPressConsumed = false
+      } else if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+        onLongPressEnd?.invoke()
+        longPressConsumed = false
+        return true
+      } else {
+        return true
       }
-      return true
     }
     // Only the second press is kept from the controls: single taps still reach
     // them and show or hide the bar as before.

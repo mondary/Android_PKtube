@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from 'bun:test'
+import { describe, expect, jest, mock, test } from 'bun:test'
 import { parseHTML } from 'linkedom'
 import { gestureHudStyles, type GestureHudStyle } from '../lib/gesture-zones'
 import { getCadrageLevel, setCadrageLevel } from './cadrage-v2'
@@ -268,12 +268,12 @@ describe('pinch and speed drag', () => {
       page.fire('touchmove', touches([[560, 204]]))
       page.fire('touchend', [], touches([[560, 204]]))
 
-      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.25, 1.5])
-      expect(video.playbackRate).toBe(1.5)
+      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.1, 1.2, 1.3])
+      expect(video.playbackRate).toBe(1.3)
       const hud = readout(page)
       expect(hud.className).toBe('ng-center ng-left ng-show')
-      expect(hud.value).toBe('1,5×')
-      expect(hud.fill).toBe('50%|')
+      expect(hud.value).toBe('1,3×')
+      expect(hud.fill).toBe('30%|')
     } finally {
       page.restore()
     }
@@ -289,6 +289,29 @@ describe('pinch and speed drag', () => {
 
       expect(page.setPlaybackRate).not.toHaveBeenCalled()
     } finally {
+      page.restore()
+    }
+  })
+
+  test('two fingers end a hold at 2× and never slide the speed', () => {
+    jest.useFakeTimers()
+    const page = fullscreenPlayer()
+    try {
+      page.settings.cadrageV2 = true
+      const video = picture(page)
+      // One finger held still runs the player at 2× after the hold delay.
+      page.fire('touchstart', touches([[500, 200]]))
+      jest.advanceTimersByTime(520)
+      expect(video.playbackRate).toBe(2)
+      // The second finger landing ends the hold at once: a pinch is never 2×.
+      page.fire('touchstart', touches([[500, 200], [700, 200]]))
+      expect(video.playbackRate).toBe(1)
+      page.fire('touchmove', touches([[450, 200], [750, 200]]))
+      expect(video.playbackRate).toBe(1)
+      expect(page.setPlaybackRate).not.toHaveBeenCalled()
+      page.fire('touchend', [], touches([[450, 200], [750, 200]]))
+    } finally {
+      jest.useRealTimers()
       page.restore()
     }
   })
