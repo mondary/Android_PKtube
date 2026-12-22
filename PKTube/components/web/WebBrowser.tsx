@@ -11,7 +11,7 @@ import { settings$ } from '@/states/settings'
 import { ensureWebHistory, removeWebStreamRecord, webHistory$, webResume$ } from '@/states/web-history'
 import { retryNativeViewCall } from '@/lib/native-view-call'
 import {
-  castWebStream, closeWebBrowser, downloadWebStream, ensureAdBlocker, ensureSponsorBlock, isNativeStreamOpen, leaveWebBrowser, playWebStream, readWebTabs, toWebAddress,
+  castWebStream, closeWebBrowser, downloadWebStream, ensureAdBlocker, ensureSponsorBlock, isNativeStreamOpen, leaveWebBrowser, openWebBrowser, playWebStream, readWebTabs, toWebAddress,
   VIDEO_RESIZE_MODES, writeWebTabs,
 } from '@/lib/web'
 import { pausePlayer, setPlayerFullscreenAllowed } from '@/lib/split-view'
@@ -31,6 +31,7 @@ import { preferStream, sameStreamPage, streamGroup, streamLabel, streamQuality }
 import { formatStreamTime, isResumable, type WebStreamRecord } from '@/lib/web-history'
 import { saveSitePreview } from '@/lib/web-site-previews'
 import { FAB_SIZE, fabStackPosition, resolveFabDock } from '@/lib/service-navigation'
+import { NOW_PLAYING_HEIGHT, cleanMediaTitle, mediaMeta, pictureOnScreen, startedSounding, type MediaMeta, type Sounding } from '@/lib/now-playing'
 
 const EMPTY: PKWebState = {
   url: '',
@@ -70,9 +71,16 @@ type Playback = {
   pixels?: number
   /** False in an iframe: its position is then relative to the frame, not the page. */
   top?: boolean
+  /** Share of the picture that is on screen, 0..1, for the followed media. */
+  shown?: number
+  /** What the page says about the media: its title, artist and artwork. */
+  meta?: MediaMeta
   at: number
 }
 const INITIAL_PROGRESS: Playback = { tab: '', current: 0, duration: 0, paused: true, at: 0 }
+const NO_ARTWORK: string[] = []
+const styles = StyleSheet.create({ hidden: { display: 'none' } })
+
 const PLAYBACK_RATES = [1, 1.25, 1.5, 1.75, 2]
 const YOUTUBE_VIDEO = /^https?:\/\/(?:[^/]+\.)?(?:youtube\.com|youtu\.be)\//i
 const MINI_MARGIN = 12
@@ -275,133 +283,63 @@ export const WebBrowser = () => {
         if (!mini) setPageSize((current) => (current.width === width && current.height === height ? current : { width, height }))
       }}
     >
-      <View style={{ flex: 1, display: open ? 'flex' : 'none' }} pointerEvents={mini ? 'box-none' : 'auto'}>
-        <WebBrowserPage open={open} mini={mini} area={area} pageSize={pageSize} />
-      </View>
-      <AudibleBubble />
+      <WebBrowserPage open={open} mini={mini} area={area} pageSize={pageSize} />
     </View>
   ) : null
 }
 
-const MEDIA_CHIP_SIZE = 44
-const MEDIA_CHIP_MARGIN = 14
-const AUDIBLE_STACK_INDEX = 1
+type NowPlaying = MediaMeta & Pick<Playback, 'paused' | 'current' | 'duration'>
+type NowPlayingAction = 'play' | 'pause' | 'focus' | 'close'
 
-/**
- * One discreet, draggable chip for the single media player. A tap unfolds the
- * controls above it; scrolling a social feed never stacks more of them.
- */
-function AudibleBubble() {
-  const sources = useValue(ui$.audibleSources)
-  const insets = useSafeAreaInsets()
-  const { width, height } = useWindowDimensions()
-  const fabPosition = useValue(settings$.webFabPosition)
-  const [expanded, setExpanded] = useState(false)
-  const dock = resolveFabDock(fabPosition)
-  const { left, top } = fabStackPosition(
-    dock,
-    AUDIBLE_STACK_INDEX,
-    MEDIA_CHIP_SIZE,
-    { width, height, top: 0, bottom: insets.top + insets.bottom },
-    FAB_SIZE,
-    MEDIA_CHIP_MARGIN,
-  )
-  useEffect(() => {
-    if (!sources.length) setExpanded(false)
-  }, [sources.length])
-  if (!sources.length) return null
-  const source = sources[0]
-  const ratio = source.duration > 0 ? Math.min(1, Math.max(0, source.current / source.duration)) : 0
+function NowPlayingArtwork({ images }: { images: string[] }) {
+  const [attempt, setAttempt] = useState(0)
+  const uri = images[attempt]
   return (
-    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 30 }]}>
-      {expanded && (
-        <View
-          pointerEvents="auto"
-          className="rounded-2xl bg-[#27272aF2] p-1.5"
-          style={{ position: 'absolute', left: 12, right: 12, top: Math.max(insets.top + 8, top - 62), elevation: 6 }}
-        >
-          <View className="flex-row items-center gap-1.5">
-            <Pressable
-              onPress={() => ui$.audibleCommand.set({ key: source.key, action: source.playing ? 'pause' : 'play' })}
-              hitSlop={6}
-              className="h-9 w-9 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
-              accessibilityRole="button"
-              accessibilityLabel={source.playing ? t('menus.pause', 'Pause') : t('menus.play', 'Play')}
-            >
-              <MaterialIcons name={source.playing ? 'pause' : 'play-arrow'} size={22} color="#c7d2fe" />
-            </Pressable>
-            <Pressable
-              onPress={() => ui$.audibleCommand.set({ key: source.key, action: 'focus' })}
-              hitSlop={6}
-              className="flex-1 flex-row items-center justify-between gap-2"
-              accessibilityRole="button"
-              accessibilityLabel={source.label}
-            >
-              <NouText numberOfLines={1} className="flex-1 text-xs font-semibold text-white">
-                {source.label || t('web.sitePlayer')}
-              </NouText>
-              {source.duration > 0 ? (
-                <NouText className="text-[10px] text-white/60">
-                  {clock(source.current)} / {clock(source.duration)}
-                </NouText>
-              ) : null}
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                ui$.audibleCommand.set({ key: source.key, action: 'pause' })
-                setExpanded(false)
-              }}
-              hitSlop={6}
-              className="h-8 w-8 items-center justify-center rounded-full bg-white/15 active:bg-white/30"
-              accessibilityRole="button"
-              accessibilityLabel={t('web.stop')}
-            >
-              <MaterialIcons name="close" size={16} color="white" />
-            </Pressable>
-          </View>
-          {source.duration > 0 ? (
-            <View className="ml-11 mt-1 h-1 overflow-hidden rounded-full bg-white/15">
-              <View className="h-full bg-indigo-400" style={{ width: `${Math.max(2, ratio * 100)}%` }} />
-            </View>
-          ) : null}
-        </View>
+    <View className="h-12 w-12 items-center justify-center overflow-hidden rounded-md bg-zinc-800">
+      {uri ? (
+        <Image source={{ uri }} style={{ width: 48, height: 48 }} resizeMode="cover" onError={() => setAttempt(attempt + 1)} />
+      ) : (
+        <MaterialIcons name="ondemand-video" size={24} color="#a1a1aa" />
       )}
-      <Pressable
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={source.label || t('web.sitePlayer')}
-        onPress={() => setExpanded((value) => !value)}
-        style={{ position: 'absolute', left, top, width: MEDIA_CHIP_SIZE, height: MEDIA_CHIP_SIZE }}
-      >
-        <View
-          style={{
-            width: MEDIA_CHIP_SIZE,
-            height: MEDIA_CHIP_SIZE,
-            borderRadius: MEDIA_CHIP_SIZE / 2,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: '#27272aF2',
-            elevation: 6,
-          }}
-        >
-          <MaterialIcons name={source.playing ? 'play-circle-filled' : 'pause-circle-filled'} size={26} color="#c7d2fe" />
-          {source.duration > 0 ? (
-            <View
-              style={{
-                position: 'absolute',
-                left: 6,
-                right: 6,
-                bottom: 5,
-                height: 2,
-                borderRadius: 1,
-                backgroundColor: '#ffffff33',
-              }}
-            >
-              <View style={{ width: `${Math.max(4, ratio * 100)}%`, height: 2, borderRadius: 1, backgroundColor: '#a5b4fc' }} />
-            </View>
-          ) : null}
-        </View>
-      </Pressable>
+    </View>
+  )
+}
+
+function NowPlayingBar({ source, command }: { source: NowPlaying; command: (action: NowPlayingAction) => void }) {
+  const insets = useSafeAreaInsets()
+  const immersive = useValue(ui$.webImmersive)
+  const ratio = source.duration > 0 ? Math.min(1, Math.max(0, source.current / source.duration)) : 0
+  const time = source.duration > 0 ? `${clock(source.current)} / ${clock(source.duration)}` : ''
+  const detail = source.artist && time ? `${source.artist} · ${time}` : source.artist || time
+  const toggle = source.paused ? 'play' : 'pause'
+
+  return (
+    <View className="absolute inset-x-0 bottom-0 bg-zinc-900" style={{ paddingBottom: immersive ? insets.bottom : 0 }}>
+      <View className="h-0.5 bg-white/15">
+        <View className="h-full bg-indigo-300" style={{ width: `${ratio * 100}%` }} />
+      </View>
+      <View className="flex-row items-center" style={{
+        height: NOW_PLAYING_HEIGHT - 2,
+        paddingLeft: 8 + (immersive ? insets.left : 0),
+        paddingRight: 8 + (immersive ? insets.right : 0),
+      }}>
+        <Pressable onPress={() => command('focus')} className="h-full min-w-0 flex-1 flex-row items-center gap-3"
+          accessibilityRole="button" accessibilityLabel={source.title} accessibilityHint={t('web.returnToMedia')}>
+          <NowPlayingArtwork key={source.art.join('\n')} images={source.art} />
+          <View className="min-w-0 flex-1">
+            <NouText numberOfLines={1} className="text-sm font-semibold text-white">{source.title}</NouText>
+            {detail ? <NouText numberOfLines={1} className="text-xs text-zinc-400">{detail}</NouText> : null}
+          </View>
+        </Pressable>
+        <Pressable onPress={() => command(toggle)} className="h-12 w-12 items-center justify-center rounded-full active:bg-white/10"
+          accessibilityRole="button" accessibilityLabel={t(source.paused ? 'web.play' : 'web.pause')}>
+          <MaterialIcons name={source.paused ? 'play-arrow' : 'pause'} size={28} color="white" />
+        </Pressable>
+        <Pressable onPress={() => command('close')} className="h-12 w-12 items-center justify-center rounded-full active:bg-white/10"
+          accessibilityRole="button" accessibilityLabel={t('web.stop')}>
+          <MaterialIcons name="close" size={21} color="#a1a1aa" />
+        </Pressable>
+      </View>
     </View>
   )
 }
@@ -414,7 +352,7 @@ const SHARE_CHIP_STACK_INDEX = 0
  * Green floating button: shares the page being viewed through Android's share
  * sheet. It is docked with the service FAB and moves with it.
  */
-function ShareChip({ url, title }: { url: string; title?: string }) {
+function ShareChip({ url, title, footerInset }: { url: string; title: string; footerInset: number }) {
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
   const fabPosition = useValue(settings$.webFabPosition)
@@ -424,7 +362,7 @@ function ShareChip({ url, title }: { url: string; title?: string }) {
     dock,
     SHARE_CHIP_STACK_INDEX,
     size,
-    { width, height, top: 0, bottom: insets.top + insets.bottom },
+    { width, height, top: 0, bottom: insets.top + insets.bottom + footerInset },
     FAB_SIZE,
     SHARE_CHIP_MARGIN,
   )
@@ -464,7 +402,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const request = useValue(ui$.webRequest)
   const target = useValue(ui$.webUrl)
   const requestedService = useValue(ui$.webService)
-  const audibleCommand = useValue(ui$.audibleCommand)
+  const pictureInPicture = useValue(ui$.pictureInPicture)
   const extensionsOpen = useValue(ui$.webExtensionsOpen)
   const bookmarks = useValue(settings$.webBookmarks)
   const insets = useSafeAreaInsets()
@@ -497,7 +435,12 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const [playback, setPlayback] = useState<Record<string, Playback>>({})
   // Which media of which tab currently plays, attached or not: the bar shows
   // a single player, so each source also remembers when it started.
-  const [audible, setAudible] = useState<Record<string, { tab: string; playing: boolean; muted: boolean; startedAt: number }>>({})
+  const [audible, setAudible] = useState<Record<string, Sounding>>({})
+  // The media the now playing bar follows: the last one that sounded, from
+  // then until it is closed or leaves its page.
+  const [followed, setFollowed] = useState<{ tab: string; id: string } | null>(null)
+  // The page and video to show when the bar reopens the browser.
+  const revealRef = useRef<{ tab: string; id: string } | null>(null)
   // The player the mini player shows, fixed when the browser shrinks.
   const [miniPlayer, setMiniPlayer] = useState('')
   const [locked, setLocked] = useState(false)
@@ -604,30 +547,35 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     // Any playing media of the active tab can follow into the corner — sound
     // alone counts: the mini shows the page, so it works on any site.
     || Object.values(audible).some(item => item.tab === activeId && item.playing)
-  // Media that sounds somewhere the user cannot see: not the active tab's
-  // overlay player, not the mini player. The bubble lists it permanently.
-  const audibleSources = (() => {
-    const playing = Object.entries(audible)
-      .filter(([, item]) => item.playing)
-      .filter(([id]) => !(mini || (overlay && id === sitePlayer)))
-    // One unique player in the bar: what sounds first, otherwise the freshest
-    // — scrolling through autoplay reels must not stack readers.
-    const primary = playing
-      .slice()
-      .sort(([, a], [, b]) => Number(a.muted) - Number(b.muted) || b.startedAt - a.startedAt)[0]
-    if (!primary) return []
-    const [id, item] = primary
-    const tab = tabs.find((entry) => entry.id === item.tab)
-    const title = tab?.players?.find(player => player.url === id)?.title || tab?.state.title || tab?.url || ''
-    const progress = playback[id]
-    return [{ key: id, tab: item.tab, label: title, playing: item.playing, current: progress?.current ?? 0, duration: progress?.duration ?? 0 }]
+  // The bar follows the last media that sounded: a muted video a feed autoplays
+  // never takes it, a video started or unmuted does.
+  const soundedBefore = useRef(audible)
+  useEffect(() => {
+    const started = startedSounding(soundedBefore.current, audible)
+    soundedBefore.current = audible
+    if (started) setFollowed(current => current?.id === started.id ? current : started)
+  }, [audible])
+  // While it is followed, playing or paused, the media reports its position and
+  // how much of its picture is on screen; the other players only report events.
+  useEffect(() => {
+    if (!followed) return
+    const view = refs.current[followed.tab]
+    void view?.controlVideo(followed.id, 'watch', 0).catch(() => false)
+    return () => { void view?.controlVideo(followed.id, 'unwatch', 0).catch(() => false) }
+  }, [followed])
+  const followedState = followed ? playback[followed.id] : undefined
+  const nowPlaying: NowPlaying | null = (() => {
+    if (!followed || followedState?.shown === undefined || pictureInPicture || mini) return null
+    if (open ? overlay || (followed.tab === activeId && pictureOnScreen(followedState)) : playerMode === 'full') return null
+    const tab = tabs.find(entry => entry.id === followed.tab)
+    const { meta, paused, current, duration } = followedState
+    const title = meta?.title || cleanMediaTitle(tab?.state.title || tab?.players?.find(player => player.url === followed.id)?.title || '')
+    return { title: title || t('web.nowPlaying'), artist: meta?.artist ?? '', art: meta?.art ?? NO_ARTWORK, paused, current, duration }
   })()
-  const audibleSourcesKey = JSON.stringify(audibleSources)
+  const footerInset = nowPlaying ? NOW_PLAYING_HEIGHT : 0
+  useEffect(() => { ui$.webNowPlaying.set(footerInset > 0) }, [footerInset])
   const audibleRef = useRef(audible)
   useEffect(() => { audibleRef.current = audible })
-  useEffect(() => {
-    ui$.audibleSources.set(JSON.parse(audibleSourcesKey) as { key: string; label: string; playing: boolean; current: number; duration: number }[])
-  }, [audibleSourcesKey])
   // Before the browser shrinks to the corner, bring forward the tab whose
   // media plays, so the mini shows what actually sounds.
   useEffect(() => {
@@ -640,7 +588,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     })
   }, [])
   useEffect(() => () => {
-    ui$.audibleSources.set([])
+    ui$.webNowPlaying.set(false)
     ui$.promoteAudible.set(undefined)
   }, [])
   // Leaving the app with playing page media hands it to the system picture in
@@ -667,24 +615,24 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     })
     return () => subscription.remove()
   }, [])
-  useEffect(() => {
-    if (!audibleCommand) return
-    const item = audibleRef.current[audibleCommand.key]
-    if (item) {
-      if (audibleCommand.action === 'pause') {
-        void refs.current[item.tab]?.controlVideo(audibleCommand.key, 'pause', 0).catch(() => false)
-      } else if (audibleCommand.action === 'play') {
-        void refs.current[item.tab]?.controlVideo(audibleCommand.key, 'play', 0).catch(() => false)
-      } else if (ui$.webOpen.peek()) {
-        const tab = tabsRef.current.find((entry) => entry.id === item.tab)
-        if (tab) {
-          ui$.webMini.set(false)
-          selectTab(tab)
-        }
-      }
+  const commandNowPlaying = (action: NowPlayingAction) => {
+    if (!followed) return
+    const view = refs.current[followed.tab]
+    if (action !== 'focus') {
+      void view?.controlVideo(followed.id, action === 'close' ? 'pause' : action, 0).catch(() => false)
+      if (action === 'close') setFollowed(null)
+      return
     }
-    ui$.audibleCommand.set(null)
-  }, [audibleCommand])
+    const tab = tabsRef.current.find(entry => entry.id === followed.tab)
+    if (!tab) return
+    if (open) {
+      selectTab(tab)
+      void view?.controlVideo(followed.id, 'reveal', 0).catch(() => false)
+    } else {
+      revealRef.current = followed
+      openWebBrowser()
+    }
+  }
   // One unique player: a new YouTube video pauses the page's media and takes
   // the corner back from the mini player.
   const lastPlayerUrl = useRef('')
@@ -778,10 +726,13 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     if (open) return
     // A resume waits for a page that is no longer coming.
     webResume$.set(null)
-    const view = refs.current[activeIdRef.current]
+    const tab = activeIdRef.current
+    const view = refs.current[tab]
     if (fullscreenRef.current) void view?.exitFullscreen()
     const id = sitePlayerRef.current || playingRef.current
     if (id) void view?.controlVideo(id, 'pause', 0).catch(() => false)
+    // If another tab is still playing, its controls must remain reachable.
+    setFollowed(current => current && current.tab !== tab && audibleRef.current[current.id]?.playing ? current : null)
     setTabsOpen(false)
     setStreamsOpen(false)
     setManualPlayer(undefined)
@@ -874,6 +825,17 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     if (!open) return
     setManualPlayer(undefined)
     setTabsOpen(false)
+    // The now playing bar reopened the browser on the page that plays.
+    const reveal = revealRef.current
+    if (reveal) {
+      revealRef.current = null
+      const tab = tabsRef.current.find((entry) => entry.id === reveal.tab)
+      if (tab) {
+        selectTab(tab)
+        void refs.current[tab.id]?.controlVideo(reveal.id, 'reveal', 0).catch(() => false)
+        return
+      }
+    }
     // One tab per service: asking for one that is already open returns to it.
     const key = target || 'about:blank'
     const currentTabs = tabsRef.current
@@ -969,6 +931,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
     loadedIds.current.delete(id)
     setPreviews(current => { const next = { ...current }; delete next[id]; return next })
     setAudible(current => Object.fromEntries(Object.entries(current).filter(([, item]) => item.tab !== id)))
+    setFollowed(current => current?.tab === id ? null : current)
     if (current.length === 1) {
       const replacement = { id: String(nextId.current++), url: 'about:blank', state: EMPTY }
       setTabs([replacement])
@@ -1082,6 +1045,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       void control(sitePlayer, 'pause')
       void refs.current[activeId]?.exitFullscreen()
     }
+    // Opened on purpose: the bar follows this player from now on.
+    setFollowed({ tab: activeId, id })
     setManualPlayer({ tab: activeId, id })
     setCollapsed(false)
     bump()
@@ -1126,6 +1091,8 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
       : undefined
     try {
       if (handoff) await control(handoff, 'handoff')
+      // The native player has the film now: the page's player is no longer followed.
+      if (handoff) setFollowed(current => current?.id === handoff ? null : current)
       const seen = new Set<string>()
       const chosen = [...(detectedRef.current ?? []), ...(options.include ?? [])]
         .filter((stream) => (seen.has(stream.url) ? false : (seen.add(stream.url), true)))
@@ -1158,6 +1125,7 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
         await control(handoff, 'return')
         // The site player keeps the film: take it up where the native one failed.
         if (options.positionMs) void control(handoff, 'seek', options.positionMs / 1000)
+        setFollowed({ tab: activeId, id: handoff })
         setManualPlayer({ tab: activeId, id: handoff })
         setCollapsed(false)
         bump()
@@ -1421,13 +1389,14 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
   const pagePadding = {
     backgroundColor: fullscreen ? '#000' : home ? '#08080a' : chromeColor,
     paddingTop: fullscreen ? 0 : insets.top,
-    paddingBottom: fullscreen ? 0 : insets.bottom,
+    // The bar is a footer of the page, not a cover for it: the page ends above.
+    paddingBottom: fullscreen ? 0 : insets.bottom + footerInset,
     paddingLeft: fullscreen ? 0 : insets.left,
     paddingRight: fullscreen ? 0 : insets.right,
   }
 
-  return (
-    <View ref={frameRef} style={frameStyle} {...(mini ? panResponder.panHandlers : {})}>
+  const page = (
+    <View ref={frameRef} style={[frameStyle, !open && styles.hidden]} {...(mini ? panResponder.panHandlers : {})}>
      <View pointerEvents={mini ? 'none' : 'auto'} style={[pageStyle, pagePadding]}>
        {!overlay && !chromeHidden && !chromelessService && (
         <View className="flex-row items-center border-b border-zinc-200 dark:border-zinc-800" style={{ backgroundColor: home ? '#08080a' : chromeColor, borderBottomColor: home ? '#27272a' : undefined }}>
@@ -1811,10 +1780,21 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                           rect: box ?? previous?.rect,
                           pixels: typeof incoming.pixels === 'number' ? incoming.pixels : previous?.pixels,
                           top: typeof incoming.top === 'boolean' ? incoming.top : previous?.top,
+                          shown: typeof incoming.shown === 'number' ? Math.min(1, Math.max(0, incoming.shown)) : previous?.shown,
+                          meta: mediaMeta(incoming) ?? previous?.meta,
                           at: Date.now(),
                         },
                       }
                     })
+                    if (typeof incoming.volume === 'number') {
+                      const muted = incoming.volume === 0
+                      setAudible(current => {
+                        const item = current[id]
+                        return item && muted !== item.muted
+                          ? { ...current, [id]: { ...item, muted, startedAt: !muted && item.playing ? Date.now() : item.startedAt } }
+                          : current
+                      })
+                    }
                     if (id === sitePlayerRef.current) {
                       if (typeof incoming.rate === 'number') setRate(incoming.rate)
                       if (typeof incoming.volume === 'number') setVolume(incoming.volume)
@@ -1831,19 +1811,16 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                   return
                 }
                 if (message.type === 'site-audible' && message.url) {
+                  const id = message.url
+                  const playing = message.playing === true
+                  const muted = message.muted === true
                   setAudible(current => {
-                    const prior = current[message.url!]
-                    return {
-                      ...current,
-                      [message.url!]: {
-                        tab: tab.id,
-                        playing: message.playing === true,
-                        muted: message.muted === true,
-                        startedAt: message.playing && !(prior?.playing === true) ? Date.now() : prior?.startedAt ?? 0,
-                      },
-                    }
+                    const prior = current[id]
+                    if (prior?.playing === playing && prior.muted === muted) return current
+                    const startedAt = playing && (!prior?.playing || (prior.muted && !muted)) ? Date.now() : prior?.startedAt ?? 0
+                    return { ...current, [id]: { tab: tab.id, playing, muted, startedAt } }
                   })
-                  if (message.playing === true) {
+                  if (playing) {
                     // A page video takes the sound back from YouTube or the
                     // native player, and asks the other tabs to pause.
                     claimPlayback({ kind: 'web', id: `${tab.id}:${message.url}` })
@@ -1864,6 +1841,13 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                         }
                   }))
                   if (message.type === 'remove-player') {
+                    setFollowed(current => current?.id === player.url ? null : current)
+                    setAudible(current => {
+                      if (!(player.url in current)) return current
+                      const next = { ...current }
+                      delete next[player.url]
+                      return next
+                    })
                     setManualPlayer(current => current?.tab === tab.id && current.id === player.url ? undefined : current)
                     setPlayback(current => {
                       if (!(player.url in current)) return current
@@ -2110,7 +2094,14 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
           <MaterialIcons name="close" size={18} color="#fff" />
         </Pressable>
       </>}
-      {shareChipVisible && <ShareChip url={shareUrl} title={state.title} />}
+      {shareChipVisible && <ShareChip url={shareUrl} title={state.title} footerInset={footerInset} />}
     </View>
+  )
+
+  return (
+    <>
+      {page}
+      {nowPlaying && <NowPlayingBar source={nowPlaying} command={commandNowPlaying} />}
+    </>
   )
 }

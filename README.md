@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.175** · Android · arm64
+Version **2026.12.176** · Android · arm64
 
 Sur le téléphone, en plein écran YouTube, ouvrez **Audio** pour régler le volume et choisir la voix, ou **CC** pour les sous-titres. Le lecteur de streaming propose aussi les deux menus dans sa barre supérieure.
 
@@ -38,6 +38,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - Les réseaux ouverts par le bouton flottant restent séparés des onglets de Vidéocaster ; une adresse de réseau ouverte manuellement dans le navigateur reste un onglet normal. Le retour reste dans Vidéocaster et rejoint son accueil au début de l’historique, sans bouton de fermeture : le bouton flottant change de service, et la barre de titre de l’accueil se glisse aussi vers la gauche ou la droite pour changer. Les flux détectés d’une page portent le nom du serveur et la qualité, un seul flux par dossier de serveur. Une **bulle permanente** signale toute vidéo ou tout son qui joue dans un onglet, même en arrière-plan : elle nomme la source, propose un bouton stop et rejoint l’onglet qui joue.
 - Le bouton **+** de l’accueil saisit une adresse ou importe une bibliothèque JSON/M3U depuis un lien (ou collée), sans l’inscrire dans l’application.
 - **Un mini-lecteur commun aux vidéos YouTube et du navigateur** : une vidéo YouTube continue dans un coin quand vous ouvrez un autre service, et une vidéo du navigateur y continue quand vous revenez sur YouTube. Une seule à la fois : l’autre se met en pause. Un appui sur le mini-lecteur le rallonge, sa croix le ferme. Les onglets de PK Vidéocaster sont conservés d’une session à l’autre.
+- **Lecture en cours dans le navigateur** : quand le média n’est plus à l’écran, une barre en bas affiche son titre et sa progression. Elle permet de mettre en pause ou de reprendre sans quitter la page. Touchez le titre pour revenir au média, ou la croix pour arrêter.
 - En plein écran, les commandes PK s’affichent automatiquement par-dessus le lecteur du site et se replient pour laisser accès à ses commandes. Elles donnent accès à la lecture/pause, à la vitesse (jusqu’à 2×), au cadrage, à la luminosité, au volume et aux flux détectés.
 - Maintenez le doigt sur une vidéo en lecture pour passer temporairement à 2× ; relâchez pour retrouver la vitesse précédente. Fonctionne dans YouTube, Vidéocaster et le lecteur de flux.
 - Ouvrez un flux direct compatible dans le lecteur Android pour changer de source sans quitter le lecteur, ou touchez l’icône **Chromecast** de la feuille des flux pour l’envoyer sur l’appareil Cast de votre choix. Choisissez la vitesse, le **zoom** (0–100 %) et la qualité avec les boutons du lecteur. Un double appui à gauche ou à droite recule ou avance de 10 s. **Éco** utilise le débit le plus bas proposé par la source. Le lecteur garde plusieurs minutes d’avance (réglable jusqu’à 30 min), peut garder les données téléchargées sur le disque et pré-télécharger la suite d’une vidéo commencée. La barre de progression montre les portions déjà chargées. Glissez sur les côtés pour la luminosité et le volume : les zones (côté, largeur, ou aucune) se règlent dans **Paramètres → Options PK** avec un aperçu du lecteur.

@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.176] - 2026-12-22
+
+### Changed
+
+- **Mini-lecteur de page** : une barre en bas de l’écran remplace la bulle de lecture. Elle affiche le titre, la vignette si disponible et la progression. Mettez en pause, reprenez, fermez la barre ou touchez le titre pour revenir au média.
+
 ## [2026.12.175] - 2026-12-20
 
 ### Added

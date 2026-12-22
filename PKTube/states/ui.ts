@@ -81,11 +81,8 @@ interface Store {
   webRequest: number
   webExtensionsOpen: boolean
   webHomeOpen: boolean
-  // Media that plays in the browser's tabs, so a sounding background page can
-  // always be identified and stopped from the small bubble.
-  audibleSources: { key: string; label: string; playing: boolean; current: number; duration: number }[]
-  /** `focus` brings the playing tab back (the chip and the media notification). */
-  audibleCommand: { key: string; action: 'pause' | 'play' | 'focus' } | null
+  // Reserve room for the web media footer outside its own browser layout.
+  webNowPlaying: boolean
   // Set by the browser page: before shrinking to the corner, promote the tab
   // whose media plays so the mini shows what actually sounds.
   promoteAudible?: () => void
@@ -156,8 +153,7 @@ export const ui$ = observable<Store>({
   webRequest: 0,
   webExtensionsOpen: false,
   webHomeOpen: true,
-  audibleSources: [],
-  audibleCommand: null,
+  webNowPlaying: false,
   promoteAudible: undefined,
   shareModalUrls: null,
 

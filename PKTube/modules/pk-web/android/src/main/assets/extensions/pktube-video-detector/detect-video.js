@@ -91,6 +91,55 @@
     fullscreenPlayer = next
     if (next) players.get(next).postMessage(JSON.stringify({ kind: 'fullscreen' }))
   }
+  // What the page says about the media it plays, for the app's now playing
+  // bar: a title, an artist and artwork. Sites rewrite these as they navigate,
+  // so they are read again whenever the document's title or address changes.
+  const isImage = (src) => /^https?:\/\//i.test(src || '')
+  const youtubeVideoId = () => {
+    if (!isYouTubeVideoPage()) return ''
+    const current = new URL(location.href)
+    if (current.hostname === 'youtu.be') return current.pathname.split('/')[1] || ''
+    if (/^\/watch(\/|$)/.test(current.pathname)) return current.searchParams.get('v') || ''
+    return current.pathname.split('/')[2] || ''
+  }
+  let described
+  let describedFor
+  let describedPlayer
+  let describedMetadata
+  const describe = (video) => {
+    const locationKey = location.href
+    const metadata = navigator.mediaSession?.metadata
+    const title = metadata?.title || document.title
+    const artist = metadata?.artist || ''
+    if (described && describedFor === locationKey && describedPlayer === video &&
+        describedMetadata === metadata && described.title === title && described.artist === artist) return described
+    describedFor = locationKey
+    describedPlayer = video
+    describedMetadata = metadata
+    const meta = { title, artist, art: [] }
+    if (metadata) {
+      const width = image => parseInt(image.sizes, 10) || Infinity
+      // Prefer the smallest supplied picture; only a thumbnail is drawn.
+      meta.art = metadata.artwork.filter(image => isImage(image.src))
+        .sort((a, b) => width(a) - width(b))
+        .slice(0, 3)
+        .map(image => image.src)
+    }
+    if (!meta.art.length) {
+      for (const selector of ['meta[property="og:image"]', 'meta[property="og:image:secure_url"]', 'meta[name="twitter:image"]']) {
+        const node = document.querySelector(selector)
+        if (node && isImage(node.content)) {
+          meta.art = [node.content]
+          break
+        }
+      }
+    }
+    if (!meta.art.length && isImage(video.poster)) meta.art = [video.poster]
+    const videoId = youtubeVideoId()
+    if (/^[\w-]{11}$/.test(videoId)) meta.art.unshift(`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`)
+    described = meta
+    return described
+  }
   document.addEventListener('fullscreenchange', syncFullscreenPlayer)
   const attach = (video) => {
     if (players.has(video) || players.size >= MAX_PLAYERS || !(video.currentSrc || video.src || video.srcObject)) return
@@ -101,10 +150,14 @@
       // sends its position continuously: a feed can hold a dozen playing
       // videos and every report redraws the app's media bar.
       let wanted = false
+      // Followed by the app's now playing bar until it is closed.
+      let watched = false
+      let lastWatchReport = ''
       let lastState = 0
       let originalFit
       let resumeAfterHandoff = false
       const focused = () => wanted || fullscreenPlayer === video
+      const reported = () => focused() || watched
       const restoreFit = () => {
         if (!originalFit) return
         const [value, priority] = originalFit
@@ -114,9 +167,9 @@
       }
       const sendState = (force = false) => {
         if (!video.isConnected) return
-        // A paused video nobody watches has nothing to say; a playing one
-        // still reports its play/pause changes, but no continuous position.
-        if (!focused() && video.paused) return
+        const attached = focused()
+        const paused = video.paused || video.ended
+        if (!attached && !watched && paused) return
         const now = Date.now()
         if (!force && now - lastState < 450) return
         lastState = now
@@ -128,28 +181,37 @@
             buffered: Array.from({ length: video.buffered.length }, (_, i) => [
               video.buffered.start(i), video.buffered.end(i),
             ]),
-            paused: video.paused,
+            paused,
             rate: video.playbackRate,
             volume: video.muted ? 0 : video.volume,
           }
-          // Where the picture sits on the page and its own shape, for the
-          // corner player. Reading the box forces a layout, so only the
-          // player actually being watched pays for it.
-          if (focused()) {
-            const box = video.getBoundingClientRect()
+          state.top = window.top === window
+          const box = attached || (watched && state.top && video.videoWidth > 0) ? video.getBoundingClientRect() : null
+          if (attached && box) {
             state.rect = [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)]
             state.pixels = video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0
           }
-          // A frame reports its position inside itself, so it also says
-          // whether it is the top document. This is cheap and the corner
-          // player needs it even before PKTube attaches its controls.
-          state.top = window.top === window
-          port.postMessage(JSON.stringify(state))
+          if (watched) {
+            // Audio and pictures in other frames do not hide the footer.
+            state.shown = 0
+            if (box && state.top && video.videoWidth > 0 && box.width > 0 && box.height > 0) {
+              const w = Math.max(0, Math.min(box.right, window.innerWidth) - Math.max(box.left, 0))
+              const h = Math.max(0, Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0))
+              state.shown = (w * h) / (box.width * box.height)
+            }
+            Object.assign(state, describe(video))
+          }
+          const report = JSON.stringify(state)
+          if (watched && !attached) {
+            if (!force && report === lastWatchReport) return
+            lastWatchReport = report
+          }
+          port.postMessage(report)
         } catch { /* the port is closing */ }
       }
       // A background video only needs its events; the heartbeat is for the
-      // player PKTube is actually showing.
-      const timer = setInterval(() => { if (focused()) sendState() }, 500)
+      // player PKTube is actually showing, and for the one its bar follows.
+      const timer = setInterval(() => { if (reported()) sendState() }, 500)
       const stateEvents = ['play', 'pause', 'seeked', 'durationchange', 'progress', 'ended', 'ratechange', 'volumechange']
       const onStateChange = (event) => {
         // Buffering progress fires constantly on a busy feed.
@@ -275,6 +337,15 @@
       // Playing or not reaches the app for every media element, attached or
       // not: a background tab that sounds must stay identifiable.
       const audibleEvents = ['play', 'pause', 'ended']
+      const reportAudible = () => {
+        try {
+          port.postMessage(JSON.stringify({
+            kind: 'audible',
+            playing: !video.paused && !video.ended,
+            muted: video.muted || video.volume === 0,
+          }))
+        } catch { /* the port is closing */ }
+      }
       const onAudible = () => {
         try {
           // One sound per page: a video that starts takes over from the others.
@@ -283,12 +354,8 @@
               if (other !== video) other.pause()
             }
           }
-          port.postMessage(JSON.stringify({
-            kind: 'audible',
-            playing: !video.paused,
-            muted: video.muted || video.volume === 0,
-          }))
-        } catch { /* the port is closing */ }
+        } catch { /* the page is changing */ }
+        reportAudible()
       }
       for (const name of audibleEvents) {
         video.addEventListener(name, onAudible)
@@ -314,6 +381,15 @@
           wanted = false
           restoreFit()
         }
+        // Followed by the app's now playing bar: it then reports its position
+        // and how much of it is on screen, until it is closed.
+        if (action === 'watch') {
+          watched = true
+          sendState(true)
+        }
+        if (action === 'unwatch') watched = false
+        // A tap on the bar brings the picture back into view.
+        if (action === 'reveal') video.scrollIntoView({ block: 'center', behavior: 'smooth' })
         if (action === 'handoff') {
           resumeAfterHandoff ||= !video.paused
           video.pause()
@@ -377,9 +453,9 @@
         kind: 'title',
         title: video.getAttribute('aria-label') || video.title || document.title || location.hostname,
       }))
-      // One state as soon as the port exists: a video that started playing
-      // before the scan attached it would otherwise never reach the app.
+      // A video can already be playing by the time the detector attaches.
       sendState(true)
+      if (!video.paused && !video.ended) reportAudible()
       // The hold gesture belongs to the page's player, whether or not PKTube
       // has attached its own controls.
       bindHold()

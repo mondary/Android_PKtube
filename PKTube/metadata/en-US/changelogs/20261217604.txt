@@ -1,0 +1,4 @@
+<ul>
+<li>The browser’s play bubble is now a bottom mini player with the title, artwork when available, and live playback progress.</li>
+<li>Pause or resume from the bar, tap the title to return to the media, or close the bar to stop playback.</li>
+</ul>

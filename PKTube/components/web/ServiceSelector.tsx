@@ -19,6 +19,7 @@ import {
   resolveFabDock,
 } from '@/lib/service-navigation'
 import { DEFAULT_WEB_FAB_COLOR } from '@/lib/web-fab-color'
+import { NOW_PLAYING_HEIGHT } from '@/lib/now-playing'
 import { NouText } from '../NouText'
 
 const SIZE = FAB_SIZE
@@ -52,25 +53,26 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
   const fabColor = useValue(settings$.webFabColor) || DEFAULT_WEB_FAB_COLOR
   const menuLayout = useValue(settings$.webServiceMenuLayout)
   const enabledServices = useValue(settings$.webServices)
+  const nowPlaying = useValue(ui$.webNowPlaying)
   const visibleServices = services.filter((service) => !('id' in service) || enabledServices.includes(service.id))
   const [expanded, setExpanded] = useState(false)
   const [drag, setDrag] = useState({ x: 0, y: 0 })
   const stripRef = useRef<ComponentRef<typeof ScrollView>>(null)
   // The selector's parent already sits inside the status bar; only the bottom
   // inset is added to the movement room, as it was before docking.
-  const viewport = { width, height, top: 0, bottom: insets.top + insets.bottom }
+  const viewport = { width, height, top: 0, bottom: insets.top + insets.bottom + (nowPlaying ? NOW_PLAYING_HEIGHT : 0) }
   const dock = resolveFabDock(saved)
   const { left, top } = fabDockPosition(dock, viewport, SIZE, MARGIN)
   const roomX = Math.max(1, width - SIZE - MARGIN * 2)
-  const roomY = Math.max(1, height - insets.top - insets.bottom - SIZE - MARGIN * 2)
-  const frame = useRef({ left, top, expanded: false })
+  const roomY = Math.max(1, height - viewport.bottom - SIZE - MARGIN * 2)
+  const frame = useRef({ left, top, roomX, roomY, expanded: false })
   useEffect(() => {
-    frame.current = { left, top, expanded }
+    frame.current = { left, top, roomX, roomY, expanded }
   })
 
   const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value))
   const drop = (dx: number, dy: number) => {
-    const { left: startLeft, top: startTop } = frame.current
+    const { left: startLeft, top: startTop, roomX, roomY } = frame.current
     // The button is never left between two edges: the release point picks the
     // nearest side, and the other axis keeps its position along that side.
     const x = clamp((startLeft + dx - MARGIN) / roomX, 1)
@@ -130,7 +132,7 @@ export function ServiceSelector({ hidden = false }: { hidden?: boolean }) {
     const centreY = fabTop + SIZE / 2 + reach * Math.sin(angle)
     return {
       left: Math.min(width - SIZE - MARGIN, Math.max(MARGIN, centreX - SIZE / 2)),
-      top: Math.min(height - insets.top - insets.bottom - SIZE - MARGIN, Math.max(MARGIN, centreY - SIZE / 2)),
+      top: Math.min(height - viewport.bottom - SIZE - MARGIN, Math.max(MARGIN, centreY - SIZE / 2)),
     }
   }
 

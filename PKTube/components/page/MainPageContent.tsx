@@ -12,6 +12,7 @@ import NouTubeViewModule, { NouTubeView } from '@/modules/nou-tube-view'
 import { AppState, StyleSheet, View } from 'react-native'
 import { openSharedUrl, setPageUrl } from '@/lib/page'
 import { closeWebBrowser } from '@/lib/web'
+import { NOW_PLAYING_HEIGHT } from '@/lib/now-playing'
 import { claimPlayback, setYouTubePause } from '@/lib/playback-coordinator'
 import { advanceQueue, trackQueuePlaying } from '@/lib/queue'
 import { getLastPlaying } from '@/lib/last-playing'
@@ -510,6 +511,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
   // Shrunk to its mini player, the browser is a corner of the YouTube page, not a page of its own.
   const webMini = useValue(ui$.webMini)
   const webShown = webOpen && !webMini
+  const webNowPlaying = useValue(ui$.webNowPlaying)
   const autoFullscreenOnRotate = useValue(settings$.autoFullscreenOnRotate)
   const settingsOpen = useValue(ui$.settingsModalOpen)
   const watchOrientation = !isAndroid || webShown || pictureInPicture
@@ -1423,7 +1425,7 @@ export const MainPageContent: React.FC<{ contentJs: string }> = ({ contentJs }) 
           <WebviewContainer headerPosition={headerPosition} nativeHeaderInset={nativeHeaderInset}>
             <GoogleLoginNotice url={splitWatchView ? browsePageUrl : currentPageUrl} />
             <View
-              style={{ flex: 1 }}
+              style={{ flex: 1, paddingBottom: !webShown && webNowPlaying ? NOW_PLAYING_HEIGHT : 0 }}
               pointerEvents={playerFull ? 'none' : 'auto'}
               importantForAccessibility={webShown ? 'no-hide-descendants' : 'auto'}
             >
