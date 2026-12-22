@@ -1,4 +1,6 @@
 import {
+  GESTURE_EDGE_X_PX,
+  GESTURE_EDGE_Y_PX,
   GESTURE_VERTICAL_DOMINANCE,
   gestureSeekSeconds,
   gestureTargetAt,
@@ -12,6 +14,8 @@ import {
   type GestureSide,
 } from '../lib/gesture-zones'
 import { createLongPressSpeedController } from '../lib/long-press-speed'
+import { createPinchZoom, formatSpeed, isSpeedDrag, speedDragIndex, speedDragRates, speedLevel } from '../lib/player-gestures'
+import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
 
 const HUD_ID = 'pk-gesture-hud'
 const HUD_CSS_ID = 'pk-gesture-hud-css'
@@ -31,6 +35,12 @@ let blockClick: any = null
 let heldVideo: HTMLVideoElement | null = null
 let holdStart = { x: 0, y: 0 }
 let suppressHoldClickUntil = 0
+// A pinch resizes the picture; a sideways drag in the middle steps the speed.
+let pinch: { side: GestureSide } | null = null
+let drag: { id: number; x: number; y: number; active: boolean; rates: number[]; index: number; side: GestureSide } | null = null
+// Where the first finger went down: the pinch starts with the second one.
+let primary: { x: number; y: number } | null = null
+const pinchZoom = createPinchZoom()
 const holdSpeed = createLongPressSpeedController((rate) => {
   if (!heldVideo?.isConnected) return
   ;(heldVideo as any).__nouTemporaryHoldRate = rate === 2
@@ -151,14 +161,17 @@ function makeHud() {
   return hud
 }
 
-function paint(kind: GestureKind, pct: number, side: GestureSide, style: GestureHudStyle) {
+// The readout of any gesture: an icon, a value and the level on the gauge.
+// The square shows the bare number, as the stream player's square does.
+function paintReadout(icon: string, value: string, pct: number, side: GestureSide, style: GestureHudStyle) {
   const el = makeHud()
   if (!el) return
   const level = Math.round(clamp(pct, 0, 100))
   el.className = `ng-${style} ng-${side} ng-show`
-  ;(el.querySelector('.ng-icon') as HTMLElement).textContent = kind === 'volume' ? '♪' : '☀'
-  // The square shows the bare number, as the stream player's square does.
-  ;(el.querySelector('.ng-percent') as HTMLElement).textContent = style === 'center' ? String(level) : `${level}%`
+  const iconElement = el.querySelector<HTMLElement>('.ng-icon')!
+  iconElement.textContent = icon
+  iconElement.style.display = icon ? '' : 'none'
+  el.querySelector<HTMLElement>('.ng-percent')!.textContent = value
   const fill = el.querySelector<HTMLElement>('.ng-fill')!
   fill.style.removeProperty(style === 'top' ? 'height' : 'width')
   fill.style.setProperty(style === 'top' ? 'width' : 'height', `${level}%`)
@@ -190,6 +203,37 @@ function zone(x: number, y: number, target: EventTarget | null) {
   if (hit.kind === 'brightness' && typeof a.setBrightness !== 'function') return null
   if (hit.kind === 'volume' && typeof a.setVolumeIndex !== 'function') return null
   return hit
+}
+
+// A touch on the picture itself, clear of the controls and of PKTube's panels.
+// A control the size of the whole picture (a paused player's play overlay) is
+// the picture: the player is happy to have it back on a pinch.
+function onPicture(x: number, y: number): boolean {
+  const root = fs()
+  const target = document.elementFromPoint(x, y)
+  if (!root || !(target instanceof Element) || !root.contains(target)) return false
+  if (
+    target.closest(
+      'button,a,input,select,textarea,[role="button"],[data-nou-toolbar],' +
+        '.player-controls-top,.player-controls-bottom,.ytp-chrome-top,.ytp-chrome-bottom',
+    )
+  ) {
+    const box = target.getBoundingClientRect()
+    const screen = root.getBoundingClientRect()
+    if (box.width < screen.width * 0.35 || box.height < screen.height * 0.35) return false
+  }
+  if (document.getElementById('_nou_fs_panel') || document.getElementById('_nou_lock_overlay')) return false
+  return true
+}
+
+// Where a touch may start the speed drag: the middle of the picture (a side
+// zone set to none counts), away from the screen edges Android keeps for itself.
+function freeAt(x: number, y: number): GestureSide | null {
+  if (y < GESTURE_EDGE_Y_PX || y > innerHeight - GESTURE_EDGE_Y_PX) return null
+  if (x < GESTURE_EDGE_X_PX || x > innerWidth - GESTURE_EDGE_X_PX) return null
+  if (!onPicture(x, y)) return null
+  if (enabled() && zone(x, y, document.elementFromPoint(x, y))) return null
+  return x < innerWidth / 2 ? 'left' : 'right'
 }
 
 function holdTarget(event: TouchEvent) {
@@ -252,6 +296,132 @@ function onHoldClick(event: MouseEvent) {
   suppressHoldClickUntil = 0
   event.preventDefault()
   event.stopImmediatePropagation()
+}
+
+function paintLevel(kind: GestureKind, pct: number, side: GestureSide, style: GestureHudStyle) {
+  const level = Math.round(clamp(pct, 0, 100))
+  paintReadout(kind === 'volume' ? '♪' : '☀', style === 'center' ? String(level) : `${level}%`, pct, side, style)
+}
+
+function spanOf(e: TouchEvent) {
+  return Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY)
+}
+
+// The browser hands the player pointer events alongside the touches: while a
+// pinch or a speed drag is PKTube's, the player must see none of them, or it
+// acts on the gesture itself (YouTube leaves fullscreen when it sees a pinch).
+function onPointerGesture(event: Event) {
+  const e = event as PointerEvent
+  if (e.pointerType !== 'touch') return
+  if (pinch || drag?.active) {
+    e.stopImmediatePropagation()
+    return
+  }
+  if (e.type !== 'pointerdown') return
+  if (e.isPrimary) {
+    primary = { x: e.clientX, y: e.clientY }
+    return
+  }
+  // The pinch starts with the second finger: the player never sees it.
+  if (!primary || !cadrageEnabled()) return
+  if (!onPicture(primary.x, primary.y) || !onPicture(e.clientX, e.clientY)) return
+  holdSpeed.cancel()
+  heldVideo = null
+  gesture = null
+  pinchZoom.start(Math.hypot(e.clientX - primary.x, e.clientY - primary.y), getCadrageLevel())
+  pinch = { side: primary.x + e.clientX < innerWidth ? 'left' : 'right' }
+  e.stopImmediatePropagation()
+}
+
+// Two fingers resize the picture over the framing slider's range: whole at
+// 0, filling the screen at 100.
+function onPictureTouchStart(e: TouchEvent) {
+  if (
+    e.touches.length === 2 && !pinch && cadrageEnabled() &&
+    onPicture(e.touches[0]!.clientX, e.touches[0]!.clientY) && onPicture(e.touches[1]!.clientX, e.touches[1]!.clientY)
+  ) {
+    holdSpeed.cancel()
+    heldVideo = null
+    gesture = null
+    pinchZoom.start(spanOf(e), getCadrageLevel())
+    pinch = { side: e.touches[0]!.clientX + e.touches[1]!.clientX < innerWidth ? 'left' : 'right' }
+    e.stopImmediatePropagation()
+    return
+  }
+  drag = null
+  if (e.touches.length !== 1 || pinch) return
+  onHoldTouchStart(e)
+  const t = e.touches[0]!
+  const side = freeAt(t.clientX, t.clientY)
+  if (!side) return
+  const rate = video()?.playbackRate || 1
+  const rates = speedDragRates(rate)
+  drag = { id: t.identifier, x: t.clientX, y: t.clientY, active: false, rates, index: rates.indexOf(rate), side }
+}
+
+function onPictureTouchMove(e: TouchEvent) {
+  if (pinch) {
+    // Until both fingers lift, the touches stay PKTube's: the player never sees half a pinch.
+    if (e.cancelable) e.preventDefault()
+    e.stopImmediatePropagation()
+    if (e.touches.length < 2) return
+    const level = Math.round(pinchZoom.move(spanOf(e)))
+    if (level !== getCadrageLevel()) setCadrageLevel(level)
+    paintReadout('', `${level}%`, level, pinch.side, sanitizeGestureHud(settings().gestureHud))
+    return
+  }
+  onHoldTouchMove(e)
+  if (!drag || holdSpeed.active) return
+  const t = Array.from(e.touches).find((item) => item.identifier === drag!.id)
+  if (!t) {
+    drag = null
+    return
+  }
+  const dx = t.clientX - drag.x
+  const dy = t.clientY - drag.y
+  if (!drag.active) {
+    // Up or down belongs to the player: on YouTube, down leaves fullscreen.
+    if (isGestureDrag(dx, dy)) {
+      drag = null
+      return
+    }
+    if (!isSpeedDrag(dx, dy)) return
+    drag.active = true
+    holdSpeed.cancel()
+    heldVideo = null
+  }
+  if (e.cancelable) e.preventDefault()
+  e.stopImmediatePropagation()
+  const rate = drag.rates[speedDragIndex(drag.rates, drag.index, dx)]
+  const v = video()
+  if (v && v.playbackRate !== rate) {
+    try {
+      window.NouTube?.setPlaybackRate?.(rate)
+    } catch {}
+    v.playbackRate = rate
+  }
+  paintReadout('', formatSpeed(rate, ','), speedLevel(drag.rates, rate), drag.side, sanitizeGestureHud(settings().gestureHud))
+}
+
+function onPictureTouchEnd(e: TouchEvent, cancelled: boolean) {
+  if (pinch) {
+    if (e.cancelable) e.preventDefault()
+    e.stopImmediatePropagation()
+    if (e.touches.length) return
+    pinch = null
+    if (!cancelled) suppressHoldClickUntil = Date.now() + 350
+    hide()
+    return
+  }
+  onHoldTouchEnd(e)
+  if (!drag) return
+  const current = drag
+  drag = null
+  if (!current.active) return
+  if (e.cancelable) e.preventDefault()
+  e.stopImmediatePropagation()
+  if (!cancelled) suppressHoldClickUntil = Date.now() + 350
+  hide()
 }
 
 function onPointerDown(e: PointerEvent) {
@@ -327,7 +497,7 @@ function onTouchMove(e: TouchEvent) {
     holdSpeed.cancel()
     heldVideo = null
     gesture.active = true
-    paint(gesture.kind, (gesture.initial / gesture.max) * 100, gesture.side, gesture.hud)
+    paintLevel(gesture.kind, (gesture.initial / gesture.max) * 100, gesture.side, gesture.hud)
   }
   if (e.cancelable) e.preventDefault()
   const v = video() as HTMLVideoElement | null
@@ -348,7 +518,7 @@ function onTouchMove(e: TouchEvent) {
     } else {
       api().setVolumeIndex(token(), value)
     }
-    paint(gesture.kind, (value / gesture.max) * 100, gesture.side, gesture.hud)
+    paintLevel(gesture.kind, (value / gesture.max) * 100, gesture.side, gesture.hud)
   } catch (err) {
     console.warn('[PKTube gestures]', err)
   }
@@ -431,6 +601,8 @@ function onFullscreenChange() {
   holdSpeed.cancel()
   heldVideo = null
   gesture = null
+  pinch = null
+  drag = null
   pointer = null
   lastTap = null
   seekBurst = null
@@ -451,8 +623,6 @@ function install() {
   window.addEventListener('touchend', onTouchEnd, { capture: true, passive: false })
   window.addEventListener('touchcancel', onTouchCancel, { capture: true, passive: false })
   window.addEventListener('click', onClick, true)
-  document.addEventListener('fullscreenchange', onFullscreenChange)
-  document.addEventListener('webkitfullscreenchange', onFullscreenChange)
 }
 
 function uninstall() {
@@ -467,8 +637,6 @@ function uninstall() {
   window.removeEventListener('touchend', onTouchEnd, { capture: true })
   window.removeEventListener('touchcancel', onTouchCancel, { capture: true })
   window.removeEventListener('click', onClick, true)
-  document.removeEventListener('fullscreenchange', onFullscreenChange)
-  document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
   clearTimeout(hideJob)
   hud?.remove()
   hud = null
@@ -485,13 +653,18 @@ function syncOptions() {
 }
 
 export function installGesturesV9() {
-  // Hold-to-2× is a player gesture, independent of the optional brightness /
-  // volume gestures below.
-  window.addEventListener('touchstart', onHoldTouchStart, { capture: true, passive: true })
-  window.addEventListener('touchmove', onHoldTouchMove, { capture: true, passive: false })
-  window.addEventListener('touchend', onHoldTouchEnd, { capture: true, passive: false })
-  window.addEventListener('touchcancel', onHoldTouchEnd, { capture: true, passive: false })
+  // Hold-to-2×, the pinch and the speed drag are player gestures, independent
+  // of the optional brightness / volume gestures below.
+  window.addEventListener('touchstart', onPictureTouchStart, { capture: true, passive: true })
+  window.addEventListener('touchmove', onPictureTouchMove, { capture: true, passive: false })
+  window.addEventListener('touchend', (e) => onPictureTouchEnd(e, false), { capture: true, passive: false })
+  window.addEventListener('touchcancel', (e) => onPictureTouchEnd(e, true), { capture: true, passive: false })
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+    window.addEventListener(type, onPointerGesture, { capture: true, passive: true })
+  }
   window.addEventListener('click', onHoldClick, true)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange)
   syncOptions()
   window.addEventListener(SETTINGS_EVENT, syncOptions)
   window.addEventListener('load', syncOptions)

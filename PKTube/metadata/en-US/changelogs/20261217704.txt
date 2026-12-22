@@ -1,0 +1,4 @@
+<ul>
+<li>Pinch the picture with two fingers to resize it, from the whole picture to a screen filled edge to edge. Works in YouTube, in site players and in the stream player.</li>
+<li>Drag in the middle of the player to the right to speed up or to the left to slow down, from 1× to 2×.</li>
+</ul>

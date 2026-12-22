@@ -110,6 +110,8 @@ internal object Gecko {
             "state" -> callback?.invoke("site-state", id, message)
             "fullscreen" -> callback?.invoke("site-fullscreen", id, "")
             "fullscreen-exit" -> callback?.invoke("site-fullscreen-exit", id, "")
+            // A pinch that reached an end of its range: whole picture or screen filled.
+            "fit" -> callback?.invoke("site-fit", id, payload.optInt("fit").toString())
             "title" -> callback?.invoke("site-player", id, payload.optString("title").take(180))
             "audible" -> callback?.invoke(
               "site-audible",

@@ -340,8 +340,8 @@
     },
     "gestureZones": {
       "title": "Gesture zones",
-      "editorHint": "Drag the edges for width, tap a zone to change its action. The middle stays gesture-free: on YouTube, swiping down there leaves fullscreen.",
-      "middle": "No gesture",
+      "editorHint": "Drag the edges for width, tap a zone to change its action. In the middle, drag right to speed up and left to slow down; on YouTube, dragging down there leaves fullscreen.",
+      "middle": "Speed",
       "reset": "Reset",
       "left": "Left zone",
       "right": "Right zone",
@@ -388,7 +388,7 @@
     },
     "cadrageV2": {
       "label": "Video framing",
-      "hint": "Fit/Fill slider to adjust the picture without stretching it."
+      "hint": "Pinch the picture or use the Fit/Fill slider to adjust it without stretching it."
     },
     "hideMixPlaylist": "Hide mix playlist",
     "miniPlayer": "Mini player",
@@ -619,13 +619,13 @@
     },
     "streamControls": {
       "speed": "Stream player speeds",
-      "speedHint": "One button cycles through speeds, or show them all.",
+      "speedHint": "One button cycles through speeds, or show them all. A sideways drag in the middle of the player changes the speed too.",
       "cycle": "Cycle",
       "all": "All",
       "quality": "Show resolution",
       "qualityHint": "Show Auto, Eco and the resolutions offered by the stream.",
       "zoom": "Show zoom",
-      "zoomHint": "Show the framing slider in the stream player."
+      "zoomHint": "Show the framing slider in the stream player. Pinching the picture works too."
     }
   },
   "native": {

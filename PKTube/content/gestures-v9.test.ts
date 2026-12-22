@@ -1,7 +1,11 @@
 import { describe, expect, mock, test } from 'bun:test'
 import { parseHTML } from 'linkedom'
 import { gestureHudStyles, type GestureHudStyle } from '../lib/gesture-zones'
+import { getCadrageLevel, setCadrageLevel } from './cadrage-v2'
 import { installGesturesV9 } from './gestures-v9'
+
+// linkedom keeps a style's values but not its priorities.
+Object.getPrototypeOf(parseHTML('<p></p>').document.querySelector('p')!.style).getPropertyPriority = () => ''
 
 // The fullscreen YouTube player: a 1000 x 400 screen, the left zone for
 // brightness and the right one for volume.
@@ -42,16 +46,18 @@ function fullscreenPlayer() {
     gestureRightAction: 'volume',
     gestureSensitivity: 2,
     gestureHud: 'center',
+    cadrageV2: false,
   }
   const setBrightness = mock((_token: string, _value: number) => {})
   const setVolumeIndex = mock((_token: string, _index: number) => {})
+  const setPlaybackRate = mock((_rate: number) => {})
   // The window linkedom hands out is a proxy over the real global object, so
   // the page's own globals go through its second argument: set on the proxy,
   // they would leak into every other test file.
   const dom = parseHTML(PAGE, {
     isAndroid: true,
     NouTubeToken: 'main-frame',
-    NouTube: { getSettings: () => settings },
+    NouTube: { getSettings: () => settings, setPlaybackRate },
     NouTubeI: {
       setBrightness,
       setVolumeIndex,
@@ -71,7 +77,8 @@ function fullscreenPlayer() {
     Node: dom.Node,
     Element: dom.Element,
     HTMLElement: dom.HTMLElement,
-    HTMLVideoElement: dom.HTMLVideoElement,
+    // linkedom gives a video the class of any element.
+    HTMLVideoElement: dom.HTMLElement,
     localStorage: { getItem: () => null, setItem: () => {} },
     innerWidth: 1000,
     innerHeight: 400,
@@ -81,12 +88,15 @@ function fullscreenPlayer() {
   }
 
   // The gestures start off, so that turning them on installs their listeners
-  // on this page's own window.
+  // on this page's own window. Entering fullscreen drops what a previous page left pending.
   installGesturesV9()
+  document.dispatchEvent(new win.Event('fullscreenchange'))
   settings.gesturesV9 = true
   win.dispatchEvent(new win.Event('noutube:settings'))
 
   const video = document.querySelector('video')!
+  // On the real page, the picture is what the fingers land on.
+  document.elementFromPoint = () => video
   const touchEvent = (type: string, touches: Touch[], changedTouches = touches) => {
     const event = new win.Event(type, { bubbles: true, cancelable: true }) as unknown as TouchEvent
     Object.defineProperty(event, 'touches', { value: touches })
@@ -99,10 +109,14 @@ function fullscreenPlayer() {
     settings,
     setBrightness,
     setVolumeIndex,
+    setPlaybackRate,
     swipe: (from: Touch, to: Touch) => {
       video.dispatchEvent(touchEvent('touchstart', [from]))
       video.dispatchEvent(touchEvent('touchmove', [to]))
       video.dispatchEvent(touchEvent('touchend', [], [to]))
+    },
+    fire: (type: string, touches: Touch[], changedTouches: Touch[] = touches) => {
+      video.dispatchEvent(touchEvent(type, touches, changedTouches))
     },
     restore: () => {
       for (const [name, descriptor] of previous) {
@@ -178,6 +192,117 @@ describe('fullscreen gestures', () => {
 
       expect(page.setBrightness).not.toHaveBeenCalled()
       expect(page.setVolumeIndex).not.toHaveBeenCalled()
+      expect(page.document.getElementById('pk-gesture-hud')).toBeNull()
+    } finally {
+      page.restore()
+    }
+  })
+})
+
+// A 1920 x 804 picture on a 1000 x 400 screen: whole, its scale is 1; filling
+// the screen, 1000 / (1920 × 400 / 804).
+describe('pinch and speed drag', () => {
+  type Page = ReturnType<typeof fullscreenPlayer>
+  const picture = (page: Page) => {
+    const video = page.document.querySelector('video')!
+    const box = { x: 0, y: 0, left: 0, top: 0, right: 1000, bottom: 400, width: 1000, height: 400 } as DOMRect
+    page.document.getElementById('player-container-id')!.getBoundingClientRect = () => box
+    // On the real page, the picture's box grows with its scale.
+    video.getBoundingClientRect = () => {
+      const grown = parseFloat(video.style.getPropertyValue('scale')) || 1
+      return { ...box, width: box.width * grown, height: box.height * grown, right: box.right * grown, bottom: box.bottom * grown } as DOMRect
+    }
+    Object.defineProperties(video, {
+      videoWidth: { value: 1920, configurable: true },
+      videoHeight: { value: 804, configurable: true },
+      playbackRate: { value: 1, writable: true, configurable: true },
+    })
+    return video
+  }
+  const touches = (points: [number, number][]): Touch[] =>
+    points.map(([clientX, clientY], identifier) => ({ identifier, clientX, clientY }))
+  const scale = (video: HTMLElement) => parseFloat(video.style.getPropertyValue('scale'))
+
+  test('a pinch takes the picture from filling the screen back to whole, then spreads it again', () => {
+    const page = fullscreenPlayer()
+    try {
+      page.settings.cadrageV2 = true
+      const video = picture(page)
+      setCadrageLevel(100)
+      page.fire('touchstart', touches([[350, 200], [550, 200]]))
+      page.fire('touchmove', touches([[400, 200], [500, 200]]))
+
+      expect(getCadrageLevel()).toBe(0)
+      expect(scale(video)).toBe(1)
+      const hud = readout(page)
+      expect(hud.className).toBe('ng-center ng-left ng-show')
+      expect(hud.icon).toBe('')
+      expect(hud.value).toBe('0%')
+      expect(hud.fill).toBe('0%|')
+
+      // One finger lifted: the player gets nothing until the other lifts too.
+      page.fire('touchend', touches([[400, 200]]), touches([[500, 200]]))
+      page.fire('touchmove', touches([[200, 200]]))
+      expect(getCadrageLevel()).toBe(0)
+      page.fire('touchend', [], touches([[200, 200]]))
+
+      page.fire('touchstart', touches([[450, 200], [550, 200]]))
+      page.fire('touchmove', touches([[400, 200], [600, 200]]))
+      expect(getCadrageLevel()).toBe(100)
+      expect(scale(video)).toBeCloseTo(1.046875, 6)
+      page.fire('touchend', [], touches([[400, 200], [600, 200]]))
+    } finally {
+      page.restore()
+    }
+  })
+
+  test('a sideways drag in the middle steps the speed, right to go faster', () => {
+    const page = fullscreenPlayer()
+    try {
+      const video = picture(page)
+      page.fire('touchstart', touches([[400, 200]]))
+      page.fire('touchmove', touches([[420, 202]]))
+      expect(page.setPlaybackRate).not.toHaveBeenCalled()
+      page.fire('touchmove', touches([[440, 203]]))
+      page.fire('touchmove', touches([[480, 204]]))
+      page.fire('touchmove', touches([[560, 204]]))
+      page.fire('touchend', [], touches([[560, 204]]))
+
+      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.25, 1.5])
+      expect(video.playbackRate).toBe(1.5)
+      const hud = readout(page)
+      expect(hud.className).toBe('ng-center ng-left ng-show')
+      expect(hud.value).toBe('1,5×')
+      expect(hud.fill).toBe('50%|')
+    } finally {
+      page.restore()
+    }
+  })
+
+  test('the player keeps a drag that heads up or down, starts in a side zone or on a screen edge', () => {
+    const page = fullscreenPlayer()
+    try {
+      picture(page)
+      page.swipe({ identifier: 1, clientX: 500, clientY: 200 }, { identifier: 1, clientX: 502, clientY: 260 })
+      page.swipe({ identifier: 1, clientX: 900, clientY: 200 }, { identifier: 1, clientX: 980, clientY: 204 })
+      page.swipe({ identifier: 1, clientX: 60, clientY: 20 }, { identifier: 1, clientX: 160, clientY: 22 })
+
+      expect(page.setPlaybackRate).not.toHaveBeenCalled()
+    } finally {
+      page.restore()
+    }
+  })
+
+  test('without the framing option, a pinch changes nothing', () => {
+    const page = fullscreenPlayer()
+    try {
+      const video = picture(page)
+      const before = video.style.getPropertyValue('scale')
+      page.fire('touchstart', touches([[350, 200], [550, 200]]))
+      page.fire('touchmove', touches([[250, 200], [650, 200]]))
+      page.fire('touchend', [], touches([[250, 200], [650, 200]]))
+
+      expect(video.style.getPropertyValue('scale')).toBe(before)
       expect(page.document.getElementById('pk-gesture-hud')).toBeNull()
     } finally {
       page.restore()

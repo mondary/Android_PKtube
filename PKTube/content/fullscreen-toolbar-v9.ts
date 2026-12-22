@@ -1,4 +1,4 @@
-import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
+import { CADRAGE_EVENT, cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
 import { readCastAudio } from './cast-audio'
 import { readCastCaptions } from './cast-captions'
 import { changeVolume, getVolumeControl } from './fullscreen-controls'
@@ -22,6 +22,15 @@ let refreshJob: any = 0
 let observer: MutationObserver | null = null
 let bar: HTMLElement | null = null
 let languagePanel: HTMLElement | null = null
+let framingRange: HTMLInputElement | null = null
+let framingValue: HTMLElement | null = null
+
+// The slider shows the level a pinch just set.
+function syncFraming() {
+  if (!framingRange || !framingValue) return
+  framingRange.value = String(getCadrageLevel())
+  framingValue.textContent = getCadrageLevel() + '%'
+}
 
 const enabled = () => (window.NouTube?.getSettings?.() as any)?.fullscreenToolbarV9 === true
 const fs = () => document.fullscreenElement || (document as any).webkitFullscreenElement
@@ -253,6 +262,8 @@ function create() {
       setCadrageLevel(next)
       value.textContent = Math.round(next) + '%'
     })
+    framingRange = range
+    framingValue = value
     framing.append(range, value)
     el.append(sep2, framing)
   }
@@ -340,6 +351,8 @@ function sync() {
     closeLanguages()
     bar?.remove()
     bar = null
+    framingRange = null
+    framingValue = null
   }
 }
 
@@ -363,6 +376,7 @@ function install() {
   document.addEventListener('fullscreenchange', onFullscreen)
   document.addEventListener('webkitfullscreenchange', onFullscreen)
   document.addEventListener('ratechange', onRate, true)
+  window.addEventListener(CADRAGE_EVENT, syncFraming)
   sync()
 }
 
@@ -379,6 +393,9 @@ function uninstall() {
   closeLanguages()
   bar?.remove()
   bar = null
+  framingRange = null
+  framingValue = null
+  window.removeEventListener(CADRAGE_EVENT, syncFraming)
   document.getElementById(ID + '-css')?.remove()
 }
 

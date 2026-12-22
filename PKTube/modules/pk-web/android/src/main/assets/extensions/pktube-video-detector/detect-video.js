@@ -88,8 +88,321 @@
     const next = candidates.find(video => !video.paused) || candidates[0]
     if (fullscreenPlayer === next) return
     players.get(fullscreenPlayer)?.postMessage(JSON.stringify({ kind: 'fullscreen-exit' }))
+    leaveFraming(fullscreenPlayer)
     fullscreenPlayer = next
-    if (next) players.get(next).postMessage(JSON.stringify({ kind: 'fullscreen' }))
+    if (next) {
+      players.get(next).postMessage(JSON.stringify({ kind: 'fullscreen' }))
+      enterFraming(next)
+    } else {
+      unbindGestures()
+    }
+  }
+  document.addEventListener('fullscreenchange', syncFullscreenPlayer)
+
+  // Two gestures on the player the page put in fullscreen, the YouTube player's
+  // (content/gestures-v9.ts): a pinch resizes the picture between whole and
+  // filling the screen, a sideways drag steps the speed. The listeners sit on
+  // the document, so they see the picture through the overlays sites put on it.
+  const framings = new WeakMap()
+  const SPEED_RATES = [1, 1.25, 1.5, 1.75, 2]
+  const SPEED_START_PX = 24
+  const SPEED_STEP_PX = 72
+  const CONTROL_SELECTOR = 'button,a,input,select,textarea,[role="button"],[role="slider"],[contenteditable="true"]'
+  const HUD_ID = 'pk-gesture-hud'
+  // The YouTube player's square gauge (content/gestures-v9.ts).
+  const HUD_CSS = `
+#pk-gesture-hud{position:absolute!important;z-index:2147483647!important;pointer-events:none!important;
+  display:flex!important;align-items:center!important;margin:0!important;border:0!important;box-shadow:none!important;
+  color:#fff!important;font-family:Arial,Helvetica,sans-serif!important;font-style:normal!important;font-weight:400!important;
+  line-height:normal!important;letter-spacing:0!important;text-transform:none!important;white-space:nowrap!important;
+  visibility:hidden!important;opacity:0!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;
+  gap:20px!important;padding:18px 26px!important;border-radius:18px!important;background:rgba(0,0,0,.8)!important}
+#pk-gesture-hud.ng-show{visibility:visible!important;opacity:1!important}
+#pk-gesture-hud .ng-percent{flex:0 0 auto!important;font-size:24px!important;font-weight:700!important;
+  line-height:28px!important;padding:0 18px!important}
+#pk-gesture-hud .ng-rail{position:relative!important;width:6px!important;height:110px!important;
+  border-radius:4px!important;background:rgba(255,255,255,.35)!important;overflow:hidden!important}
+#pk-gesture-hud .ng-fill{position:absolute!important;left:0!important;right:0!important;bottom:0!important;
+  background:rgba(255,255,255,.98)!important}
+`
+  let pinch
+  let speedDrag
+  let suppressClickUntil = 0
+  let hud
+  let hudTimer
+  let gesturesBound = false
+  // Where the first finger went down: the pinch starts with the second one.
+  let primary
+
+  const fullscreenVideo = () => (fullscreenPlayer?.isConnected ? fullscreenPlayer : null)
+  // A control the size of the whole picture (a paused player's play overlay) is
+  // the picture: the player is happy to have it back on a pinch. In media
+  // fullscreen the browser shows the video above the page, so the DOM's own hit
+  // testing points at the page underneath: what the touch landed on wins.
+  const onPicture = (touch, event) => {
+    const root = document.fullscreenElement
+    if (!root) return false
+    const landed = event?.target instanceof Element ? event.target : null
+    const node = landed && root.contains(landed) ? landed : document.elementFromPoint(touch.clientX, touch.clientY)
+    if (!(node instanceof Element) || !root.contains(node) || node.id === HUD_ID) return false
+    if (node.closest(CONTROL_SELECTOR)) {
+      const box = node.getBoundingClientRect()
+      const screen = root.getBoundingClientRect()
+      return box.width >= screen.width * 0.35 && box.height >= screen.height * 0.35
+    }
+    return true
+  }
+  const spanOf = (event) => Math.hypot(
+    event.touches[0].clientX - event.touches[1].clientX,
+    event.touches[0].clientY - event.touches[1].clientY,
+  )
+  // 0 shows the whole picture, 100 fills the screen; in between it grows from one to the other.
+  const restoreZoom = (video) => {
+    const framing = framings.get(video)
+    if (!framing) return
+    for (const [element, property, value, priority] of framing.saved.reverse()) {
+      if (value) element.style.setProperty(property, value, priority)
+      else element.style.removeProperty(property)
+    }
+    framing.saved = []
+  }
+  const setZoom = (video, level) => {
+    const framing = framings.get(video)
+    if (!framing) return
+    framing.zoom = Math.max(0, Math.min(100, level))
+    if (framing.zoom === 0) {
+      restoreZoom(video)
+      return
+    }
+    const root = document.fullscreenElement
+    // Once: the picture is laid out whole, free to grow past its box up to the fullscreen one.
+    if (!framing.saved.length) {
+      const remember = (element, property) => framing.saved.push([
+        element, property, element.style.getPropertyValue(property), element.style.getPropertyPriority(property),
+      ])
+      for (const property of ['object-fit', 'scale', 'transform-origin']) remember(video, property)
+      video.style.setProperty('object-fit', 'contain', 'important')
+      video.style.setProperty('transform-origin', 'center center', 'important')
+      for (let parent = video.parentElement; parent && parent !== root; parent = parent.parentElement) {
+        remember(parent, 'overflow')
+        parent.style.setProperty('overflow', 'visible', 'important')
+      }
+    }
+    // The box the picture has to fill: the screen when the browser shows the
+    // video itself fullscreen, its place in the page otherwise.
+    const fullscreenVideo = document.fullscreenElement === video
+    const box = fullscreenVideo
+      ? { width: window.innerWidth, height: window.innerHeight }
+      : video.getBoundingClientRect()
+    if (!(box.width > 0 && box.height > 0 && video.videoWidth > 0 && video.videoHeight > 0)) return
+    // The picture's shape next to its box's: how far showing it whole is from filling the screen.
+    const shape = (video.videoWidth / video.videoHeight) / (box.width / box.height)
+    video.style.setProperty('scale', String(1 + (Math.max(shape, 1 / shape) - 1) * framing.zoom / 100), 'important')
+  }
+  const rateLabel = (rate) => {
+    const french = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('fr')
+    return `${String(rate).replace('.', french ? ',' : '.')}×`
+  }
+  const showReadout = (value, level) => {
+    // The gauge sits over the picture even when the fullscreen element is the
+    // video itself: a video renders no children.
+    const root = document.fullscreenElement && (document.body || document.documentElement)
+    if (!root) return
+    if (!hud || hud.parentElement !== root) {
+      hud?.remove()
+      if (!document.getElementById(HUD_ID + '-css')) {
+        const style = document.createElement('style')
+        style.id = HUD_ID + '-css'
+        style.textContent = HUD_CSS
+        ;(document.head || document.documentElement).appendChild(style)
+      }
+      hud = document.createElement('div')
+      hud.id = HUD_ID
+      const percent = document.createElement('div')
+      percent.className = 'ng-percent'
+      const rail = document.createElement('div')
+      rail.className = 'ng-rail'
+      const fill = document.createElement('div')
+      fill.className = 'ng-fill'
+      rail.appendChild(fill)
+      hud.append(percent, rail)
+      root.appendChild(hud)
+    }
+    hud.className = 'ng-show'
+    hud.firstElementChild.textContent = value
+    hud.querySelector('.ng-fill').style.height = `${Math.max(0, Math.min(100, level))}%`
+    clearTimeout(hudTimer)
+    hudTimer = setTimeout(() => hud?.classList.remove('ng-show'), 1000)
+  }
+  // The browser hands the page pointer events alongside the touches: while a
+  // pinch or a speed drag is PKTube's, the player must see none of them, or it
+  // acts on the gesture itself (a site may leave fullscreen when it sees a pinch).
+  const onPointerGesture = (event) => {
+    if (event.pointerType !== 'touch') return
+    if (pinch || speedDrag?.active) {
+      event.stopImmediatePropagation()
+      return
+    }
+    if (event.type !== 'pointerdown') return
+    if (event.isPrimary) {
+      primary = { x: event.clientX, y: event.clientY }
+      return
+    }
+    const video = fullscreenVideo()
+    if (!video || !primary || !onPicture(primary, event) || !onPicture(event, event)) return
+    framings.get(video)?.cancelHold()
+    const framing = framings.get(video)
+    pinch = {
+      video,
+      span: Math.hypot(event.clientX - primary.x, event.clientY - primary.y),
+      level: framing?.zoom > 0 ? framing.zoom : framing?.mode === 1 ? 100 : 0,
+    }
+    event.stopImmediatePropagation()
+  }
+  const onGestureStart = (event) => {
+    speedDrag = undefined
+    const video = fullscreenVideo()
+    if (!video || !document.fullscreenElement) return
+    const touches = event.touches
+    if (touches.length === 2) {
+      // A third finger joins a pinch in progress: the touches stay PKTube's.
+      // The finger that just landed says where the pinch is.
+      if (pinch || !onPicture(touches[1] ?? touches[0], event)) return
+      framings.get(video)?.cancelHold()
+      const framing = framings.get(video)
+      pinch = { video, span: spanOf(event), level: framing?.zoom > 0 ? framing.zoom : framing?.mode === 1 ? 100 : 0 }
+      event.stopImmediatePropagation()
+      return
+    }
+    if (touches.length !== 1 || pinch || !onPicture(touches[0], event)) return
+    const rate = video.playbackRate > 0 ? video.playbackRate : 1
+    const rates = SPEED_RATES.includes(rate) ? SPEED_RATES : [...SPEED_RATES, rate].sort((a, b) => a - b)
+    speedDrag = {
+      video, id: touches[0].identifier, x: touches[0].clientX, y: touches[0].clientY, active: false, rates, index: rates.indexOf(rate),
+    }
+  }
+  const onGestureMove = (event) => {
+    const video = fullscreenVideo()
+    if (pinch) {
+      // Until both fingers lift, the touches stay PKTube's: the page never sees half a pinch.
+      if (event.cancelable) event.preventDefault()
+      event.stopImmediatePropagation()
+      if (pinch.video !== video || event.touches.length < 2 || !(pinch.span > 0)) return
+      // Doubling the distance between the fingers crosses the whole range, halving it too.
+      // Measured from the last position: at an end, reversing moves the picture back at once.
+      const span = spanOf(event)
+      pinch.level = Math.max(0, Math.min(100, pinch.level + 100 * Math.log2(span / pinch.span)))
+      pinch.span = span
+      setZoom(video, pinch.level)
+      showReadout(`${Math.round(pinch.level)}%`, pinch.level)
+      return
+    }
+    if (!speedDrag || speedDrag.video !== video) return
+    const touch = Array.from(event.touches).find(item => item.identifier === speedDrag.id)
+    if (!touch) {
+      speedDrag = undefined
+      return
+    }
+    const dx = touch.clientX - speedDrag.x
+    const dy = touch.clientY - speedDrag.y
+    if (!speedDrag.active) {
+      // Up or down is the page's, not a speed change.
+      if (Math.abs(dy) >= 7 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+        speedDrag = undefined
+        return
+      }
+      if (Math.abs(dx) < SPEED_START_PX || Math.abs(dx) <= Math.abs(dy) * 1.2) return
+      speedDrag.active = true
+      framings.get(video)?.cancelHold()
+    }
+    if (event.cancelable) event.preventDefault()
+    event.stopImmediatePropagation()
+    const rates = speedDrag.rates
+    // Half a step counts, the same way to the left as to the right.
+    const index = Math.max(0, Math.min(rates.length - 1, speedDrag.index + Math.trunc(dx / SPEED_STEP_PX + Math.sign(dx) / 2)))
+    const rate = rates[index]
+    if (video.playbackRate !== rate) video.playbackRate = rate
+    showReadout(rateLabel(rate), Math.round(((rate - rates[0]) / (rates[rates.length - 1] - rates[0])) * 100))
+  }
+  const onGestureEnd = (event) => {
+    if (pinch) {
+      if (event.cancelable) event.preventDefault()
+      event.stopImmediatePropagation()
+      if (event.touches.length) return
+      const { video } = pinch
+      pinch = undefined
+      suppressClickUntil = Date.now() + 350
+      // A pinch that reached an end of the range ends in the app's own display
+      // mode, whole or filling the screen, and the app follows it.
+      const framing = framings.get(video)
+      if (!framing) return
+      if (framing.zoom === 0 || framing.zoom === 100) {
+        const fit = framing.zoom === 100 ? 1 : 0
+        const follows = framing.mode !== fit
+        framing.show(fit)
+        if (follows) framing.report(fit)
+      } else if (framing.mode !== 0) {
+        // In between, the picture is shown whole and grown from there.
+        framing.mode = 0
+        framing.report(0)
+      }
+      return
+    }
+    if (!speedDrag?.active) return
+    speedDrag = undefined
+    if (event.cancelable) event.preventDefault()
+    event.stopImmediatePropagation()
+    suppressClickUntil = Date.now() + 350
+  }
+  const enterFraming = (video) => {
+    const framing = framings.get(video)
+    if (!framing) return
+    // A pinch on the picture must not zoom the page.
+    framing.touchAction = [video.style.getPropertyValue('touch-action'), video.style.getPropertyPriority('touch-action')]
+    video.style.setProperty('touch-action', 'none', 'important')
+    if (gesturesBound) return
+    // Non-passive only while a player is in fullscreen: this lets a pinch stop
+    // the page's own zoom without slowing every scroll of every page.
+    gesturesBound = true
+    document.addEventListener('touchmove', onGestureMove, { capture: true, passive: false })
+    document.addEventListener('touchend', onGestureEnd, { capture: true, passive: false })
+    document.addEventListener('touchcancel', onGestureEnd, { capture: true, passive: false })
+  }
+  const unbindGestures = () => {
+    if (!gesturesBound) return
+    gesturesBound = false
+    document.removeEventListener('touchmove', onGestureMove, true)
+    document.removeEventListener('touchend', onGestureEnd, true)
+    document.removeEventListener('touchcancel', onGestureEnd, true)
+  }
+  const leaveFraming = (video) => {
+    if (!video) return
+    const framing = framings.get(video)
+    setZoom(video, 0)
+    // Leaving fullscreen hands the picture back in its display mode.
+    if (framing?.mode !== undefined) framing.show(framing.mode)
+    if (framing?.touchAction) {
+      const [value, priority] = framing.touchAction
+      if (value) video.style.setProperty('touch-action', value, priority)
+      else video.style.removeProperty('touch-action')
+      framing.touchAction = undefined
+    }
+    pinch = undefined
+    speedDrag = undefined
+    hud?.remove()
+    hud = undefined
+    clearTimeout(hudTimer)
+  }
+  // A gesture's release must not click the page's player.
+  document.addEventListener('click', (event) => {
+    if (!suppressClickUntil || Date.now() > suppressClickUntil) return
+    suppressClickUntil = 0
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }, true)
+  document.addEventListener('touchstart', onGestureStart, { capture: true, passive: true })
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+    document.addEventListener(type, onPointerGesture, { capture: true, passive: true })
   }
   // What the page says about the media it plays, for the app's now playing
   // bar: a title, an artist and artwork. Sites rewrite these as they navigate,
@@ -155,6 +468,8 @@
       let lastWatchReport = ''
       let lastState = 0
       let originalFit
+      // What the pinch works from: the app's display mode, its level and the styles it replaced.
+      const framing = { mode: undefined, zoom: 0, saved: [], touchAction: undefined }
       let resumeAfterHandoff = false
       const focused = () => wanted || fullscreenPlayer === video
       const reported = () => focused() || watched
@@ -366,8 +681,16 @@
         for (const name of audibleEvents) video.removeEventListener(name, onAudible)
         unbindHold()
         restoreFit()
+        framings.delete(video)
         players.delete(video)
       })
+      // The app's display mode: the base the picture shows in, and that a pinch starts from.
+      const showMode = (mode) => {
+        framing.mode = mode
+        setZoom(video, 0)
+        originalFit ??= [video.style.getPropertyValue('object-fit'), video.style.getPropertyPriority('object-fit')]
+        video.style.setProperty('object-fit', ['contain', 'cover', 'fill'][mode] || 'contain', 'important')
+      }
       port.onMessage.addListener(({ action, value }) => {
         if (action === 'open' || action === 'attach') {
           wanted = true
@@ -379,6 +702,8 @@
         }
         if (action === 'release') {
           wanted = false
+          framing.mode = undefined
+          setZoom(video, 0)
           restoreFit()
         }
         // Followed by the app's now playing bar: it then reports its position
@@ -400,10 +725,8 @@
         if (action === 'return' || action === 'finish-handoff') {
           resumeAfterHandoff = false
         }
-        if (action === 'resize') {
-          originalFit ??= [video.style.getPropertyValue('object-fit'), video.style.getPropertyPriority('object-fit')]
-          video.style.setProperty('object-fit', ['contain', 'cover', 'fill'][value] || 'contain', 'important')
-        }
+        // A pinch between whole and filled keeps the display mode it started from.
+        if (action === 'resize' && (framing.mode !== value || framing.zoom === 0)) showMode(value)
         if (action === 'pause') video.pause()
         if (action === 'play') video.play().catch(() => {})
         if (action === 'start') {
@@ -456,6 +779,20 @@
       // A video can already be playing by the time the detector attaches.
       sendState(true)
       if (!video.paused && !video.ended) reportAudible()
+      // The pinch and the speed drag act from the document (see framings): they
+      // cancel a hold and settle the display mode an ended pinch leaves.
+      framings.set(video, Object.assign(framing, {
+        cancelHold: () => {
+          restoreHoldRate()
+          unbindActiveHold()
+        },
+        show: showMode,
+        report: (fit) => {
+          try {
+            port.postMessage(JSON.stringify({ kind: 'fit', fit }))
+          } catch { /* the port is closing */ }
+        },
+      }))
       // The hold gesture belongs to the page's player, whether or not PKTube
       // has attached its own controls.
       bindHold()

@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.176** · Android · arm64
+Version **2026.12.177** · Android · arm64
 
 On the phone, use **Audio** for volume and language or **CC** for subtitles in the YouTube fullscreen toolbar. The streaming player offers both menus in its top toolbar.
 
@@ -42,6 +42,7 @@ See the [changelog](CHANGELOG.md) for the release history.
 - **Now playing in the browser**: when media is out of view, a bar at the bottom shows its title and progress. Pause or resume without leaving the page. Tap the title to return to the media, or the cross to stop it.
 - In fullscreen, PK controls appear automatically over the site player and fold away to reveal the site's controls. They offer play/pause, speed (up to 2×), picture fit, brightness, volume and access to detected streams.
 - Hold a playing video to temporarily switch to 2×; release to restore its previous speed. Works in YouTube, Vidéocaster and the stream player.
+- Pinch the picture with two fingers to go from the whole picture to a screen filled edge to edge, and drag in the middle of the player to the right to speed up or to the left to slow down (from 1× to 2×). The same gestures in YouTube, in site players and in the stream player.
 - Open a compatible direct stream in the Android player to switch sources without leaving the player, or tap the **Chromecast** icon in the stream sheet to send it to the Cast device of your choice. Use the player buttons to choose speed, **zoom** (0–100%) and quality. Double-tap on the left or right to skip back or forward 10 s. **Data saver** uses the lowest bitrate offered by the source. The player keeps several minutes ahead (configurable up to 30 min), can keep downloaded data on disk and pre-downloads the rest of a started video. The progress bar shows the sections already loaded. Swipe on either side for brightness and volume: the zones (side, width, or none) are set in **Settings → PK options** with a player preview.
 - The gestures are set once for YouTube and the stream player alike: width and action of each zone, sensitivity from **÷4 to ×4** and gauges as a **centre square**, **side gauges** or **at the top**.
 - In **Settings → PK options**, choose between a cycling speed button and all speeds, and show or hide resolution and zoom in the stream player.

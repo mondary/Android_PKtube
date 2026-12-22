@@ -70,10 +70,13 @@ import expo.modules.pkweb.mediatracks.MediaTracks
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.ln
+import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlin.math.sqrt
 
 /** Full-screen player for the streams the browser detects; the page that hosted them is the referer. */
@@ -100,6 +103,11 @@ object PKVideoPlayer {
   // A drag becomes a gesture once it has gone this far without heading sideways.
   private const val GESTURE_START_DP = 7f
   private const val GESTURE_VERTICAL_DOMINANCE = 1.2f
+  // The speed drag, as in the YouTube player (lib/player-gestures.ts): a
+  // sideways move becomes a speed change past this distance, and each further
+  // 72 dp moves one speed.
+  private const val SPEED_DRAG_START_DP = 24f
+  private const val SPEED_DRAG_STEP_DP = 72f
 
   // The window brightness is linear, the system slider is not: half way on the
   // slider is about 0.07 for the window (Android's BrightnessUtils curve). The
@@ -548,32 +556,41 @@ object PKVideoPlayer {
       if (available <= 0) return
       sideFill.layoutParams = FrameLayout.LayoutParams(sideBarWidth, (available * level / 100f).toInt(), Gravity.BOTTOM)
     }
-    fun showGesture(icon: String, percent: Int, left: Boolean) {
-      val level = percent.coerceIn(0, 100)
+    // The readout of any gesture: an icon, a value and the level on the gauge.
+    fun showReadout(icon: String, value: String, level: Int, left: Boolean) {
+      val shown = if (icon.isEmpty()) View.GONE else View.VISIBLE
       when (hudStyle) {
         "sides" -> {
           sideIcon.text = icon
-          sideValue.text = "$level%"
+          sideIcon.visibility = shown
+          sideValue.text = value
           placeSideHud(left)
           if (sideRail.height > 0) paintSideFill(level) else sideRail.post { paintSideFill(level) }
           sideHud.visibility = View.VISIBLE
         }
         "top" -> {
           topIcon.text = icon
-          topValue.text = "$level%"
+          topIcon.visibility = shown
+          topValue.text = value
           topFill.layoutParams =
             FrameLayout.LayoutParams((topRailWidth * level / 100f).toInt(), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START)
           topHud.visibility = View.VISIBLE
         }
         else -> {
           hudIcon.text = icon
-          hudValue.text = level.toString()
+          hudIcon.visibility = shown
+          hudValue.text = value
           barFill.layoutParams = FrameLayout.LayoutParams(barWidth, (barHeight * level / 100f).toInt(), Gravity.BOTTOM)
           hud.visibility = View.VISIBLE
         }
       }
       root.removeCallbacks(hideHud)
       root.postDelayed(hideHud, 1_200)
+    }
+    fun showGesture(icon: String, percent: Int, left: Boolean) {
+      val level = percent.coerceIn(0, 100)
+      // The square shows the bare number, as the YouTube player's square does.
+      showReadout(icon, if (hudStyle == "center") level.toString() else "$level%", level, left)
     }
 
     val handler = Handler(Looper.getMainLooper())
@@ -1265,6 +1282,12 @@ object PKVideoPlayer {
       }
       return if (action == "brightness" || action == "volume") action to left else null
     }
+    // Clear of the screen edges Android keeps for itself.
+    fun inGestureArea(x: Float, y: Float): Boolean {
+      val edgeX = GESTURE_EDGE_X_DP * density
+      val edgeY = GESTURE_EDGE_Y_DP * density
+      return x >= edgeX && x <= view.width - edgeX && y >= edgeY && y <= view.height - edgeY
+    }
     // The player view sees the double tap before its own controls: with the
     // controller visible it would otherwise swallow the gesture.
     // Consecutive double-taps on the same side add up (+10, +20, +30...).
@@ -1312,6 +1335,20 @@ object PKVideoPlayer {
         rebuild()
       }
     }
+    // Pinch to resize and the speed drag, the YouTube player's
+    // (lib/player-gestures.ts): spreading the fingers twice as far crosses the
+    // whole zoom range; a second finger turns a swipe into a resize.
+    var pinchSpan = 0f
+    var pinchLevel = 0f
+    var pinchLeft = false
+    var dragIndex = -1
+    var dragX = 0f
+    var dragY = 0f
+    var dragActive = false
+    val speedStart = SPEED_DRAG_START_DP * density
+    val speedStep = SPEED_DRAG_STEP_DP * density
+    fun spanOf(event: MotionEvent): Float =
+      hypot((event.getX(0) - event.getX(1)).toDouble(), (event.getY(0) - event.getY(1)).toDouble()).toFloat()
     view.setOnTouchListener { _, event ->
       if (locked) return@setOnTouchListener true
       when (event.actionMasked) {
@@ -1322,10 +1359,62 @@ object PKVideoPlayer {
           volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
           swipe = if (options.gestures) swipeAt(event.x, event.y) else null
           moved = false
+          // The speed drag starts where no side gesture claims the touch.
+          dragIndex = if (swipe == null && inGestureArea(event.x, event.y)) RATES.indexOf(speed).coerceAtLeast(0) else -1
+          dragX = event.x
+          dragY = event.y
+          dragActive = false
           // Let the player view handle single taps: it shows and hides its bar.
           false
         }
+        MotionEvent.ACTION_POINTER_DOWN -> {
+          if (event.pointerCount != 2) return@setOnTouchListener false
+          pinchSpan = spanOf(event)
+          pinchLevel = zoom.toFloat()
+          pinchLeft = event.getX(0) + event.getX(1) < view.width
+          swipe = null
+          moved = false
+          dragIndex = -1
+          true
+        }
         MotionEvent.ACTION_MOVE -> {
+          if (pinchSpan > 0f) {
+            // The pinch lasts until the last finger lifts.
+            if (event.pointerCount >= 2) {
+              val span = spanOf(event)
+              // Doubling the distance between the fingers crosses the whole range, halving it too.
+              // Measured from the last position: at either end, reversing moves the picture back at once.
+              val level = (pinchLevel + 100f * log2(span / pinchSpan)).coerceIn(0f, 100f)
+              pinchSpan = span
+              pinchLevel = level
+              zoom = level.roundToInt()
+              applyZoom()
+              showReadout("", "$zoom %", zoom, pinchLeft)
+            }
+            return@setOnTouchListener true
+          }
+          if (dragIndex >= 0) {
+            val dx = event.x - dragX
+            val dy = event.y - dragY
+            if (!dragActive) {
+              // Up or down is the player's, not a speed change.
+              if (abs(dy) >= GESTURE_START_DP * density && abs(dy) > abs(dx) * GESTURE_VERTICAL_DOMINANCE) {
+                dragIndex = -1
+                return@setOnTouchListener false
+              }
+              if (abs(dx) < speedStart || abs(dx) <= abs(dy) * GESTURE_VERTICAL_DOMINANCE) return@setOnTouchListener false
+              dragActive = true
+            }
+            // Half a step counts, the same way to the left as to the right.
+            val index = (dragIndex + (dx / speedStep + sign(dx) / 2f).toInt()).coerceIn(0, RATES.lastIndex)
+            if (RATES[index] != speed) {
+              speed = RATES[index]
+              player.setPlaybackSpeed(speed)
+              rebuild()
+            }
+            showReadout("", rateLabel(speed, french), ((speed - 1f) * 100f).roundToInt(), dragX < view.width / 2f)
+            return@setOnTouchListener true
+          }
           val (action, left) = swipe ?: return@setOnTouchListener false
           val dy = event.y - startY
           // Until the finger has clearly gone up or down, the player view keeps
@@ -1350,10 +1439,20 @@ object PKVideoPlayer {
           }
           true
         }
-        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-          // A swipe is not a tap: it must not show or hide the controls at its end.
-          val swiped = moved
+        MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+          // The pinch is over once the last finger lifts.
+          if (pinchSpan > 0f) {
+            if (event.actionMasked == MotionEvent.ACTION_POINTER_UP && event.pointerCount > 1) return@setOnTouchListener true
+            pinchSpan = 0f
+            dragIndex = -1
+            view.isPressed = false
+            return@setOnTouchListener true
+          }
+          // A swipe or a drag is not a tap: neither may show or hide the controls at its end.
+          val swiped = moved || dragActive
           moved = false
+          dragActive = false
+          dragIndex = -1
           swipe = null
           if (!swiped) {
             false

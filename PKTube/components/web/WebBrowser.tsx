@@ -1802,6 +1802,13 @@ function WebBrowserPage({ open, mini, area, pageSize }: {
                   } catch { /* an older content script */ }
                   return
                 }
+                if (message.type === 'site-fit' && message.url) {
+                  // A pinch on the page's player that reached an end of its range sets the display mode with it.
+                  if (message.url === sitePlayerRef.current) {
+                    settings$.playerResizeMode.set(message.state === '1' ? 'zoom' : 'fit')
+                  }
+                  return
+                }
                 if ((message.type === 'site-fullscreen' || message.type === 'site-fullscreen-exit') && message.url) {
                   setTabs(current => current.map(entry => entry.id !== tab.id ? entry : {
                     ...entry,

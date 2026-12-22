@@ -121,8 +121,8 @@
     },
     "gestureZones": {
       "title": "Zones de gestes",
-      "editorHint": "Fais glisser les bords pour la largeur, touche une zone pour changer son geste. Le centre reste sans geste : sur YouTube, y glisser vers le bas quitte le plein écran.",
-      "middle": "Sans geste",
+      "editorHint": "Fais glisser les bords pour la largeur, touche une zone pour changer son geste. Au centre, un glissement vers la droite accélère et vers la gauche ralentit ; sur YouTube, vers le bas, il quitte le plein écran.",
+      "middle": "Vitesse",
       "reset": "Réinitialiser",
       "left": "Zone gauche",
       "right": "Zone droite",
@@ -169,7 +169,7 @@
     },
     "cadrageV2": {
       "label": "Cadrage vidéo",
-      "hint": "Curseur Cadrer/Remplir pour ajuster l'image sans la déformer."
+      "hint": "Pincez l'image ou utilisez le curseur Cadrer/Remplir pour l'ajuster sans la déformer."
     },
     "channelsFeed": "Flux des chaînes",
     "watchHistory": "Historique des visionnages",
@@ -503,13 +503,13 @@
     },
     "streamControls": {
       "speed": "Vitesses du lecteur de flux",
-      "speedHint": "Un bouton qui change de vitesse à chaque appui, ou toutes les vitesses.",
+      "speedHint": "Un bouton qui change de vitesse à chaque appui, ou toutes les vitesses. Un glissement au centre du lecteur change aussi la vitesse.",
       "cycle": "Multiclic",
       "all": "Toutes",
       "quality": "Afficher la résolution",
       "qualityHint": "Afficher Auto, Éco et les résolutions disponibles selon le flux.",
       "zoom": "Afficher le zoom",
-      "zoomHint": "Afficher le curseur de cadrage dans le lecteur de flux."
+      "zoomHint": "Afficher le curseur de cadrage dans le lecteur de flux. Pincer l'image le règle aussi."
     }
   },
   "sync": {

@@ -1,6 +1,8 @@
 const ID = 'pk-cadrage-v2'
 const STORE = 'nou-cadrage-preference'
 const SETTINGS_EVENT = 'noutube:settings'
+// Told whenever the level moves: the toolbar's slider follows a pinch.
+export const CADRAGE_EVENT = 'noutube:cadrage'
 
 let installed = false
 let level = 100
@@ -112,6 +114,7 @@ function choose(value: number) {
   } catch {}
   syncButtons()
   apply()
+  window.dispatchEvent(new window.Event(CADRAGE_EVENT))
 }
 
 function makeButton(label: string, fn: () => void) {

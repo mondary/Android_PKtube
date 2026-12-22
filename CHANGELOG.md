@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.177] - 2026-12-22
+
+### Added
+
+- **Gestes des lecteurs** : un pincement à deux doigts redimensionne l’image, de l’image entière à l’écran rempli. Un glissement au centre du lecteur vers la droite accélère et vers la gauche ralentit, de 1× à 2×. Les deux gestes fonctionnent dans YouTube, dans les lecteurs des sites et dans le lecteur de flux, avec leur jauge.
+
 ## [2026.12.176] - 2026-12-22
 
 ### Changed
