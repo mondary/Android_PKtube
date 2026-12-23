@@ -1,0 +1,4 @@
+<ul>
+<li>The floating button now shows only YouTube, YouTube Music, PK Vidéocaster and Settings by default.</li>
+<li>X, Instagram and Facebook are hidden by default and can be enabled in Settings → Network → Social networks.</li>
+</ul>

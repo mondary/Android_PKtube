@@ -488,6 +488,8 @@
     },
     "categoryNetwork": "Réseau",
     "categoryNetworkHint": "Proxy et services web.",
+    "socialNetworks": "Réseaux sociaux",
+    "socialNetworksHint": "Affiche X, Instagram et Facebook dans le bouton flottant. Masqués par défaut.",
     "maintenance": "Maintenance",
     "webDarkMode": {
       "label": "Apparence des sites",

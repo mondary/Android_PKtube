@@ -116,6 +116,9 @@ export interface SettingsSnapshot {
   // Pages saved from the PK Vidéocaster address bar.
   webBookmarks: FavoriteSite[]
   webServices: OptionalWebService[]
+  // 2026.12.179 hides X, Instagram and Facebook once; only an explicit
+  // activation in Settings shows them again.
+  pkWebServicesV1: boolean
   /** Colour of the floating service button; null keeps the default indigo. */
   webFabColor: string | null
   /** The floating button unfolds its services in an arc, or in a dock along its edge. */
@@ -508,6 +511,10 @@ export const normalizeSettings = <T extends Partial<SettingsSnapshot> | undefine
     data.pkDarkThemeV1 = true
     if (data.theme !== 'dark' && data.theme !== 'light') data.theme = 'dark'
   }
+  if (!data.pkWebServicesV1) {
+    data.pkWebServicesV1 = true
+    data.webServices = []
+  }
   if (typeof data.forceWebDarkMode !== 'boolean') {
     data.forceWebDarkMode = true
   }
@@ -634,6 +641,7 @@ export const getSettingsSnapshot = (value: Partial<Store> | undefined = settings
       )
     : [],
   webServices: sanitizeWebServices(value?.webServices),
+  pkWebServicesV1: true,
   webFabColor: normalizeWebFabColor(value?.webFabColor),
   webServiceMenuLayout: normalizeServiceMenuLayout(value?.webServiceMenuLayout),
   toolbarButtonOrder: sanitizeToolbarButtonOrder(value?.toolbarButtonOrder),
@@ -716,6 +724,7 @@ export const settings$ = observable<Store>({
   favoriteSites: defaultFavoriteSites,
   webBookmarks: [],
   webServices: sanitizeWebServices(undefined),
+  pkWebServicesV1: true,
   webFabColor: null,
   webServiceMenuLayout: 'arc',
   webFabPosition: { x: 1, y: 1 },

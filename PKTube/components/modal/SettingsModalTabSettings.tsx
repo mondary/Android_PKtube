@@ -447,8 +447,11 @@ export const SettingsNetworkContent = () => {
   return (
     <View className="pb-4">
       {isAndroid && (
-        <SettingsSection label={t('web.services')}>
+        <SettingsSection label={t('settings.socialNetworks')}>
           <View className={surfaceCls}>
+            <NouText className="border-b-2 border-zinc-100 px-4 py-3 text-sm leading-5 text-zinc-600 dark:border-zinc-950 dark:text-zinc-400">
+              {t('settings.socialNetworksHint')}
+            </NouText>
             {optionalWebServices.map((service, index) => (
               <SettingsToggleRow
                 key={service.id}

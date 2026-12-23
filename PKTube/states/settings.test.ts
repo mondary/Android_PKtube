@@ -213,6 +213,20 @@ describe('settings', () => {
     expect(custom?.showStarButtonInHeader).toBe(true)
   })
 
+  it('hides the social services by default and clears the old default once', () => {
+    expect(getSettingsSnapshot({}).webServices).toEqual([])
+    const migrated = normalizeSettings<Partial<SettingsSnapshot>>({
+      webServices: ['x', 'instagram', 'facebook'],
+    })
+    expect(migrated?.webServices).toEqual([])
+    expect(migrated?.pkWebServicesV1).toBe(true)
+    const kept = normalizeSettings<Partial<SettingsSnapshot>>({
+      pkWebServicesV1: true,
+      webServices: ['x'],
+    })
+    expect(kept?.webServices).toEqual(['x'])
+  })
+
   it('defaults the service menu to the arc and only accepts the dock', () => {
     expect(getSettingsSnapshot({}).webServiceMenuLayout).toBe('arc')
     const dock = normalizeSettings<Partial<SettingsSnapshot>>({ webServiceMenuLayout: 'dock' })

@@ -7,6 +7,7 @@ export const optionalWebServices = [
 export type OptionalWebService = typeof optionalWebServices[number]['id']
 
 export function sanitizeWebServices(value: unknown): OptionalWebService[] {
-  if (!Array.isArray(value)) return optionalWebServices.map((service) => service.id)
+  // Social networks are opt-in: hidden until enabled in Settings.
+  if (!Array.isArray(value)) return []
   return optionalWebServices.filter((service) => value.includes(service.id)).map((service) => service.id)
 }

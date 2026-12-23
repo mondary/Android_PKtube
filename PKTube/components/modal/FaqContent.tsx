@@ -25,8 +25,8 @@ const FAQ = [
   {
     q: { fr: 'À quoi sert le bouton flottant ?', en: 'What is the floating button for?' },
     a: {
-      fr: 'Il ouvre les services en éventail (YouTube, Music, PK Vidéocaster, vos réseaux) et les Paramètres. Il se déplace par glisser et garde sa position. X, Instagram et Facebook se masquent dans Réglages → Réseau → Services.',
-      en: 'It fans out the services (YouTube, Music, PK Vidéocaster, your networks) and Settings. Drag it anywhere, it keeps its spot. X, Instagram and Facebook can be hidden in Settings → Network → Services.',
+      fr: 'Il ouvre les services en éventail (YouTube, Music, PK Vidéocaster, vos réseaux si activés) et les Paramètres. Il se déplace par glisser et garde sa position. X, Instagram et Facebook sont masqués par défaut et s’activent dans Réglages → Réseau → Réseaux sociaux.',
+      en: 'It fans out the services (YouTube, Music, PK Vidéocaster, your networks if enabled) and Settings. Drag it anywhere, it keeps its spot. X, Instagram and Facebook are hidden by default and can be enabled in Settings → Network → Social networks.',
     },
   },
   {

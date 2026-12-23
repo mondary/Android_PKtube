@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.179] - 2026-12-23
+
+### Changed
+
+- **Services par défaut** : le bouton flottant n’affiche plus que YouTube, YouTube Music, PK Vidéocaster et Paramètres. X, Instagram et Facebook sont masqués par défaut et s’activent dans Réglages → Réseau → Réseaux sociaux.
+
 ## [2026.12.178] - 2026-12-23
 
 ### Fixed
