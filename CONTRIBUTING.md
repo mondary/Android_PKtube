@@ -1,77 +1,77 @@
-# Contributing
+# Contribuer à PKTube
 
-Thank you for your interest in contributing to [NouTube](https://github.com/nonbili/NouTube) !
+Merci de votre intérêt pour PKTube, l’application Android qui réunit YouTube sans publicité, le navigateur PK Vidéocaster, un lecteur universel de flux et la télécommande TV.
 
-Please read this guide before submitting changes.
+## Signaler un problème
 
-## Before you start
+Ouvrez une [issue](https://github.com/mondary/Android_PKtube/issues) en indiquant :
 
-Knowledge of JavaScript/TypeScript, React and ReactNative makes it easier to contribute to the project.
+- la version de PKTube (**Réglages → Vérifier la mise à jour**, ou **À propos**) ;
+- le modèle d’appareil et la version d’Android ;
+- les étapes pour reproduire et le résultat attendu ;
+- une capture ou un journal si possible.
 
-## Installation
+Vérifiez d’abord les issues existantes.
 
-Here you will find instructions to install NouTube.
+## Développement
 
-### Prerequisites
+### Prérequis
 
-- [bun](https://bun.com/docs/installation)
-- [Android SDK](https://developer.android.com/studio): if you want to build the android app
-- [Expo Go](https://play.google.com/store/apps/details?id=host.exp.exponent): if you want to use Expo Go on your phone
+- [Bun](https://bun.com/docs/installation)
+- [Android SDK](https://developer.android.com/studio) et JDK 17 pour l’application Android
+- Un émulateur ou un téléphone Android 8 ou plus récent
 
-### Installing the project
-
-- Clone the project:
-
-```shell
-git clone https://github.com/nonbili/NouTube.git 
-```
-
-- Install all dependencies:
+### Installer et lancer
 
 ```shell
+git clone https://github.com/mondary/Android_PKtube.git
+cd Android_PKtube/PKTube
 bun install
-```
-
-- Build in dev mode:
-
-```shell
 bun dev
 ```
 
-- Build the android app:
+Pour lancer l’application Android en variante debug :
 
 ```shell
 bun android
 ```
 
-### Troubleshooting
+Si Gradle ne trouve pas le SDK, définissez `ANDROID_HOME`, par exemple `export ANDROID_HOME=$HOME/Library/Android/sdk`.
 
-#### "Failed to resolve the Android SDK path..."
+### Construire l’APK
 
-Make sure that you have the android SDK installed and the environment variable set with the SDK location.
+Le script de page (`assets/scripts/main.bjs`) n’est pas régénéré par Gradle. Depuis `PKTube/` :
 
 ```shell
-export ANDROID_HOME=/home/john/Android/sdk
+bun run bundle
+cd android
+./gradlew assembleFullRelease -PreactNativeArchitectures=arm64-v8a
+```
+
+La construction, la signature et la publication des versions sont décrites dans [AGENTS.md](AGENTS.md). Les APK publiés sont signés localement : ne pas lancer le workflow GitHub de build après une release.
+
+### Tests
+
+```shell
+cd PKTube
+bun test
+```
+
+Pour les tests Kotlin du module navigateur :
+
+```shell
+cd PKTube/android
+./gradlew :pk-web:testFullDebugUnitTest
 ```
 
 ## Pull requests
 
-1. Use a dedicated branch for your work.
-2. Ensure that your code passes the lint check.
-3. Maintainers may request changes before merging.
+1. Travaillez sur une branche dédiée.
+2. Vérifiez les tests concernés, le typage et le serveur de langage si vous ajoutez des symboles exportés.
+3. Décrivez le comportement modifié et les vérifications réalisées.
 
-## Style guidelines
+## Convention de commits
 
-### Commits
+Format : `PREFIXE: description en minuscules`, avec les préfixes `ADD`, `FIX`, `REFACTO` ou `MAJ`. Toute modification de l’application incrémente la version (CalVer), synchronise `CHANGELOG.md` et le bandeau de version de `README.md` et `README_en.md`, puis est publiée.
 
-Your commits must:
-
-- Be meaningful
-- Refer the issue (if you are fixing an issue)
-
-Example: android(0.4.3): support sponsor block, fix #7
-
-## Labels
-
-Prefix your issues and PRs with labels to indicate their type such as:
-`[bug]`, `[enhancement]`, `[question]` etc...
+Soutenir PKTube sur [Ko-fi](https://ko-fi.com/pouark).

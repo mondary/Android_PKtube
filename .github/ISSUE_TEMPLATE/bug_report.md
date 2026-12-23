@@ -1,19 +1,29 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Signaler un problème dans PKTube
 title: ''
 labels: ''
 assignees: ''
 
 ---
 
-Please read [FAQ](https://oss.nonbili.jp/noutube/faq) and search for [existing issues](https://github.com/nonbili/NouTube/issues?q=is%3Aissue). 
+Merci de vérifier d’abord les [issues existantes](https://github.com/mondary/Android_PKtube/issues) et d’indiquer la version de PKTube (**Réglages → Vérifier la mise à jour**), le modèle d’appareil et la version d’Android.
 
----
+**Description du problème**
+Une description claire et concise du problème.
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**Étapes pour reproduire**
+1.
+2.
+3.
 
-**Additional context**
-- OS: [e.g. Android/Windows]
- - Version [e.g. 0.6.0]
+**Résultat attendu**
+Ce que vous attendiez.
+
+**Résultat obtenu**
+Ce qui s’est produit à la place.
+
+**Contexte**
+- Appareil et version d’Android :
+- Version de PKTube :
+- Capture ou journal (si possible) :
