@@ -1,39 +1,31 @@
 import { GESTURE_VERTICAL_DOMINANCE } from './gesture-zones'
-import { playbackRatesWith } from './playback-rate'
 
 // The two gestures every player shares: the YouTube page, a site's own player
 // and the stream player alike (content/gestures-v9.ts, the video detector's
 // script and PKVideoPlayer.kt each apply them).
 
 // A sideways drag becomes a speed change once it has clearly headed left or
-// right; each further 48 px moves one speed (0.1×), right to go faster.
+// right, then follows the finger: 48 px for 0.1×, to the nearest 0.001×.
+// The buttons keep the steps of playbackRates; the drag is not bound to them.
 export const SPEED_DRAG_START_PX = 24
-export const SPEED_DRAG_STEP_PX = 48
+export const SPEED_DRAG_RANGE_PX = 480
 
 /** True once a drag is long enough and heads left or right rather than up or down. */
 export function isSpeedDrag(dx: number, dy: number): boolean {
   return Math.abs(dx) >= SPEED_DRAG_START_PX && Math.abs(dx) > Math.abs(dy) * GESTURE_VERTICAL_DOMINANCE
 }
 
-/** The speeds a drag steps through: PKTube's, with the one the player set spliced in. */
-export const speedDragRates = playbackRatesWith
-
-/** The speed a drag has reached: one step for each 48 px, held at either end. */
-export function speedDragIndex(rates: readonly number[], from: number, dx: number): number {
-  if (!rates.length) return 0
-  return Math.min(rates.length - 1, Math.max(0, from + speedDragSteps(dx)))
+/** The speed a drag has reached from the one it started at, held between 1× and 2×. */
+export function speedDragRate(from: number, dx: number): number {
+  // The recognition distance is a dead zone, not a jump in speed.
+  const travel = Math.sign(dx) * Math.max(0, Math.abs(dx) - SPEED_DRAG_START_PX)
+  const rate = Math.round(from * 1000 + (travel / SPEED_DRAG_RANGE_PX) * 1000) / 1000
+  return Math.min(2, Math.max(1, rate))
 }
 
-/** Half a step counts, the same way to the left as to the right. */
-export function speedDragSteps(dx: number): number {
-  return Math.trunc(dx / SPEED_DRAG_STEP_PX + Math.sign(dx) / 2)
-}
-
-/** Where a speed sits on the gauge: 0 at the slowest, 100 at the fastest. */
-export function speedLevel(rates: readonly number[], rate: number): number {
-  const first = rates[0] ?? 1
-  const last = rates[rates.length - 1] ?? 1
-  return last > first ? Math.round(((rate - first) / (last - first)) * 100) : 0
+/** Where a speed sits on the gauge: 0 at 1×, 100 at 2×. */
+export function speedLevel(rate: number): number {
+  return Math.round((Math.min(2, Math.max(1, rate)) - 1) * 100)
 }
 
 /** "1.5×", with the decimal sign the player's other labels use. */

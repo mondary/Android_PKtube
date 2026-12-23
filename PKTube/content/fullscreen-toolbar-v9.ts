@@ -62,7 +62,7 @@ function refresh() {
   const allowed = qualityOptions()
   const current = selectedQuality ?? savedQuality()
   el.querySelectorAll('[data-rate]').forEach((b: any) => {
-    const active = Math.abs(rate - Number(b.dataset.rate)) < 0.025
+    const active = rate === Number(b.dataset.rate)
     b.classList.toggle('active', active)
     b.setAttribute('aria-pressed', String(active))
   })

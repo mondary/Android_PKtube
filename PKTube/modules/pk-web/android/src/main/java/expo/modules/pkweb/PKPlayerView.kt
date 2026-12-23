@@ -5,6 +5,9 @@ import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
 import androidx.media3.ui.PlayerView
+import kotlin.math.hypot
+
+internal const val PLAYER_SWIPE_START_DP = 7f
 
 /**
  * A player view that sees a double tap before its own controls do. With the
@@ -22,11 +25,15 @@ class PKPlayerView @JvmOverloads constructor(
 
   private var swallow = false
   private var longPressConsumed = false
+  private val swipeStart = PLAYER_SWIPE_START_DP * resources.displayMetrics.density
+  private var holdMoved = false
+  private var downX = 0f
+  private var downY = 0f
   private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
     override fun onDown(e: MotionEvent): Boolean = true
 
     override fun onLongPress(e: MotionEvent) {
-      longPressConsumed = onLongPressStart?.invoke() == true
+      longPressConsumed = !holdMoved && onLongPressStart?.invoke() == true
     }
 
     override fun onDoubleTap(e: MotionEvent): Boolean {
@@ -38,11 +45,21 @@ class PKPlayerView @JvmOverloads constructor(
 
   override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
     swallow = false
-    if (ev.actionMasked == MotionEvent.ACTION_DOWN) longPressConsumed = false
+    if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+      longPressConsumed = false
+      holdMoved = false
+      downX = ev.x
+      downY = ev.y
+    } else if (ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
+      (ev.actionMasked == MotionEvent.ACTION_MOVE && !holdMoved &&
+        hypot((ev.x - downX).toDouble(), (ev.y - downY).toDouble()) >= swipeStart)
+    ) {
+      holdMoved = true
+    }
     detector.onTouchEvent(ev)
     if (longPressConsumed) {
-      if (ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
-        // A second finger ends the hold and starts a pinch, never keeps 2×.
+      // A swipe or pinch takes over before the finger lifts.
+      if (holdMoved) {
         onLongPressEnd?.invoke()
         longPressConsumed = false
       } else if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {

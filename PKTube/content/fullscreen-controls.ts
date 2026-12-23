@@ -1,5 +1,5 @@
 import { formatPlaybackQuality, playbackQualities } from '../lib/playback-quality'
-import { formatPlaybackRate, playbackRatesWith } from '../lib/playback-rate'
+import { formatPlaybackRate, playbackRates } from '../lib/playback-rate'
 import { PIP_ICON_SVG } from './pip-icon'
 import { emit, nouPolicy, nouStorage, parseJson } from './utils'
 
@@ -415,7 +415,7 @@ function renderPanelContent(panel: HTMLElement) {
   const brightness = getCurrentBrightness()
   const volume = getVolumeControl()
 
-  const speedChips = playbackRatesWith(currentRate)
+  const speedChips = playbackRates
     .map((r) => chip('rate', String(r), formatPlaybackRate(r), r === currentRate))
     .join('')
   const qualityChips = getAvailableQualities()

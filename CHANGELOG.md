@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.180] - 2026-12-23
+
+### Changed
+
+- **Vitesses** : les boutons reviennent aux paliers 1× · 1,25× · 1,5× · 1,75× · 2×. Le glissement au centre du lecteur suit le doigt au millième (1,027× par exemple), de 1× à 2×, dans YouTube, dans les lecteurs des sites et dans le lecteur de flux.
+
+### Fixed
+
+- **Appui long 2×** : un doigt qui glisse met fin au 2× dès qu’il bouge, que l’appui long ait déjà démarré ou non, et le glissement continue normalement (luminosité, volume ou vitesse). Un doigt qui reste posé conserve le 2× jusqu’à ce qu’il se relève.
+
 ## [2026.12.179] - 2026-12-23
 
 ### Changed

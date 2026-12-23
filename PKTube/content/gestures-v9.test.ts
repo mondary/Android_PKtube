@@ -256,25 +256,68 @@ describe('pinch and speed drag', () => {
     }
   })
 
-  test('a sideways drag in the middle steps the speed, right to go faster', () => {
+  test('a sideways drag in the middle sets speeds between the presets', () => {
     const page = fullscreenPlayer()
     try {
       const video = picture(page)
       page.fire('touchstart', touches([[400, 200]]))
       page.fire('touchmove', touches([[420, 202]]))
       expect(page.setPlaybackRate).not.toHaveBeenCalled()
-      page.fire('touchmove', touches([[440, 203]]))
-      page.fire('touchmove', touches([[480, 204]]))
-      page.fire('touchmove', touches([[560, 204]]))
-      page.fire('touchend', [], touches([[560, 204]]))
+      page.fire('touchmove', touches([[430, 203]]))
+      page.fire('touchmove', touches([[437, 204]]))
+      page.fire('touchend', [], touches([[437, 204]]))
 
-      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.1, 1.2, 1.3])
-      expect(video.playbackRate).toBe(1.3)
+      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.013, 1.027])
+      expect(video.playbackRate).toBe(1.027)
       const hud = readout(page)
       expect(hud.className).toBe('ng-center ng-left ng-show')
-      expect(hud.value).toBe('1,3×')
-      expect(hud.fill).toBe('30%|')
+      expect(hud.value).toBe('1,027×')
+      expect(hud.fill).toBe('3%|')
     } finally {
+      page.restore()
+    }
+  })
+
+  test('a finger that moves once the hold has fired ends the 2×, and the swipe goes on', () => {
+    jest.useFakeTimers()
+    const page = fullscreenPlayer()
+    try {
+      const video = picture(page)
+      // Even if the finger stops mid-swipe, it must never start the hold.
+      page.fire('touchstart', touches([[100, 200]]))
+      page.fire('touchmove', touches([[100, 207]]))
+      jest.advanceTimersByTime(520)
+      expect(video.playbackRate).toBe(1)
+      page.fire('touchend', [], touches([[100, 207]]))
+      page.setBrightness.mockClear()
+
+      // In the brightness zone: the hold fires, then the finger goes up.
+      page.fire('touchstart', touches([[100, 200]]))
+      jest.advanceTimersByTime(520)
+      expect(video.playbackRate).toBe(2)
+      page.fire('touchmove', touches([[100, 193]]))
+      expect(video.playbackRate).toBe(1)
+      expect(page.setBrightness).toHaveBeenCalledTimes(1)
+      page.fire('touchend', [], touches([[100, 193]]))
+
+      // In the middle: the hold fires, then the finger slides right.
+      page.setPlaybackRate.mockClear()
+      page.fire('touchstart', touches([[500, 200]]))
+      jest.advanceTimersByTime(520)
+      expect(video.playbackRate).toBe(2)
+      page.fire('touchmove', touches([[600, 203]]))
+      expect(video.playbackRate).toBe(1.158)
+      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.158])
+      page.fire('touchend', [], touches([[600, 203]]))
+
+      // A finger that rests, then lifts without moving: the 2× lasts until it lifts.
+      video.playbackRate = 1
+      page.fire('touchstart', touches([[500, 200]]))
+      jest.advanceTimersByTime(520)
+      page.fire('touchend', [], touches([[500, 200]]))
+      expect(video.playbackRate).toBe(1)
+    } finally {
+      jest.useRealTimers()
       page.restore()
     }
   })

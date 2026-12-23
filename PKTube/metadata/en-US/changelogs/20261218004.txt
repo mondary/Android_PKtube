@@ -1,0 +1,4 @@
+<ul>
+<li>Speed buttons are back to the 1×, 1.25×, 1.5×, 1.75× and 2× steps. The speed gesture follows your finger to the nearest thousandth (1.027× for example) from 1× to 2×, in YouTube, in site players and in the stream player.</li>
+<li>A finger that slides ends the hold-to-2× as soon as it moves, whether the hold had already started or not, and the slide goes on as a normal gesture (brightness, volume or speed). A finger that stays still keeps 2× until it lifts.</li>
+</ul>

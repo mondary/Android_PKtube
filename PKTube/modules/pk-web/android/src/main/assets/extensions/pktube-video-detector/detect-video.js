@@ -101,12 +101,12 @@
 
   // Two gestures on the player the page put in fullscreen, the YouTube player's
   // (content/gestures-v9.ts): a pinch resizes the picture between whole and
-  // filling the screen, a sideways drag steps the speed. The listeners sit on
+  // filling the screen, a sideways drag changes the speed. The listeners sit on
   // the document, so they see the picture through the overlays sites put on it.
   const framings = new WeakMap()
-  const SPEED_RATES = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2]
+  const SWIPE_START_PX = 7
   const SPEED_START_PX = 24
-  const SPEED_STEP_PX = 48
+  const SPEED_RANGE_PX = 480
   const CONTROL_SELECTOR = 'button,a,input,select,textarea,[role="button"],[role="slider"],[contenteditable="true"]'
   const HUD_ID = 'pk-gesture-hud'
   // The YouTube player's square gauge (content/gestures-v9.ts).
@@ -281,9 +281,8 @@
     }
     if (touches.length !== 1 || pinch || !onPicture(touches[0], event)) return
     const rate = video.playbackRate > 0 ? video.playbackRate : 1
-    const rates = SPEED_RATES.includes(rate) ? SPEED_RATES : [...SPEED_RATES, rate].sort((a, b) => a - b)
     speedDrag = {
-      video, id: touches[0].identifier, x: touches[0].clientX, y: touches[0].clientY, active: false, rates, index: rates.indexOf(rate),
+      video, id: touches[0].identifier, x: touches[0].clientX, y: touches[0].clientY, active: false, from: rate,
     }
   }
   const onGestureMove = (event) => {
@@ -316,7 +315,7 @@
     const dy = touch.clientY - speedDrag.y
     if (!speedDrag.active) {
       // Up or down is the page's, not a speed change.
-      if (Math.abs(dy) >= 7 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+      if (Math.abs(dy) >= SWIPE_START_PX && Math.abs(dy) >= Math.abs(dx) * 1.2) {
         speedDrag = undefined
         return
       }
@@ -326,12 +325,10 @@
     }
     if (event.cancelable) event.preventDefault()
     event.stopImmediatePropagation()
-    const rates = speedDrag.rates
-    // Half a step counts, the same way to the left as to the right.
-    const index = Math.max(0, Math.min(rates.length - 1, speedDrag.index + Math.trunc(dx / SPEED_STEP_PX + Math.sign(dx) / 2)))
-    const rate = rates[index]
+    const travel = Math.sign(dx) * Math.max(0, Math.abs(dx) - SPEED_START_PX)
+    const rate = Math.max(1, Math.min(2, Math.round(speedDrag.from * 1000 + (travel / SPEED_RANGE_PX) * 1000) / 1000))
     if (video.playbackRate !== rate) video.playbackRate = rate
-    showReadout(rateLabel(rate), Math.round(((rate - rates[0]) / (rates[rates.length - 1] - rates[0])) * 100))
+    showReadout(rateLabel(rate), Math.round((rate - 1) * 100))
   }
   const onGestureEnd = (event) => {
     if (pinch) {
@@ -596,8 +593,16 @@
         video.removeEventListener('touchend', onHoldEndActive, true)
         video.removeEventListener('touchcancel', onHoldEndActive, true)
       }
+      const holdMoved = (touches) => touches.length !== 1 ||
+        Math.hypot(touches[0].clientX - holdX, touches[0].clientY - holdY) >= SWIPE_START_PX
       const onHoldMoveActive = (event) => {
         if (!holdActive) return
+        if (holdMoved(event.touches)) {
+          suppressClickUntil = Date.now() + 350
+          restoreHoldRate()
+          unbindActiveHold()
+          return
+        }
         if (event.cancelable) event.preventDefault()
         event.stopImmediatePropagation()
       }
@@ -610,13 +615,7 @@
         unbindActiveHold()
       }
       const onHoldMove = (event) => {
-        if (!holdTimer) return
-        if (event.touches.length !== 1) {
-          restoreHoldRate()
-          return
-        }
-        const touch = event.touches[0]
-        if (Math.hypot(touch.clientX - holdX, touch.clientY - holdY) > 12) restoreHoldRate()
+        if (holdTimer && holdMoved(event.touches)) restoreHoldRate()
       }
       const onHoldEnd = () => {
         // The active (non-passive) listener does the real work during a hold.

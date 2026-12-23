@@ -1,6 +1,7 @@
 import {
   GESTURE_EDGE_X_PX,
   GESTURE_EDGE_Y_PX,
+  GESTURE_START_PX,
   GESTURE_VERTICAL_DOMINANCE,
   gestureSeekSeconds,
   gestureTargetAt,
@@ -14,7 +15,7 @@ import {
   type GestureSide,
 } from '../lib/gesture-zones'
 import { createLongPressSpeedController } from '../lib/long-press-speed'
-import { createPinchZoom, formatSpeed, isSpeedDrag, speedDragIndex, speedDragRates, speedLevel } from '../lib/player-gestures'
+import { createPinchZoom, formatSpeed, isSpeedDrag, speedDragRate, speedLevel } from '../lib/player-gestures'
 import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
 
 const HUD_ID = 'pk-gesture-hud'
@@ -35,9 +36,9 @@ let blockClick: any = null
 let heldVideo: HTMLVideoElement | null = null
 let holdStart = { x: 0, y: 0 }
 let suppressHoldClickUntil = 0
-// A pinch resizes the picture; a sideways drag in the middle steps the speed.
+// A pinch resizes the picture; a sideways drag in the middle changes the speed.
 let pinch: { side: GestureSide } | null = null
-let drag: { id: number; x: number; y: number; active: boolean; rates: number[]; index: number; side: GestureSide } | null = null
+let drag: { id: number; x: number; y: number; active: boolean; from: number; side: GestureSide } | null = null
 // Where the first finger went down: the pinch starts with the second one.
 let primary: { x: number; y: number } | null = null
 const pinchZoom = createPinchZoom()
@@ -261,17 +262,13 @@ function onHoldTouchStart(event: TouchEvent) {
 
 function onHoldTouchMove(event: TouchEvent) {
   if (!heldVideo) return
-  if (!holdSpeed.active) {
-    if (event.touches.length !== 1) {
-      holdSpeed.cancel()
-      heldVideo = null
-      return
-    }
-    const touch = event.touches[0]
-    if (Math.hypot(touch.clientX - holdStart.x, touch.clientY - holdStart.y) > 12) {
-      holdSpeed.cancel()
-      heldVideo = null
-    }
+  // A finger that moves is a swipe starting: the hold ends at once, fired or
+  // not, and the swipe goes on as if no finger had rested.
+  const touch = event.touches[0]!
+  if (Math.hypot(touch.clientX - holdStart.x, touch.clientY - holdStart.y) >= GESTURE_START_PX) {
+    if (holdSpeed.active) suppressHoldClickUntil = Date.now() + 350
+    holdSpeed.cancel()
+    heldVideo = null
     return
   }
   if (holdSpeed.active) {
@@ -365,8 +362,7 @@ function onPictureTouchStart(e: TouchEvent) {
   const side = freeAt(t.clientX, t.clientY)
   if (!side) return
   const rate = video()?.playbackRate || 1
-  const rates = speedDragRates(rate)
-  drag = { id: t.identifier, x: t.clientX, y: t.clientY, active: false, rates, index: rates.indexOf(rate), side }
+  drag = { id: t.identifier, x: t.clientX, y: t.clientY, active: false, from: rate, side }
 }
 
 function onPictureTouchMove(e: TouchEvent) {
@@ -408,7 +404,7 @@ function onPictureTouchMove(e: TouchEvent) {
   }
   if (e.cancelable) e.preventDefault()
   e.stopImmediatePropagation()
-  const rate = drag.rates[speedDragIndex(drag.rates, drag.index, dx)]
+  const rate = speedDragRate(drag.from, dx)
   const v = video()
   if (v && v.playbackRate !== rate) {
     try {
@@ -416,7 +412,7 @@ function onPictureTouchMove(e: TouchEvent) {
     } catch {}
     v.playbackRate = rate
   }
-  paintReadout('', formatSpeed(rate, ','), speedLevel(drag.rates, rate), drag.side, sanitizeGestureHud(settings().gestureHud))
+  paintReadout('', formatSpeed(rate, ','), speedLevel(rate), drag.side, sanitizeGestureHud(settings().gestureHud))
 }
 
 function onPictureTouchEnd(e: TouchEvent, cancelled: boolean) {

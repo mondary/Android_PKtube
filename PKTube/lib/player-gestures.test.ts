@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { createPinchZoom, formatSpeed, isSpeedDrag, speedDragIndex, speedDragRates, speedDragSteps, speedLevel } from './player-gestures'
+import { createPinchZoom, formatSpeed, isSpeedDrag, speedDragRate, speedLevel } from './player-gestures'
 
 describe('speed drag', () => {
   test('waits for a clear sideways move', () => {
@@ -11,27 +11,22 @@ describe('speed drag', () => {
     expect(isSpeedDrag(60, 49)).toBe(true)
   })
 
-  test('moves one tenth of speed per step, right to go faster, and stops at both ends', () => {
-    const rates = speedDragRates(1)
-    expect(rates).toEqual([1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2])
-    expect(speedDragIndex(rates, 0, 23)).toBe(0)
-    expect(speedDragIndex(rates, 0, 24)).toBe(1)
-    expect(speedDragIndex(rates, 0, 1000)).toBe(10)
-    expect(speedDragIndex(rates, 10, -23)).toBe(10)
-    expect(speedDragIndex(rates, 10, -24)).toBe(9)
-    expect(speedDragIndex(rates, 5, -1000)).toBe(0)
-    expect(speedDragSteps(71)).toBe(1)
-    expect(speedDragSteps(72)).toBe(2)
-    expect(speedDragSteps(-71)).toBe(-1)
-    expect(speedDragSteps(-72)).toBe(-2)
+  test('starts without a jump and follows the finger to the nearest thousandth', () => {
+    expect(speedDragRate(1, 24)).toBe(1)
+    expect(speedDragRate(1, 29)).toBe(1.01)
+    expect(speedDragRate(1, 30)).toBe(1.013)
+    expect(speedDragRate(1, 37)).toBe(1.027)
+    expect(speedDragRate(1.027, -29)).toBe(1.017)
+    expect(speedDragRate(1.25, 1000)).toBe(2)
+    expect(speedDragRate(2, -1000)).toBe(1)
   })
 
-  test('keeps the speed the page set itself in its list', () => {
-    const rates = speedDragRates(1.15)
-    expect(rates).toEqual([1, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2])
-    expect(speedDragIndex(rates, rates.indexOf(1.15), 24)).toBe(rates.indexOf(1.2))
-    expect(speedLevel(rates, 1.1)).toBe(10)
-    expect(speedLevel(speedDragRates(1), 1.5)).toBe(50)
+  test('starts from any speed, on a step or set by the page itself', () => {
+    expect(speedDragRate(1.15, 96)).toBe(1.3)
+    expect(speedLevel(1)).toBe(0)
+    expect(speedLevel(1.37)).toBe(37)
+    expect(speedLevel(1.5)).toBe(50)
+    expect(speedLevel(2)).toBe(100)
   })
 
   test('labels the speed with the decimal sign the player uses', () => {
