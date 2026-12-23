@@ -10,9 +10,9 @@
 |---|---|---|---|---|
 | Hero | YouTube + navigateur + lecteur, un seul mini-lecteur | Captures 01, 02, 03 | Entrée en timeline, parallaxe légère des téléphones | Un seul téléphone, titre réduit |
 | Preuve | Zéro pub, hors connexion, un mini-lecteur | Texte | Reveal au scroll | Colonnes empilées |
-| 01 YouTube | YouTube sans compromis | Capture 01 (recherche Big Buck Bunny) | Reveal du texte et de la capture | Empilé |
-| 02 PK Vidéocaster | Un navigateur qui lit tout | Capture 02 (favoris CinePulse, Coflix, FS3) | Reveal, contraste papier | Empilé |
-| 03 Mini-lecteur | Une seule vidéo, sans doublon | Capture 03 (mini sur PK Vidéocaster) | Étapes activées au scroll, téléphone parallaxe | Pas de pin, étapes empilées |
+| 01 YouTube | YouTube sans compromis | Capture 01 (Big Buck Bunny en lecture) | Reveal du texte et de la capture | Empilé |
+| 02 PK Vidéocaster | Un navigateur qui lit tout | Capture 02 (flux détecté dans la page) | Reveal, contraste papier | Empilé |
+| 03 Mini-lecteur | Une seule vidéo, sans doublon | Capture 03 (barre lecture en cours sur PK Vidéocaster) | Étapes activées au scroll, téléphone parallaxe | Pas de pin, étapes empilées |
 | 04 Lecteur | Le lecteur qui s’adapte | Boutons UI (schéma) | Reveal des panneaux | Une colonne |
 | 05 Voiture | La voiture aussi | Panneau illustratif (pas de capture Android Auto disponible) | Reveal | Une colonne |
 | 06 Réglages | Vos réglages | Chips UI | Reveal | Une colonne |
@@ -20,11 +20,13 @@
 
 ## Captures
 
-- `screenshots/01-youtube.png` : recherche « Big Buck Bunny » dans PKTube (émulateur Android, données réelles).
-- `screenshots/02-videocaster.png` : accueil PK Vidéocaster, favoris CinePulse / Coflix / FS3 (favori de test supprimé avant capture).
-- Cette capture montre encore l’ancien carrousel de la 2026.12.49 ; refaire une capture réelle du nouvel accueil avant toute nouvelle publication de la landing.
-- `screenshots/03-mini-player.png` : mini-lecteur d’une vidéo YouTube au-dessus de l’accueil PK Vidéocaster.
-- Pas de capture Android Auto : l’écran voiture n’est pas disponible sur l’émulateur ; la section utilise un panneau illustratif, sans prétendre à une capture.
+- `screenshots/01-youtube.png` : lecture de Big Buck Bunny dans PKTube (émulateur Android 2026.12.181, contenu réel).
+- `screenshots/02-videocaster.png` : page de démonstration CINE servie en local, flux détecté et lu dans PK Vidéocaster (émulateur 2026.12.181).
+- `screenshots/03-now-playing.png` : barre « lecture en cours » en bas d’une page PK Vidéocaster (émulateur 2026.12.181).
+- `screenshots/04-cast-remote.png` : télécommande Cast sombre reliée à PKTube TV (volume, langues, sous-titres, vitesse, résolution, avance du tampon).
+- `screenshots/05-player-gestures.png` : lecteur Android pendant le geste de vitesse (1,14×).
+- `screenshots/06-pktube-tv.png` : écran d’accueil de PKTube TV (émulateur TV 1280×720, 2026.12.175).
+- Aucune capture Android Auto : l’écran voiture n’est pas disponible sur l’émulateur ; la section utilise un panneau illustratif.
 
 ## Réception
 

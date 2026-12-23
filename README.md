@@ -81,7 +81,10 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 
 ## Captures
 
-<img src="PKTube/store/screenshots/01-youtube.png" width="240" alt="YouTube sans publicité dans PKTube"> <img src="PKTube/store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster et ses sites favoris"> <img src="PKTube/store/screenshots/03-mini-player.png" width="240" alt="Mini-lecteur d’une vidéo YouTube">
+<img src="PKTube/store/screenshots/01-youtube.png" width="240" alt="Big Buck Bunny en lecture dans YouTube sur PKTube"> <img src="PKTube/store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster lit un flux détecté dans une page de streaming"> <img src="PKTube/store/screenshots/03-now-playing.png" width="240" alt="Barre de lecture en cours en bas de l’écran">
+<img src="PKTube/store/screenshots/04-cast-remote.png" width="240" alt="Télécommande Cast sombre : volume, langues, sous-titres et résolution"> <img src="PKTube/store/screenshots/05-player-gestures.png" width="240" alt="Jauge de vitesse au geste dans le lecteur Android"> <img src="PKTube/store/screenshots/06-pktube-tv.png" width="240" alt="Écran d’accueil de PKTube TV">
+
+De gauche à droite et de haut en bas : YouTube sans publicité, un flux lu dans PK Vidéocaster, la barre « lecture en cours », la télécommande Cast sombre sur PKTube TV, le geste de vitesse du lecteur Android et l’accueil de PKTube TV.
 
 La page de présentation, la bannière et le kit média vivent dans [`PKTube/store/`](PKTube/store/index.html). L’historique des versions est dans le [changelog](CHANGELOG.md).
 

@@ -81,7 +81,10 @@ See the [changelog](CHANGELOG.md) for the release history.
 
 ## Screenshots
 
-<img src="PKTube/store/screenshots/01-youtube.png" width="240" alt="Ad-free YouTube in PKTube"> <img src="PKTube/store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster and its favourite sites"> <img src="PKTube/store/screenshots/03-mini-player.png" width="240" alt="YouTube video mini player">
+<img src="PKTube/store/screenshots/01-youtube.png" width="240" alt="Big Buck Bunny playing in YouTube on PKTube"> <img src="PKTube/store/screenshots/02-videocaster.png" width="240" alt="PK Vidéocaster plays a detected stream in the page"> <img src="PKTube/store/screenshots/03-now-playing.png" width="240" alt="Now playing bar at the bottom of the screen">
+<img src="PKTube/store/screenshots/04-cast-remote.png" width="240" alt="Dark Cast remote: volume, languages, subtitles and resolution"> <img src="PKTube/store/screenshots/05-player-gestures.png" width="240" alt="Speed gesture readout in the Android player"> <img src="PKTube/store/screenshots/06-pktube-tv.png" width="240" alt="PKTube TV home screen">
+
+Left to right, top to bottom: ad-free YouTube, a stream played in PK Vidéocaster, the now playing bar, the dark Cast remote on PKTube TV, the Android player’s speed gesture and the PKTube TV home screen.
 
 The presentation page, banner and media kit live in [`PKTube/store/`](PKTube/store/index.html). See the [changelog](CHANGELOG.md) for the release history.
 
