@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.media3.ui.PlayerView
 import kotlin.math.hypot
 
@@ -29,19 +30,24 @@ class PKPlayerView @JvmOverloads constructor(
   private var holdMoved = false
   private var downX = 0f
   private var downY = 0f
+  private val holdDelay = ViewConfiguration.getLongPressTimeout().toLong().coerceAtLeast(800L)
+  private val startHold = Runnable {
+    if (isAttachedToWindow) longPressConsumed = onLongPressStart?.invoke() == true
+  }
   private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
     override fun onDown(e: MotionEvent): Boolean = true
-
-    override fun onLongPress(e: MotionEvent) {
-      longPressConsumed = !holdMoved && onLongPressStart?.invoke() == true
-    }
 
     override fun onDoubleTap(e: MotionEvent): Boolean {
       onDoubleTap?.invoke(e.x)
       swallow = true
       return true
     }
-  })
+  }).apply { setIsLongpressEnabled(false) }
+
+  override fun onDetachedFromWindow() {
+    removeCallbacks(startHold)
+    super.onDetachedFromWindow()
+  }
 
   override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
     swallow = false
@@ -50,13 +56,18 @@ class PKPlayerView @JvmOverloads constructor(
       holdMoved = false
       downX = ev.x
       downY = ev.y
+      removeCallbacks(startHold)
     } else if (ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
       (ev.actionMasked == MotionEvent.ACTION_MOVE && !holdMoved &&
         hypot((ev.x - downX).toDouble(), (ev.y - downY).toDouble()) >= swipeStart)
     ) {
       holdMoved = true
+      removeCallbacks(startHold)
+    } else if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+      removeCallbacks(startHold)
     }
     detector.onTouchEvent(ev)
+    if (ev.actionMasked == MotionEvent.ACTION_DOWN && !swallow) postDelayed(startHold, holdDelay)
     if (longPressConsumed) {
       // A swipe or pinch takes over before the finger lifts.
       if (holdMoved) {

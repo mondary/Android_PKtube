@@ -86,7 +86,7 @@ object PKVideoPlayer {
   private const val PLAYER_MEDIA_CHANNEL = "pk-player-media"
   private const val PLAYER_MEDIA_TAG = "pk-player-media"
   private const val PLAYER_MEDIA_ID = 424244
-  // Fixed buttons; the drag follows the finger to the nearest 0.001×.
+  // Fixed buttons; the drag follows the finger to the nearest 0.01×.
   private val RATES = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
   // The corner player keeps the size and the room of the app's other mini players.
   private const val MINI_MARGIN_DP = 12f
@@ -1377,6 +1377,12 @@ object PKVideoPlayer {
           pinchLeft = event.getX(0) + event.getX(1) < view.width
           swipe = null
           moved = false
+          if (dragActive && speed != dragFrom) {
+            speed = dragFrom
+            player.setPlaybackSpeed(speed)
+            dragChanged = true
+          }
+          dragActive = false
           dragFrom = -1f
           true
         }
@@ -1410,7 +1416,7 @@ object PKVideoPlayer {
             }
             // Skip the recognition distance so starting the gesture does not jump in speed.
             val travel = sign(dx) * (abs(dx) - speedStart).coerceAtLeast(0f)
-            val rate = ((dragFrom * 1000f + travel / speedRange * 1000f).roundToInt() / 1000f).coerceIn(1f, 2f)
+            val rate = (((dragFrom + travel / speedRange) * 100f).roundToInt() / 100f).coerceIn(1f, 2f)
             if (rate != speed) {
               speed = rate
               player.setPlaybackSpeed(speed)

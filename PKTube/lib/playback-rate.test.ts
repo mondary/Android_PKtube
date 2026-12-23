@@ -20,6 +20,6 @@ describe('playback rates', () => {
   it('formats rates without trailing zeros', () => {
     expect(formatPlaybackRate(1)).toBe('1x')
     expect(formatPlaybackRate(1.25)).toBe('1.25x')
-    expect(formatPlaybackRate(1.013)).toBe('1.013x')
+    expect(formatPlaybackRate(1.013)).toBe('1.01x')
   })
 })

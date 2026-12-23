@@ -135,9 +135,22 @@
   let primary
   // A second finger anywhere cancels a pending hold-to-2×: a pinch is never a speed change.
   const holdStoppers = new Set()
+  let multiTouch = false
+  const cancelMultiTouchHold = () => {
+    multiTouch = true
+    for (const stop of holdStoppers) stop()
+  }
   document.addEventListener('touchstart', (event) => {
-    if (event.touches.length > 1) for (const stop of holdStoppers) stop()
+    if (event.touches.length > 1) cancelMultiTouchHold()
   }, { capture: true, passive: true })
+  for (const type of ['touchend', 'touchcancel']) {
+    document.addEventListener(type, (event) => {
+      if (!event.touches.length) {
+        multiTouch = false
+        primary = undefined
+      }
+    }, { capture: true, passive: true })
+  }
 
   const fullscreenVideo = () => (fullscreenPlayer?.isConnected ? fullscreenPlayer : null)
   // A control the size of the whole picture (a paused player's play overlay) is
@@ -242,9 +255,26 @@
   // The browser hands the page pointer events alongside the touches: while a
   // pinch or a speed drag is PKTube's, the player must see none of them, or it
   // acts on the gesture itself (a site may leave fullscreen when it sees a pinch).
+  const beginPinch = (video, span) => {
+    const framing = framings.get(video)
+    const rate = speedDrag?.video === video ? speedDrag.from : video.playbackRate
+    speedDrag = undefined
+    pinch = { video, span, rate, level: framing?.zoom > 0 ? framing.zoom : framing?.mode === 1 ? 100 : 0 }
+    keepPinchSpeed()
+  }
+  const keepPinchSpeed = (event) => {
+    if (!pinch || (event && event.target !== pinch.video) || pinch.video.playbackRate === pinch.rate) return
+    pinch.video.playbackRate = pinch.rate
+    event?.stopImmediatePropagation()
+  }
+  document.addEventListener('ratechange', keepPinchSpeed, true)
   const onPointerGesture = (event) => {
     if (event.pointerType !== 'touch') return
-    if (pinch || speedDrag?.active) {
+    const secondFinger = event.type === 'pointerdown' && !event.isPrimary
+    if (secondFinger && primary) {
+      for (const stop of holdStoppers) stop()
+    }
+    if (pinch || (speedDrag?.active && !secondFinger)) {
       event.stopImmediatePropagation()
       return
     }
@@ -255,31 +285,25 @@
     }
     const video = fullscreenVideo()
     if (!video || !primary || !onPicture(primary, event) || !onPicture(event, event)) return
-    framings.get(video)?.cancelHold()
-    const framing = framings.get(video)
-    pinch = {
-      video,
-      span: Math.hypot(event.clientX - primary.x, event.clientY - primary.y),
-      level: framing?.zoom > 0 ? framing.zoom : framing?.mode === 1 ? 100 : 0,
-    }
+    beginPinch(video, Math.hypot(event.clientX - primary.x, event.clientY - primary.y))
     event.stopImmediatePropagation()
   }
   const onGestureStart = (event) => {
-    speedDrag = undefined
     const video = fullscreenVideo()
     if (!video || !document.fullscreenElement) return
     const touches = event.touches
-    if (touches.length === 2) {
-      // A third finger joins a pinch in progress: the touches stay PKTube's.
-      // The finger that just landed says where the pinch is.
-      if (pinch || !onPicture(touches[1] ?? touches[0], event)) return
-      framings.get(video)?.cancelHold()
-      const framing = framings.get(video)
-      pinch = { video, span: spanOf(event), level: framing?.zoom > 0 ? framing.zoom : framing?.mode === 1 ? 100 : 0 }
+    if (pinch) {
       event.stopImmediatePropagation()
       return
     }
-    if (touches.length !== 1 || pinch || !onPicture(touches[0], event)) return
+    if (touches.length === 2) {
+      if (!onPicture(touches[1], event)) return
+      beginPinch(video, spanOf(event))
+      event.stopImmediatePropagation()
+      return
+    }
+    speedDrag = undefined
+    if (touches.length !== 1 || multiTouch || !onPicture(touches[0], event)) return
     const rate = video.playbackRate > 0 ? video.playbackRate : 1
     speedDrag = {
       video, id: touches[0].identifier, x: touches[0].clientX, y: touches[0].clientY, active: false, from: rate,
@@ -291,6 +315,7 @@
       // Until both fingers lift, the touches stay PKTube's: the page never sees half a pinch.
       if (event.cancelable) event.preventDefault()
       event.stopImmediatePropagation()
+      keepPinchSpeed()
       if (pinch.video !== video || event.touches.length < 2 || !(pinch.span > 0)) return
       // Doubling the distance between the fingers crosses the whole range, halving it too.
       // Measured from the last position: at an end, reversing moves the picture back at once.
@@ -302,7 +327,7 @@
       return
     }
     if (!speedDrag || speedDrag.video !== video) return
-    if (event.touches.length !== 1) {
+    if (multiTouch || event.touches.length !== 1) {
       speedDrag = undefined
       return
     }
@@ -326,7 +351,7 @@
     if (event.cancelable) event.preventDefault()
     event.stopImmediatePropagation()
     const travel = Math.sign(dx) * Math.max(0, Math.abs(dx) - SPEED_START_PX)
-    const rate = Math.max(1, Math.min(2, Math.round(speedDrag.from * 1000 + (travel / SPEED_RANGE_PX) * 1000) / 1000))
+    const rate = Math.max(1, Math.min(2, Math.round((speedDrag.from + travel / SPEED_RANGE_PX) * 100) / 100))
     if (video.playbackRate !== rate) video.playbackRate = rate
     showReadout(rateLabel(rate), Math.round((rate - 1) * 100))
   }
@@ -335,6 +360,7 @@
       if (event.cancelable) event.preventDefault()
       event.stopImmediatePropagation()
       if (event.touches.length) return
+      keepPinchSpeed()
       const { video } = pinch
       pinch = undefined
       suppressClickUntil = Date.now() + 350
@@ -555,14 +581,11 @@
         holdTimer = undefined
         if (holdActive && holdRate !== 2) video.playbackRate = holdRate
         holdActive = false
+        unbindActiveHold()
       }
       const onHoldStart = (event) => {
         if (!(video instanceof HTMLVideoElement)) return
-        if (event.touches.length !== 1) {
-          restoreHoldRate()
-          return
-        }
-        if (video.paused || video.ended) return
+        if (multiTouch || event.touches.length !== 1 || video.paused || video.ended) return
         const path = event.composedPath()
         if (path.some(node => node instanceof Element && node.matches('button,a,input,select,textarea,[role="button"]'))) return
         holdX = event.touches[0].clientX
@@ -570,11 +593,11 @@
         holdRate = video.playbackRate > 0 ? video.playbackRate : 1
         holdTimer = setTimeout(() => {
           holdTimer = undefined
-          if (!video.isConnected || video.paused || video.ended) return
+          if (multiTouch || !video.isConnected || video.paused || video.ended) return
           holdActive = true
           if (holdRate !== 2) video.playbackRate = 2
           bindActiveHold()
-        }, 450)
+        }, 800)
       }
       let activeBound = false
       const bindActiveHold = () => {
@@ -600,7 +623,6 @@
         if (holdMoved(event.touches)) {
           suppressClickUntil = Date.now() + 350
           restoreHoldRate()
-          unbindActiveHold()
           return
         }
         if (event.cancelable) event.preventDefault()
@@ -612,7 +634,6 @@
         event.stopImmediatePropagation()
         suppressClickUntil = Date.now() + 350
         restoreHoldRate()
-        unbindActiveHold()
       }
       const onHoldMove = (event) => {
         if (holdTimer && holdMoved(event.touches)) restoreHoldRate()
@@ -629,12 +650,13 @@
         event.stopImmediatePropagation()
       }
       const onHoldContextMenu = (event) => {
-        if (!holdActive) return
+        // Prevent Android's earlier hold menu from cancelling the input.
+        if (!holdTimer && !holdActive) return
         event.preventDefault()
         event.stopImmediatePropagation()
       }
       // The passive listeners are harmless for scrolling; the non-passive
-      // ones are added only after a 450 ms hold (see bindActiveHold).
+      // ones are added only after the hold takes effect (see bindActiveHold).
       let holdBound = false
       const bindHold = () => {
         if (holdBound) return
@@ -653,7 +675,6 @@
         if (!holdBound) return
         holdBound = false
         holdStoppers.delete(restoreHoldRate)
-        unbindActiveHold()
         video.removeEventListener('touchstart', onHoldStart, true)
         video.removeEventListener('touchmove', onHoldMove, true)
         video.removeEventListener('touchend', onHoldEnd, true)
@@ -797,10 +818,7 @@
       // The pinch and the speed drag act from the document (see framings): they
       // cancel a hold and settle the display mode an ended pinch leaves.
       framings.set(video, Object.assign(framing, {
-        cancelHold: () => {
-          restoreHoldRate()
-          unbindActiveHold()
-        },
+        cancelHold: restoreHoldRate,
         show: showMode,
         report: (fit) => {
           try {

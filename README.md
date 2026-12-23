@@ -2,7 +2,7 @@
 
 [Français](README.md) · [English](README_en.md)
 
-Version **2026.12.180** · Android · arm64
+Version **2026.12.181** · Android · arm64
 
 Sur le téléphone, en plein écran YouTube, ouvrez **Audio** pour régler le volume et choisir la voix, ou **CC** pour les sous-titres. Le lecteur de streaming propose aussi les deux menus dans sa barre supérieure.
 
@@ -41,7 +41,7 @@ Voir le [changelog](CHANGELOG.md) pour l’historique des versions.
 - **Lecture en cours dans le navigateur** : quand le média n’est plus à l’écran, une barre en bas affiche son titre et sa progression. Elle permet de mettre en pause ou de reprendre sans quitter la page. Touchez le titre pour revenir au média, ou la croix pour arrêter.
 - En plein écran, les commandes PK s’affichent automatiquement par-dessus le lecteur du site et se replient pour laisser accès à ses commandes. Elles donnent accès à la lecture/pause, à la vitesse (jusqu’à 2×), au cadrage, à la luminosité, au volume et aux flux détectés.
 - Maintenez le doigt sur une vidéo en lecture pour passer temporairement à 2× ; relâchez pour retrouver la vitesse précédente. Fonctionne dans YouTube, Vidéocaster et le lecteur de flux.
-- Pincez l’image à deux doigts pour passer de l’image entière à l’écran rempli, et glissez au centre du lecteur vers la droite pour accélérer ou vers la gauche pour ralentir : la vitesse suit le doigt au millième, de 1× à 2×, tandis que les boutons gardent les paliers 1, 1,25, 1,5, 1,75 et 2. Les mêmes gestes dans YouTube, dans les lecteurs des sites et dans le lecteur de flux ; un second doigt ou un doigt qui glisse n’est jamais pris pour l’appui long 2×.
+- Pincez l’image à deux doigts pour passer de l’image entière à l’écran rempli, et glissez au centre du lecteur vers la droite pour accélérer ou vers la gauche pour ralentir : la vitesse suit le doigt au centième, de 1× à 2×, tandis que les boutons gardent les paliers 1, 1,25, 1,5, 1,75 et 2. Les mêmes gestes dans YouTube, dans les lecteurs des sites et dans le lecteur de flux ; un second doigt ou un doigt qui glisse n’est jamais pris pour l’appui long 2×.
 - Ouvrez un flux direct compatible dans le lecteur Android pour changer de source sans quitter le lecteur, ou touchez l’icône **Chromecast** de la feuille des flux pour l’envoyer sur l’appareil Cast de votre choix. Choisissez la vitesse, le **zoom** (0–100 %) et la qualité avec les boutons du lecteur. Un double appui à gauche ou à droite recule ou avance de 10 s. **Éco** utilise le débit le plus bas proposé par la source. Le lecteur garde plusieurs minutes d’avance (réglable jusqu’à 30 min), peut garder les données téléchargées sur le disque et pré-télécharger la suite d’une vidéo commencée. La barre de progression montre les portions déjà chargées. Glissez sur les côtés pour la luminosité et le volume : les zones (côté, largeur, ou aucune) se règlent dans **Paramètres → Options PK** avec un aperçu du lecteur.
 - Les gestes se règlent une seule fois pour YouTube et le lecteur de flux : largeur et geste de chaque zone, sensibilité de **÷4 à ×4** et jauges au choix, **carré central**, **latérales** ou **en haut**.
 - Dans **Paramètres → Options PK**, choisissez les vitesses du lecteur de flux en multiclic ou toutes visibles, et affichez ou masquez la résolution et le zoom.

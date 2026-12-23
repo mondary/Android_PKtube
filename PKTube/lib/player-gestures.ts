@@ -5,7 +5,7 @@ import { GESTURE_VERTICAL_DOMINANCE } from './gesture-zones'
 // script and PKVideoPlayer.kt each apply them).
 
 // A sideways drag becomes a speed change once it has clearly headed left or
-// right, then follows the finger: 48 px for 0.1×, to the nearest 0.001×.
+// right, then follows the finger: 48 px for 0.1×, to the nearest 0.01×.
 // The buttons keep the steps of playbackRates; the drag is not bound to them.
 export const SPEED_DRAG_START_PX = 24
 export const SPEED_DRAG_RANGE_PX = 480
@@ -19,7 +19,7 @@ export function isSpeedDrag(dx: number, dy: number): boolean {
 export function speedDragRate(from: number, dx: number): number {
   // The recognition distance is a dead zone, not a jump in speed.
   const travel = Math.sign(dx) * Math.max(0, Math.abs(dx) - SPEED_DRAG_START_PX)
-  const rate = Math.round(from * 1000 + (travel / SPEED_DRAG_RANGE_PX) * 1000) / 1000
+  const rate = Math.round((from + travel / SPEED_DRAG_RANGE_PX) * 100) / 100
   return Math.min(2, Math.max(1, rate))
 }
 

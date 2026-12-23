@@ -11,12 +11,12 @@ describe('speed drag', () => {
     expect(isSpeedDrag(60, 49)).toBe(true)
   })
 
-  test('starts without a jump and follows the finger to the nearest thousandth', () => {
+  test('starts without a jump and follows the finger to the nearest hundredth', () => {
     expect(speedDragRate(1, 24)).toBe(1)
     expect(speedDragRate(1, 29)).toBe(1.01)
-    expect(speedDragRate(1, 30)).toBe(1.013)
-    expect(speedDragRate(1, 37)).toBe(1.027)
-    expect(speedDragRate(1.027, -29)).toBe(1.017)
+    expect(speedDragRate(1, 30)).toBe(1.01)
+    expect(speedDragRate(1, 37)).toBe(1.03)
+    expect(speedDragRate(1.03, -29)).toBe(1.02)
     expect(speedDragRate(1.25, 1000)).toBe(2)
     expect(speedDragRate(2, -1000)).toBe(1)
   })

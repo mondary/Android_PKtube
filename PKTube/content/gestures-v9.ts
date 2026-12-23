@@ -37,10 +37,11 @@ let heldVideo: HTMLVideoElement | null = null
 let holdStart = { x: 0, y: 0 }
 let suppressHoldClickUntil = 0
 // A pinch resizes the picture; a sideways drag in the middle changes the speed.
-let pinch: { side: GestureSide } | null = null
+let pinch: { side: GestureSide; video: HTMLVideoElement; rate: number } | null = null
 let drag: { id: number; x: number; y: number; active: boolean; from: number; side: GestureSide } | null = null
-// Where the first finger went down: the pinch starts with the second one.
-let primary: { x: number; y: number } | null = null
+let primary: PointerEvent | null = null
+let firstTouch: { touch: Touch; video: HTMLVideoElement; rate: number } | null = null
+let pageCancel: Event | null = null
 const pinchZoom = createPinchZoom()
 const holdSpeed = createLongPressSpeedController((rate) => {
   if (!heldVideo?.isConnected) return
@@ -288,6 +289,13 @@ function onHoldTouchEnd(event: TouchEvent) {
   heldVideo = null
 }
 
+function onHoldContextMenu(event: Event) {
+  // Android may open its context menu before our single-finger timer expires.
+  if (!heldVideo && !pinch) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
+
 function onHoldClick(event: MouseEvent) {
   if (!suppressHoldClickUntil || Date.now() > suppressHoldClickUntil) return
   suppressHoldClickUntil = 0
@@ -300,6 +308,47 @@ function paintLevel(kind: GestureKind, pct: number, side: GestureSide, style: Ge
   paintReadout(kind === 'volume' ? '♪' : '☀', style === 'center' ? String(level) : `${level}%`, pct, side, style)
 }
 
+function cancelPageInput(target: EventTarget | null, event: Event) {
+  pageCancel = event
+  try {
+    target?.dispatchEvent(event)
+  } finally {
+    pageCancel = null
+  }
+}
+
+function startPinch(span: number, side: GestureSide) {
+  const v = video()
+  if (!v) return false
+  gesture = null
+  pinchZoom.start(span, getCadrageLevel())
+  pinch = { side, video: v, rate: firstTouch?.video === v ? firstTouch.rate : v.playbackRate }
+
+  // The page already saw finger one on the picture. End its input sequence
+  // before hiding finger two and its release, or its own hold timer stays armed.
+  if (primary && window.PointerEvent) {
+    cancelPageInput(primary.target, new window.PointerEvent('pointercancel', {
+      bubbles: true, composed: true, pointerId: primary.pointerId, pointerType: 'touch',
+      isPrimary: true, clientX: primary.clientX, clientY: primary.clientY,
+    }))
+  }
+  if (firstTouch && window.TouchEvent) {
+    cancelPageInput(firstTouch.touch.target, new window.TouchEvent('touchcancel', {
+      bubbles: true, composed: true, changedTouches: [firstTouch.touch],
+    }))
+  }
+  keepPinchSpeed()
+  return true
+}
+
+function keepPinchSpeed(event?: Event) {
+  if (!pinch || (event && event.target !== pinch.video) || pinch.video.playbackRate === pinch.rate) return
+  // Some players change the media directly despite a cancelled input sequence.
+  // Don't let their transient speed reach PKTube's persisted playback rate.
+  pinch.video.playbackRate = pinch.rate
+  event?.stopImmediatePropagation()
+}
+
 function spanOf(e: TouchEvent) {
   return Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY)
 }
@@ -309,7 +358,7 @@ function spanOf(e: TouchEvent) {
 // acts on the gesture itself (YouTube leaves fullscreen when it sees a pinch).
 function onPointerGesture(event: Event) {
   const e = event as PointerEvent
-  if (e.pointerType !== 'touch') return
+  if (event === pageCancel || e.pointerType !== 'touch') return
   if (e.type === 'pointerdown' && !e.isPrimary) {
     // A second finger never holds at 2× and never slides the speed: it is a
     // pinch or the page's own gesture, wherever the pinch can start.
@@ -323,16 +372,14 @@ function onPointerGesture(event: Event) {
   }
   if (e.type !== 'pointerdown') return
   if (e.isPrimary) {
-    primary = { x: e.clientX, y: e.clientY }
+    primary = e
     return
   }
   // The pinch starts with the second finger: the player never sees it.
   if (!primary || !cadrageEnabled()) return
-  if (!onPicture(primary.x, primary.y) || !onPicture(e.clientX, e.clientY)) return
-  gesture = null
-  pinchZoom.start(Math.hypot(e.clientX - primary.x, e.clientY - primary.y), getCadrageLevel())
-  pinch = { side: primary.x + e.clientX < innerWidth ? 'left' : 'right' }
-  e.stopImmediatePropagation()
+  if (!onPicture(primary.clientX, primary.clientY) || !onPicture(e.clientX, e.clientY)) return
+  if (startPinch(Math.hypot(e.clientX - primary.clientX, e.clientY - primary.clientY),
+    primary.clientX + e.clientX < innerWidth ? 'left' : 'right')) e.stopImmediatePropagation()
 }
 
 // Two fingers resize the picture over the framing slider's range: whole at
@@ -345,20 +392,25 @@ function onPictureTouchStart(e: TouchEvent) {
     heldVideo = null
     drag = null
   }
-  if (
-    e.touches.length === 2 && !pinch && cadrageEnabled() &&
-    onPicture(e.touches[0]!.clientX, e.touches[0]!.clientY) && onPicture(e.touches[1]!.clientX, e.touches[1]!.clientY)
-  ) {
-    gesture = null
-    pinchZoom.start(spanOf(e), getCadrageLevel())
-    pinch = { side: e.touches[0]!.clientX + e.touches[1]!.clientX < innerWidth ? 'left' : 'right' }
+  if (pinch) {
     e.stopImmediatePropagation()
     return
   }
+  if (
+    e.touches.length === 2 && cadrageEnabled() &&
+    onPicture(e.touches[0]!.clientX, e.touches[0]!.clientY) && onPicture(e.touches[1]!.clientX, e.touches[1]!.clientY)
+  ) {
+    if (startPinch(spanOf(e), e.touches[0]!.clientX + e.touches[1]!.clientX < innerWidth ? 'left' : 'right')) {
+      e.stopImmediatePropagation()
+      return
+    }
+  }
   drag = null
-  if (e.touches.length !== 1 || pinch) return
-  onHoldTouchStart(e)
+  if (e.touches.length !== 1) return
   const t = e.touches[0]!
+  const v = onPicture(t.clientX, t.clientY) ? video() : null
+  firstTouch = v ? { touch: t, video: v, rate: v.playbackRate } : null
+  onHoldTouchStart(e)
   const side = freeAt(t.clientX, t.clientY)
   if (!side) return
   const rate = video()?.playbackRate || 1
@@ -370,6 +422,7 @@ function onPictureTouchMove(e: TouchEvent) {
     // Until both fingers lift, the touches stay PKTube's: the player never sees half a pinch.
     if (e.cancelable) e.preventDefault()
     e.stopImmediatePropagation()
+    keepPinchSpeed()
     if (e.touches.length < 2) return
     const level = Math.round(pinchZoom.move(spanOf(e)))
     if (level !== getCadrageLevel()) setCadrageLevel(level)
@@ -416,10 +469,16 @@ function onPictureTouchMove(e: TouchEvent) {
 }
 
 function onPictureTouchEnd(e: TouchEvent, cancelled: boolean) {
+  if (e === pageCancel) return
+  if (!e.touches.length) {
+    primary = null
+    firstTouch = null
+  }
   if (pinch) {
     if (e.cancelable) e.preventDefault()
     e.stopImmediatePropagation()
     if (e.touches.length) return
+    keepPinchSpeed()
     pinch = null
     if (!cancelled) suppressHoldClickUntil = Date.now() + 350
     hide()
@@ -614,6 +673,8 @@ function onFullscreenChange() {
   heldVideo = null
   gesture = null
   pinch = null
+  primary = null
+  firstTouch = null
   drag = null
   pointer = null
   lastTap = null
@@ -675,6 +736,8 @@ export function installGesturesV9() {
     window.addEventListener(type, onPointerGesture, { capture: true, passive: true })
   }
   window.addEventListener('click', onHoldClick, true)
+  window.addEventListener('contextmenu', onHoldContextMenu, true)
+  window.addEventListener('ratechange', keepPinchSpeed, true)
   document.addEventListener('fullscreenchange', onFullscreenChange)
   document.addEventListener('webkitfullscreenchange', onFullscreenChange)
   syncOptions()

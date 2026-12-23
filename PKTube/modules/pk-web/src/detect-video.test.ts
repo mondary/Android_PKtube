@@ -175,10 +175,10 @@ describe('site player gestures', () => {
 
       page.fire('touchstart', touches([[400, 200]]))
       page.fire('touchmove', touches([[430, 201]]))
-      expect(page.video.playbackRate).toBe(1.013)
+      expect(page.video.playbackRate).toBe(1.01)
       page.fire('touchmove', touches([[437, 201]]))
-      expect(page.video.playbackRate).toBe(1.027)
-      expect(page.player.ownerDocument.querySelector('#pk-gesture-hud .ng-percent')!.textContent).toBe('1.027×')
+      expect(page.video.playbackRate).toBe(1.03)
+      expect(page.player.ownerDocument.querySelector('#pk-gesture-hud .ng-percent')!.textContent).toBe('1.03×')
       page.fire('touchend', [], touches([[437, 201]]))
       // The release of a gesture must not click the page's player.
       const click = new (page.player.ownerDocument.defaultView!.Event)('click', { bubbles: true, cancelable: true })
@@ -195,7 +195,11 @@ describe('site player gestures', () => {
     try {
       Object.defineProperty(page.video, 'paused', { value: false, writable: true, configurable: true })
       page.fire('touchstart', touches([[400, 200]]))
-      jest.advanceTimersByTime(520)
+      jest.advanceTimersByTime(510)
+      const menu = new (page.player.ownerDocument.defaultView!.Event)('contextmenu', { bubbles: true, cancelable: true })
+      page.video.dispatchEvent(menu)
+      expect(menu.defaultPrevented).toBe(true)
+      jest.advanceTimersByTime(340)
       expect(page.video.playbackRate).toBe(2)
       // The second finger lands away from the video: the hold ends, no speed change.
       page.landOn(page.player.querySelector('button')!)
@@ -210,6 +214,32 @@ describe('site player gestures', () => {
     }
   })
 
+  test('a slow second finger prevents the 2× and protects the speed through the end of the pinch', () => {
+    jest.useFakeTimers()
+    const page = sitePlayer()
+    try {
+      page.fullscreen(page.player)
+      page.video.playbackRate = 1.35
+      page.fire('touchstart', touches([[500, 140]]))
+      jest.advanceTimersByTime(510)
+      expect(page.video.playbackRate).toBe(1.35)
+      page.fire('touchstart', touches([[500, 140], [500, 240]]))
+      jest.advanceTimersByTime(350)
+      page.fire('touchmove', touches([[500, 90], [500, 290]]))
+      expect(scaleOf(page.video)).toBeCloseTo(FILL, 5)
+      expect(page.video.playbackRate).toBe(1.35)
+      page.fire('touchend', touches([[500, 90]]), touches([[500, 290]]))
+      page.video.playbackRate = 2
+      page.video.dispatchEvent(new (page.player.ownerDocument.defaultView!.Event)('ratechange', { bubbles: true }))
+      expect(page.video.playbackRate).toBe(1.35)
+      page.fire('touchend', [], touches([[500, 90]]))
+      expect(page.video.playbackRate).toBe(1.35)
+    } finally {
+      jest.useRealTimers()
+      page.restore()
+    }
+  })
+
   test('a finger that moves once the hold has fired ends the 2×, and the swipe goes on to the page', () => {
     jest.useFakeTimers()
     const page = sitePlayer()
@@ -217,14 +247,14 @@ describe('site player gestures', () => {
       Object.defineProperty(page.video, 'paused', { value: false, writable: true, configurable: true })
       page.fire('touchstart', touches([[400, 200]]))
       page.fire('touchmove', touches([[400, 207]]))
-      jest.advanceTimersByTime(520)
+      jest.advanceTimersByTime(850)
       expect(page.video.playbackRate).toBe(1)
       page.fire('touchend', [], touches([[400, 207]]))
 
       const reached: string[] = []
       page.player.ownerDocument.addEventListener('touchmove', () => reached.push('page'))
       page.fire('touchstart', touches([[400, 200]]))
-      jest.advanceTimersByTime(520)
+      jest.advanceTimersByTime(850)
       expect(page.video.playbackRate).toBe(2)
       // A move while the hold is on: the hold keeps the touch to itself.
       page.fire('touchmove', touches([[402, 204]]))

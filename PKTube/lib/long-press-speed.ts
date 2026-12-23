@@ -6,7 +6,7 @@ type TimerScheduler = {
 
 export function createLongPressSpeedController(
   setRate: (rate: number) => void,
-  delay = 450,
+  delay = 800,
   timers: TimerScheduler = {
     setTimeout: (callback, duration) => setTimeout(callback, duration),
     clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),

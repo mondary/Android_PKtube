@@ -1,0 +1,4 @@
+<ul>
+<li>Pinching changes only the picture framing. It cancels the 2× hold even when your fingers land at different times.</li>
+<li>Swipe sideways in the middle to adjust speed in 0.01× steps. The five speed buttons stay the same.</li>
+</ul>

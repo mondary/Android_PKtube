@@ -1,11 +1,11 @@
 // The speeds PKTube's buttons offer: normal speed to double speed, in four
 // steps. The speed gesture (lib/player-gestures.ts) is not bound to them: it
-// follows the finger to the nearest 0.001×.
+// follows the finger to the nearest 0.01×.
 // Slow motion (below 1×) and anything past 2× are deliberately left out.
 export const playbackRates = [1, 1.25, 1.5, 1.75, 2]
 
 export function formatPlaybackRate(rate: number) {
-  return `${rate.toFixed(3).replace(/\.?0+$/, '')}x`
+  return `${rate.toFixed(2).replace(/\.?0+$/, '')}x`
 }
 
 // Rates saved by an older release (0.5×, 4×) fall back to the closest speed

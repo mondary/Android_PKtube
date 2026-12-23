@@ -57,6 +57,11 @@ function fullscreenPlayer() {
   const dom = parseHTML(PAGE, {
     isAndroid: true,
     NouTubeToken: 'main-frame',
+    TouchEvent: class TestTouchEvent {
+      constructor(type: string, init: TouchEventInit) {
+        return touchEvent(type, [], (init.changedTouches ?? []) as Touch[])
+      }
+    },
     NouTube: { getSettings: () => settings, setPlaybackRate },
     NouTubeI: {
       setBrightness,
@@ -99,7 +104,7 @@ function fullscreenPlayer() {
   document.elementFromPoint = () => video
   const touchEvent = (type: string, touches: Touch[], changedTouches = touches) => {
     const event = new win.Event(type, { bubbles: true, cancelable: true }) as unknown as TouchEvent
-    Object.defineProperty(event, 'touches', { value: touches })
+    Object.defineProperty(event, 'touches', { value: touches.map(t => ({ ...t, target: video })) })
     Object.defineProperty(event, 'changedTouches', { value: changedTouches })
     Object.defineProperty(event, 'composedPath', { value: () => [video] })
     return event
@@ -267,11 +272,11 @@ describe('pinch and speed drag', () => {
       page.fire('touchmove', touches([[437, 204]]))
       page.fire('touchend', [], touches([[437, 204]]))
 
-      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.013, 1.027])
-      expect(video.playbackRate).toBe(1.027)
+      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.01, 1.03])
+      expect(video.playbackRate).toBe(1.03)
       const hud = readout(page)
       expect(hud.className).toBe('ng-center ng-left ng-show')
-      expect(hud.value).toBe('1,027×')
+      expect(hud.value).toBe('1,03×')
       expect(hud.fill).toBe('3%|')
     } finally {
       page.restore()
@@ -286,14 +291,14 @@ describe('pinch and speed drag', () => {
       // Even if the finger stops mid-swipe, it must never start the hold.
       page.fire('touchstart', touches([[100, 200]]))
       page.fire('touchmove', touches([[100, 207]]))
-      jest.advanceTimersByTime(520)
+      jest.advanceTimersByTime(850)
       expect(video.playbackRate).toBe(1)
       page.fire('touchend', [], touches([[100, 207]]))
       page.setBrightness.mockClear()
 
       // In the brightness zone: the hold fires, then the finger goes up.
       page.fire('touchstart', touches([[100, 200]]))
-      jest.advanceTimersByTime(520)
+      jest.advanceTimersByTime(850)
       expect(video.playbackRate).toBe(2)
       page.fire('touchmove', touches([[100, 193]]))
       expect(video.playbackRate).toBe(1)
@@ -303,17 +308,17 @@ describe('pinch and speed drag', () => {
       // In the middle: the hold fires, then the finger slides right.
       page.setPlaybackRate.mockClear()
       page.fire('touchstart', touches([[500, 200]]))
-      jest.advanceTimersByTime(520)
+      jest.advanceTimersByTime(850)
       expect(video.playbackRate).toBe(2)
       page.fire('touchmove', touches([[600, 203]]))
-      expect(video.playbackRate).toBe(1.158)
-      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.158])
+      expect(video.playbackRate).toBe(1.16)
+      expect(page.setPlaybackRate.mock.calls.map((call) => call[0])).toEqual([1.16])
       page.fire('touchend', [], touches([[600, 203]]))
 
       // A finger that rests, then lifts without moving: the 2× lasts until it lifts.
       video.playbackRate = 1
       page.fire('touchstart', touches([[500, 200]]))
-      jest.advanceTimersByTime(520)
+      jest.advanceTimersByTime(850)
       page.fire('touchend', [], touches([[500, 200]]))
       expect(video.playbackRate).toBe(1)
     } finally {
@@ -344,7 +349,7 @@ describe('pinch and speed drag', () => {
       const video = picture(page)
       // One finger held still runs the player at 2× after the hold delay.
       page.fire('touchstart', touches([[500, 200]]))
-      jest.advanceTimersByTime(520)
+      jest.advanceTimersByTime(850)
       expect(video.playbackRate).toBe(2)
       // The second finger landing ends the hold at once: a pinch is never 2×.
       page.fire('touchstart', touches([[500, 200], [700, 200]]))
@@ -353,6 +358,47 @@ describe('pinch and speed drag', () => {
       expect(video.playbackRate).toBe(1)
       expect(page.setPlaybackRate).not.toHaveBeenCalled()
       page.fire('touchend', [], touches([[450, 200], [750, 200]]))
+    } finally {
+      jest.useRealTimers()
+      page.restore()
+    }
+  })
+
+  test('a staggered pinch cancels the page’s first touch and keeps the original playback speed until both lift', () => {
+    jest.useFakeTimers()
+    const page = fullscreenPlayer()
+    try {
+      page.settings.cadrageV2 = true
+      const video = picture(page)
+      video.playbackRate = 1.35
+      let timer: ReturnType<typeof setTimeout>
+      const writes: number[] = []
+      // The page starts a separate timer on the first finger.
+      video.addEventListener('touchstart', (event) => {
+        if ((event as TouchEvent).touches.length !== 1) return
+        timer = setTimeout(() => { writes.push(2); video.playbackRate = 2 }, 550)
+      })
+      video.addEventListener('touchcancel', () => clearTimeout(timer))
+      page.fire('touchstart', touches([[500, 140]]))
+      jest.advanceTimersByTime(510)
+      const contextMenu = new window.Event('contextmenu', { bubbles: true, cancelable: true })
+      video.dispatchEvent(contextMenu)
+      expect(contextMenu.defaultPrevented).toBe(true)
+      expect(video.playbackRate).toBe(1.35)
+      page.fire('touchstart', touches([[500, 140], [500, 240]]))
+      jest.advanceTimersByTime(350)
+      expect(writes).toEqual([])
+      page.fire('touchmove', touches([[500, 90], [500, 290]]))
+      expect(getCadrageLevel()).toBe(100)
+      expect(video.playbackRate).toBe(1.35)
+
+      page.fire('touchend', touches([[500, 90]]), touches([[500, 290]]))
+      // A late media event must not leak the page's temporary 2× into settings.
+      video.playbackRate = 2
+      video.dispatchEvent(new window.Event('ratechange', { bubbles: true }))
+      expect(video.playbackRate).toBe(1.35)
+      page.fire('touchend', [], touches([[500, 90]]))
+      expect(video.playbackRate).toBe(1.35)
     } finally {
       jest.useRealTimers()
       page.restore()

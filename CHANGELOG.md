@@ -1,5 +1,15 @@
 # Changelog PKTube
 
+## [2026.12.181] - 2026-12-23
+
+### Fixed
+
+- **Pincement** : le zoom prend la priorité sur l’appui long 2×, même si les deux doigts ne se posent pas en même temps. Le cadrage ne modifie pas la vitesse de lecture.
+
+### Changed
+
+- **Vitesse** : le glissement horizontal règle la vitesse au centième (par exemple 1,13×). Les cinq boutons de vitesse restent inchangés.
+
 ## [2026.12.180] - 2026-12-23
 
 ### Changed
