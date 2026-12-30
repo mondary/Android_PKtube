@@ -4,7 +4,7 @@
 
 **All of YouTube. Every screen. One player.**
 
-Version **2026.12.181** · Android 8+ · arm64 APK
+Version **2026.12.182** · Android 8+ · arm64 APK
 
 PKTube brings together in a single Android app:
 

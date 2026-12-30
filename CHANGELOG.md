@@ -1,5 +1,11 @@
 # Changelog PKTube
 
+## [2026.12.182] - 2026-12-30
+
+### Fixed
+
+- **Timeline** : en plein écran sur YouTube, glisser la barre de progression cherche dans la vidéo au lieu de changer la vitesse. Un toucher sur la barre ne démarre plus le glissement de vitesse ni un geste de luminosité ou de volume : la barre du lecteur mobile est montée à côté de ses barres de commandes, et le geste la prenait pour l’image.
+
 ## [2026.12.181] - 2026-12-23
 
 ### Fixed

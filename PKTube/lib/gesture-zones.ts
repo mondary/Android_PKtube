@@ -33,6 +33,22 @@ export const GESTURE_EDGE_Y_PX = 24
 export const GESTURE_START_PX = 7
 export const GESTURE_VERTICAL_DOMINANCE = 1.2
 
+/** The timeline of YouTube's player, in its current and former markups. A
+ * touch on it scrubs: it belongs to the player, whatever zone or picture it
+ * sits over. The mobile player mounts it beside its control bars, not inside
+ * them, so the control bars alone cannot vouch for it. */
+export const PLAYER_TIMELINE_SELECTOR = [
+  '[role="slider"]',
+  '.ytPlayerProgressBarHost',
+  '.ytChapteredProgressBarHost',
+  '.ytp-progress-bar',
+  '.ytp-progress-list',
+  '.ytm-progress-bar',
+  '.progress-bar-line',
+  '.progress-bar-background',
+  '.progress-bar',
+].join(', ')
+
 export type GestureZones = {
   /** Where the left zone ends, as a percent of the screen width. */
   leftEnd: number

@@ -1,0 +1,3 @@
+<ul>
+<li>In YouTube fullscreen, dragging the timeline seeks the video again instead of changing the speed. A touch on the timeline no longer starts the speed drag or a brightness or volume gesture.</li>
+</ul>

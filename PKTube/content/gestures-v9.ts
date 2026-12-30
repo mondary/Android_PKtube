@@ -3,6 +3,7 @@ import {
   GESTURE_EDGE_Y_PX,
   GESTURE_START_PX,
   GESTURE_VERTICAL_DOMINANCE,
+  PLAYER_TIMELINE_SELECTOR,
   gestureSeekSeconds,
   gestureTargetAt,
   gestureValueDelta,
@@ -21,6 +22,14 @@ import { cadrageEnabled, getCadrageLevel, setCadrageLevel } from './cadrage-v2'
 const HUD_ID = 'pk-gesture-hud'
 const HUD_CSS_ID = 'pk-gesture-hud-css'
 const SETTINGS_EVENT = 'noutube:settings'
+
+// What a touch on the picture stays clear of: YouTube's controls, PKTube's
+// toolbar and panels.
+const CONTROLS =
+  'button,a,input,select,textarea,[role="button"],[data-nou-toolbar],' +
+  '#_nou_fs_panel,#_nou_lock_overlay,.player-controls-top,.player-controls-bottom,' +
+  '.ytp-chrome-top,.ytp-chrome-bottom'
+const ON_CONTROLS = `${PLAYER_TIMELINE_SELECTOR},${CONTROLS}`
 
 let installed = false
 let gesture: any = null
@@ -189,16 +198,7 @@ function zone(x: number, y: number, target: EventTarget | null) {
   const root = fs()
   const a = api()
   if (!root || !a || !token() || !(target instanceof Node) || !root.contains(target)) return null
-  if (
-    target instanceof Element &&
-    target.closest(
-      'button,a,input,select,textarea,[role="button"],[data-nou-toolbar],' +
-        '#_nou_fs_panel,#_nou_lock_overlay,.player-controls-top,.player-controls-bottom,' +
-        '.ytp-chrome-top,.ytp-chrome-bottom',
-    )
-  ) {
-    return null
-  }
+  if (target instanceof Element && target.closest(ON_CONTROLS)) return null
   if (document.getElementById('_nou_fs_panel') || document.getElementById('_nou_lock_overlay')) return null
   const hit = gestureTargetAt(x, y, innerWidth, innerHeight, zones())
   if (!hit) return null
@@ -214,12 +214,9 @@ function onPicture(x: number, y: number): boolean {
   const root = fs()
   const target = document.elementFromPoint(x, y)
   if (!root || !(target instanceof Element) || !root.contains(target)) return false
-  if (
-    target.closest(
-      'button,a,input,select,textarea,[role="button"],[data-nou-toolbar],' +
-        '.player-controls-top,.player-controls-bottom,.ytp-chrome-top,.ytp-chrome-bottom',
-    )
-  ) {
+  // The timeline is never the picture, however tall its touch target.
+  if (target.closest(PLAYER_TIMELINE_SELECTOR)) return false
+  if (target.closest(CONTROLS)) {
     const box = target.getBoundingClientRect()
     const screen = root.getBoundingClientRect()
     if (box.width < screen.width * 0.35 || box.height < screen.height * 0.35) return false
@@ -240,10 +237,7 @@ function freeAt(x: number, y: number): GestureSide | null {
 
 function holdTarget(event: TouchEvent) {
   const path = event.composedPath()
-  if (path.some((node) =>
-    node instanceof Element &&
-    node.matches('button,a,input,select,textarea,[role="button"],.ytp-chrome-top,.ytp-chrome-bottom,.player-controls-top,.player-controls-bottom'),
-  )) return null
+  if (path.some((node) => node instanceof Element && node.matches(ON_CONTROLS))) return null
   const direct = path.find((node): node is HTMLVideoElement => node instanceof HTMLVideoElement)
   if (direct) return direct
   const target = event.target

@@ -16,6 +16,9 @@ const PAGE = `
       <div id="player-container-id">
         <div id="movie_player">
           <div class="html5-video-container"><video></video></div>
+          <yt-progress-bar class="ytPlayerProgressBarHost">
+            <div class="ytPlayerProgressBarDragContainer"><div class="ytPlayerProgressBarProgressBar" role="slider"></div></div>
+          </yt-progress-bar>
         </div>
       </div>
     </body>
@@ -323,6 +326,46 @@ describe('pinch and speed drag', () => {
       expect(video.playbackRate).toBe(1)
     } finally {
       jest.useRealTimers()
+      page.restore()
+    }
+  })
+
+  test('a drag on the timeline is the player’s: it never slides the speed nor starts a swipe', () => {
+    const page = fullscreenPlayer()
+    try {
+      const video = picture(page)
+      // The mobile player mounts its timeline beside the control bars, as a
+      // role="slider" inside a yt-progress-bar host.
+      const slider = page.document.querySelector('[role="slider"]')!
+      page.document.elementFromPoint = () => slider
+      const timeline = (type: string, held: [number, number][], lifted: [number, number][] = held) => {
+        const event = new window.Event(type, { bubbles: true, cancelable: true }) as unknown as TouchEvent
+        const active = touches(held).map((touch) => ({ ...touch, target: slider }))
+        Object.defineProperty(event, 'touches', { value: active })
+        Object.defineProperty(event, 'changedTouches', { value: touches(lifted) })
+        Object.defineProperty(event, 'composedPath', {
+          value: () => [slider, slider.parentElement!, slider.parentElement!.parentElement!],
+        })
+        slider.dispatchEvent(event)
+        return event
+      }
+
+      // Sideways: a scrub, not the speed drag.
+      timeline('touchstart', [[400, 360]])
+      timeline('touchmove', [[430, 360]])
+      const end = timeline('touchend', [], [[430, 360]])
+      expect(page.setPlaybackRate).not.toHaveBeenCalled()
+      expect(video.playbackRate).toBe(1)
+      // The whole sequence is left to the player.
+      expect(end.defaultPrevented).toBe(false)
+
+      // Straight up in the brightness zone: still the player's.
+      timeline('touchstart', [[100, 360]])
+      timeline('touchmove', [[100, 300]])
+      timeline('touchend', [], [[100, 300]])
+      expect(page.setBrightness).not.toHaveBeenCalled()
+      expect(page.document.getElementById('pk-gesture-hud')).toBeNull()
+    } finally {
       page.restore()
     }
   })

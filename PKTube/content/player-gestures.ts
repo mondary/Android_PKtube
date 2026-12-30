@@ -1,4 +1,4 @@
-import { GESTURE_EDGE_Y_PX, gestureTargetAt, sanitizeGestureZones } from '../lib/gesture-zones'
+import { GESTURE_EDGE_Y_PX, PLAYER_TIMELINE_SELECTOR, gestureTargetAt, sanitizeGestureZones } from '../lib/gesture-zones'
 
 const SWIPE_THRESHOLD_PX = 56
 const PREVENT_SCROLL_THRESHOLD_PX = 4
@@ -14,17 +14,9 @@ const IGNORED_TARGET_SELECTOR = [
   'textarea',
   'select',
   '[contenteditable="true"]',
-  '[role="slider"]',
+  PLAYER_TIMELINE_SELECTOR,
   '[role="menuitem"]',
   '[role="listbox"]',
-  '.ytPlayerProgressBarHost',
-  '.ytChapteredProgressBarHost',
-  '.ytp-progress-bar',
-  '.ytp-progress-list',
-  '.ytm-progress-bar',
-  '.progress-bar-line',
-  '.progress-bar-background',
-  '.progress-bar',
   'ytm-engagement-panel-section-list-renderer',
   'ytm-bottom-sheet-renderer',
   'bottom-sheet-container',
